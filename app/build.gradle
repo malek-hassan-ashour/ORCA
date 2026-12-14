@@ -1,0 +1,54 @@
+apply plugin: 'com.android.application'
+apply plugin: 'AndResGuard'
+
+android {
+    compileSdkVersion 29
+    buildToolsVersion "25.0.0"
+    defaultConfig {
+        applicationId "io.github.gohoski.notpipe"
+        minSdkVersion 1
+        //noinspection OldTargetApi
+        targetSdkVersion 25
+        versionCode 6
+        versionName "0.4.0dev"
+        setProperty("archivesBaseName", "notPipe-$versionName") //e.g. notPipe-0.1.0-release.apk
+    }
+    buildTypes {
+        release {
+            //Optimizations totally work down to API 1 and result in smaller file size.
+            shrinkResources true //reduces apk size removing unused code
+            minifyEnabled true //increase performance optimizing dex files (obfuscation)
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            signingConfig signingConfigs.debug
+        }
+    }
+    lintOptions {
+        disable 'MissingTranslation'
+    }
+}
+
+repositories {
+    maven { url "https://maven.aliyun.com/repository/jcenter" }
+}
+
+andResGuard {
+    mappingFile = null
+    use7zip = true
+    useSign = true
+    keepRoot = false
+    whiteList = [
+        "R.drawable.main_icon"
+    ]
+    compressFilePattern = [
+        "*.png",
+        "*.jpg",
+        "*.jpeg",
+        "*.gif",
+    ]
+    sevenzip {
+        artifact = 'com.tencent.mm:SevenZip:1.2.15'
+    }
+    digestalg = "SHA-1"
+}
+
+dependencies {}
