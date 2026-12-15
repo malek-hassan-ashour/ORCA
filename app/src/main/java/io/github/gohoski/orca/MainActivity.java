@@ -218,18 +218,17 @@ public class MainActivity extends Activity implements InstancesUpdater.OnInstanc
 
         final ImageButton searchBtn;
 
+        searchQuery = (AutoCompleteTextView) findViewById(R.id.search_query);
+        searchBtn = (ImageButton) findViewById(R.id.search_btn);
+
         // ListView = phones, GridView = tablet
         if (listView instanceof ListView) {
             ListView lv = (ListView) listView;
             View headerView = getLayoutInflater().inflate(R.layout.header_search, lv, false);
             lv.addHeaderView(headerView, null, false);
             lv.setItemsCanFocus(true);
-            searchQuery = (AutoCompleteTextView) headerView.findViewById(R.id.search_query);
-            searchBtn = (ImageButton) headerView.findViewById(R.id.search_btn);
             bindHomeHeaderViews(headerView);
         } else {
-            searchQuery = (AutoCompleteTextView) findViewById(R.id.search_query);
-            searchBtn = (ImageButton) findViewById(R.id.search_btn);
             bindHomeHeaderViews(findViewById(R.id.home));
         }
         ensureHomeAdapter();
@@ -274,13 +273,15 @@ public class MainActivity extends Activity implements InstancesUpdater.OnInstanc
         autoCompleteAdapter.setOnSuggestionsLoadedListener(new AutoCompleteAdapter.OnSuggestionsLoadedListener() {
             @Override
             public void onSuggestionsLoaded() {
-                if (!isDestroyedFlag && searchQuery != null) {
-                    searchQuery.showDropDown();
+                if (!isDestroyedFlag && searchQuery != null && searchQuery.hasFocus()) {
+                    try {
+                        searchQuery.showDropDown();
+                    } catch (Exception ignored) {}
                 }
             }
         });
         searchQuery.setAdapter(autoCompleteAdapter);
-        searchQuery.setThreshold(3);
+        searchQuery.setThreshold(2);
 
         if (retained != null && retained.query != null) {
             searchQuery.setText(retained.query);
@@ -307,6 +308,7 @@ public class MainActivity extends Activity implements InstancesUpdater.OnInstanc
                 String suggestion = (String) parent.getItemAtPosition(position);
                 autoCompleteAdapter.setSearchActive(true);
                 searchQuery.setText(suggestion);
+                searchQuery.setSelection(suggestion != null ? suggestion.length() : 0);
                 hideKeyboard();
                 searchBtn.performClick();
             }
@@ -317,25 +319,39 @@ public class MainActivity extends Activity implements InstancesUpdater.OnInstanc
             @Override
             public void onClick(View v) {
                 final String query = searchQuery.getText().toString().trim();
-                if (query.length() != 0) {
-                    String videoId = extractYouTubeId(query);
-                    if (videoId != null) {
-                        hideKeyboard();
-                        Intent intent = new Intent(MainActivity.this, VideoActivity.class);
-                        intent.putExtra("ID", videoId);
-                        startActivity(intent);
-                        return;
+                if (query.length() == 0) {
+                    searchQuery.requestFocus();
+                    android.view.inputmethod.InputMethodManager imm =
+                            (android.view.inputmethod.InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+                    if (imm != null) {
+                        imm.showSoftInput(searchQuery, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
                     }
-                    searchQuery.dismissDropDown();
-                    autoCompleteAdapter.setSearchActive(true);
-                    isSearchMode = true;
-                    noPopular.setVisibility(View.GONE);
-                    loading.setVisibility(View.VISIBLE);
-                    View emptyView = findViewById(R.id.empty_videos);
-                    if (emptyView != null) emptyView.setVisibility(View.GONE);
-                    hideKeyboard();
-                    new SearchTask().execute(query);
+                    return;
                 }
+                String videoId = extractYouTubeId(query);
+                if (videoId != null) {
+                    hideKeyboard();
+                    Intent intent = new Intent(MainActivity.this, VideoActivity.class);
+                    intent.putExtra("ID", videoId);
+                    startActivity(intent);
+                    return;
+                }
+                TabHost th = (TabHost) findViewById(R.id.tabHost);
+                if (th != null) th.setCurrentTab(0);
+                selectedCategoryIndex = 0;
+                updateCategoryChipStyles();
+                updateBottomNavHighlight(1);
+                searchQuery.dismissDropDown();
+                searchQuery.clearFocus();
+                autoCompleteAdapter.setSearchActive(true);
+                isSearchMode = true;
+                noPopular.setVisibility(View.GONE);
+                loading.setVisibility(View.VISIBLE);
+                View emptyView = findViewById(R.id.empty_videos);
+                if (emptyView != null) emptyView.setVisibility(View.GONE);
+                if (listView != null) listView.setSelection(0);
+                hideKeyboard();
+                new SearchTask().execute(query);
             }
         });
 
@@ -605,6 +621,12 @@ public class MainActivity extends Activity implements InstancesUpdater.OnInstanc
     @Override
     public void onInstancesUpdated() {
         if (isDestroyedFlag) return;
+        try {
+            metadata = Manager.getInstance().getMetadata();
+        } catch (IllegalStateException ignored) {}
+        if (autoCompleteAdapter != null) {
+            autoCompleteAdapter.refreshInstances();
+        }
         if (videos == null) {
             if (isSearchMode && searchQuery.getText().toString().trim().length() > 0) {
                 findViewById(R.id.no_popular).setVisibility(View.GONE);
@@ -1450,14 +1472,19 @@ public class MainActivity extends Activity implements InstancesUpdater.OnInstanc
                 public void onClick(View v) {
                     if (tabHost != null) tabHost.setCurrentTab(0);
                     updateBottomNavHighlight(1);
-                    if (listView != null) listView.setSelection(0);
                     if (searchQuery != null) {
-                        searchQuery.requestFocus();
-                        android.view.inputmethod.InputMethodManager imm =
-                                (android.view.inputmethod.InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
-                        if (imm != null) {
-                            imm.showSoftInput(searchQuery, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
-                        }
+                        searchQuery.post(new Runnable() {
+                            @Override
+                            public void run() {
+                                if (isDestroyedFlag || searchQuery == null) return;
+                                searchQuery.requestFocus();
+                                android.view.inputmethod.InputMethodManager imm =
+                                        (android.view.inputmethod.InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+                                if (imm != null) {
+                                    imm.showSoftInput(searchQuery, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
+                                }
+                            }
+                        });
                     }
                 }
             });
@@ -1515,7 +1542,16 @@ public class MainActivity extends Activity implements InstancesUpdater.OnInstanc
                     if (tabHost != null) tabHost.setCurrentTab(0);
                     updateBottomNavHighlight(1);
                     if (listView != null) listView.setSelection(0);
-                    if (searchQuery != null) searchQuery.requestFocus();
+                    if (searchQuery != null) {
+                        searchQuery.post(new Runnable() {
+                            @Override
+                            public void run() {
+                                if (!isDestroyedFlag && searchQuery != null) {
+                                    searchQuery.requestFocus();
+                                }
+                            }
+                        });
+                    }
                 }
             });
         }
@@ -1868,6 +1904,11 @@ public class MainActivity extends Activity implements InstancesUpdater.OnInstanc
         protected SearchResult doInBackground(String... params) {
             SearchResult result = new SearchResult();
             try {
+                if (metadata == null) {
+                    try {
+                        metadata = Manager.getInstance().getMetadata();
+                    } catch (IllegalStateException ignored) {}
+                }
                 if (metadata != null) {
                     result.videos = metadata.search(params[0]);
                 } else {
@@ -1881,7 +1922,7 @@ public class MainActivity extends Activity implements InstancesUpdater.OnInstanc
 
         @Override
         protected void onPostExecute(SearchResult result) {
-            if (isDestroyedFlag) return;
+            if (isDestroyedFlag || !isSearchMode) return;
             ImageLoader.cancelAllLoads();
             View loadingView = findViewById(R.id.loading);
             if (loadingView != null) loadingView.setVisibility(View.GONE);
@@ -1894,6 +1935,7 @@ public class MainActivity extends Activity implements InstancesUpdater.OnInstanc
                 adapter = new VideoAdapter(MainActivity.this, R.layout.item_video, videos);
                 if (listView != null) {
                     setAdapterForView(listView, adapter);
+                    listView.setSelection(0);
                 }
                 if (emptyView != null) {
                     if (videos == null || videos.isEmpty()) {
@@ -1962,7 +2004,7 @@ public class MainActivity extends Activity implements InstancesUpdater.OnInstanc
 
         @Override
         protected void onPostExecute(PopularResult result) {
-            if (isDestroyedFlag) return;
+            if (isDestroyedFlag || isSearchMode) return;
             View loadingView = findViewById(R.id.loading);
             if (loadingView != null) loadingView.setVisibility(View.GONE);
             View noPopularView = findViewById(R.id.no_popular);

@@ -4,49 +4,9 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
+    android:paddingTop="4dp"
     android:paddingBottom="8dp"
     android:descendantFocusability="afterDescendants">
-
-    <!-- Rounded ORCA Search Bar -->
-    <LinearLayout
-        android:id="@+id/search_bar_container"
-        android:layout_width="match_parent"
-        android:layout_height="48dp"
-        android:layout_marginStart="16dp"
-        android:layout_marginEnd="16dp"
-        android:layout_marginTop="8dp"
-        android:layout_marginBottom="10dp"
-        android:background="@drawable/bg_search_bar"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingStart="16dp"
-        android:paddingEnd="6dp">
-
-        <AutoCompleteTextView
-            android:id="@+id/search_query"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:background="@android:color/transparent"
-            android:hint="@string/search_hint"
-            android:textColor="@color/orca_text_primary"
-            android:textColorHint="@color/orca_text_muted"
-            android:textSize="14sp"
-            android:saveEnabled="false"
-            android:singleLine="true"
-            android:imeOptions="actionSearch"
-            android:textDirection="locale"
-            android:maxLength="100" />
-
-        <ImageButton
-            android:id="@+id/search_btn"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
-            android:contentDescription="@android:string/search_go"
-            android:src="@drawable/ic_orca_search"
-            android:tint="@color/orca_text_primary" />
-    </LinearLayout>
 
     <!-- Explore Category Chips -->
     <HorizontalScrollView

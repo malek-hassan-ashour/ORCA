@@ -125,10 +125,13 @@
                             android:hint="@string/search_hint"
                             android:textColor="@color/orca_text_primary"
                             android:textColorHint="@color/orca_text_muted"
+                            android:popupBackground="@color/orca_surface"
                             android:textSize="14sp"
+                            android:inputType="text"
                             android:saveEnabled="false"
                             android:singleLine="true"
                             android:imeOptions="actionSearch"
+                            android:textDirection="locale"
                             android:maxLength="100" />
 
                         <ImageButton

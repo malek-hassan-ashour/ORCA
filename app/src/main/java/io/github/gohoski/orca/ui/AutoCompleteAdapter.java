@@ -11,17 +11,17 @@ import android.widget.Filter;
 import android.widget.Filterable;
 import android.widget.TextView;
 
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
+import io.github.gohoski.orca.R;
 import io.github.gohoski.orca.Utils;
 import io.github.gohoski.orca.api.Manager;
 import io.github.gohoski.orca.api.Metadata;
 
 public class AutoCompleteAdapter extends BaseAdapter implements Filterable {
     private Context context;
-    private Metadata api = Manager.getInstance().getMetadata();
+    private Metadata api;
     private Handler handler = new Handler();
     private List<String> suggestions = new ArrayList<String>();
     private boolean searchActive = false;
@@ -42,6 +42,21 @@ public class AutoCompleteAdapter extends BaseAdapter implements Filterable {
         this.context = context;
     }
 
+    private Metadata resolveApi() {
+        if (api == null) {
+            try {
+                api = Manager.getInstance().getMetadata();
+            } catch (IllegalStateException ignored) {
+                api = null;
+            }
+        }
+        return api;
+    }
+
+    public void refreshInstances() {
+        api = null;
+    }
+
     public void setSearchActive(boolean active) {
         searchActive = active;
         if (active) {
@@ -53,7 +68,8 @@ public class AutoCompleteAdapter extends BaseAdapter implements Filterable {
 
     public void requestSuggestions(final String query) {
         cancelPending();
-        if (searchActive || query == null || query.length() < 2) return;
+        if (searchActive || query == null || query.trim().length() < 2) return;
+        final String trimmedQuery = query.trim();
         pendingRequest = new Runnable() {
             @Override
             public void run() {
@@ -62,23 +78,30 @@ public class AutoCompleteAdapter extends BaseAdapter implements Filterable {
                     @Override
                     public void run() {
                         try {
-                            final List<String> results = api.searchSuggestions(query);
+                            Metadata metadataApi = resolveApi();
+                            if (metadataApi == null) return;
+                            final List<String> results = metadataApi.searchSuggestions(trimmedQuery);
+                            if (results == null) return;
                             Log.d("AutoComplete", results.toString());
                             handler.post(new Runnable() {
                                 @Override
                                 public void run() {
                                     if (!searchActive) {
                                         suggestions.clear();
-                                        for (String r : results) suggestions.add(Utils.stripEmoji(r));
+                                        for (String r : results) {
+                                            if (r != null) {
+                                                suggestions.add(Utils.stripEmoji(r));
+                                            }
+                                        }
                                         notifyDataSetChanged();
-                                        if (listener != null && !results.isEmpty()) {
+                                        if (listener != null && !suggestions.isEmpty()) {
                                             listener.onSuggestionsLoaded();
                                         }
                                     }
                                 }
                             });
-                        } catch (IOException e) {
-                            Log.e("AutoComplete", "Network error", e);
+                        } catch (Exception e) {
+                            Log.e("AutoComplete", "Suggestions error", e);
                         }
                     }
                 }).start();
@@ -117,6 +140,7 @@ public class AutoCompleteAdapter extends BaseAdapter implements Filterable {
         } else {
             textView = (TextView) convertView;
         }
+        textView.setTextColor(context.getResources().getColor(R.color.orca_text_primary));
         textView.setText(getItem(position));
         return textView;
     }
@@ -126,7 +150,10 @@ public class AutoCompleteAdapter extends BaseAdapter implements Filterable {
         return new Filter() {
             @Override
             protected FilterResults performFiltering(CharSequence constraint) {
-                return new FilterResults();
+                FilterResults results = new FilterResults();
+                results.values = suggestions;
+                results.count = suggestions.size();
+                return results;
             }
 
             @Override
