@@ -5,7 +5,7 @@ android {
     compileSdk 36
 
     defaultConfig {
-        applicationId "io.github.gohoski.orca"
+        applicationId "com.malekhassan.orca"
         minSdk 24
         targetSdk 36
         versionCode 1
