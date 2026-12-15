@@ -1,319 +1,443 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
-    android:layout_width="fill_parent"
-    android:layout_height="fill_parent"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
     android:orientation="vertical"
+    android:background="@color/orca_bg"
     android:focusable="true"
     android:focusableInTouchMode="true">
-    
-    <ScrollView 
-        android:layout_width="fill_parent"
+
+    <!-- ORCA Settings Top Bar -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="56dp"
+        android:background="@color/orca_bg"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="6dp"
+        android:paddingEnd="16dp">
+        <ImageButton
+            android:id="@+id/btn_settings_back"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/back"
+            android:src="@drawable/ic_orca_back"
+            android:tint="@color/orca_text_primary" />
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:text="@string/settings"
+            android:textColor="@color/orca_text_primary"
+            android:textSize="18sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/orca_divider" />
+
+    <ScrollView
+        android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
         android:fillViewport="true">
-        
+
         <LinearLayout
             android:orientation="vertical"
-            android:layout_width="fill_parent"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:padding="16dp">
 
-            <TextView
-                android:layout_width="fill_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/instances"
-                android:textStyle="bold"
-                android:textSize="20sp"
-                android:paddingBottom="8dp"
-                android:textColor="@android:color/primary_text_dark"/>
-
-            <CheckBox
-                android:id="@+id/update_chk"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/update_instances_url"/>
+            <!-- Instances Card -->
             <LinearLayout
-                android:id="@+id/update_instances"
-                android:layout_width="fill_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical">
-                <EditText
-                    android:id="@+id/instances_url"
-                    android:layout_width="fill_parent"
-                    android:layout_height="wrap_content"
-                    android:hint="@string/instances_url_hint"
-                    android:inputType="textUri"
-                    android:singleLine="true"/>
-
-                <LinearLayout
-                    android:layout_width="fill_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal">
-
-                    <LinearLayout
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:orientation="vertical">
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="@string/update_freq"/>
-
-                        <Spinner
-                            android:id="@+id/update_spinner"
-                            android:layout_width="fill_parent"
-                            android:layout_height="wrap_content"
-                            android:entries="@array/update_freq_"/>
-                    </LinearLayout>
-
-                    <View
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"/>
-
-                    <Button
-                        android:id="@+id/update_btn"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="@string/update"
-                        android:layout_gravity="center_vertical"/>
-                </LinearLayout>
-            </LinearLayout>
-
-            <Button
-                android:id="@+id/show_instances_btn"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/show_instance_list"
-                android:layout_marginTop="16dp"/>
-
-            <LinearLayout
-                android:id="@+id/apiInstancesContainer"
-                android:layout_width="fill_parent"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:visibility="gone"/>
+                android:background="@drawable/bg_orca_card"
+                android:padding="16dp">
+
+                <TextView
+                    style="@style/OrcaSectionHeader"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/instances"
+                    android:paddingBottom="10dp" />
+
+                <CheckBox
+                    android:id="@+id/update_chk"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textColor="@color/orca_text_primary"
+                    android:text="@string/update_instances_url" />
+
+                <LinearLayout
+                    android:id="@+id/update_instances"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:orientation="vertical">
+
+                    <EditText
+                        android:id="@+id/instances_url"
+                        android:layout_width="match_parent"
+                        android:layout_height="44dp"
+                        android:background="@drawable/bg_search_bar"
+                        android:paddingStart="14dp"
+                        android:paddingEnd="14dp"
+                        android:textColor="@color/orca_text_primary"
+                        android:textColorHint="@color/orca_text_muted"
+                        android:hint="@string/instances_url_hint"
+                        android:inputType="textUri"
+                        android:singleLine="true" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:textColor="@color/orca_text_secondary"
+                                android:textSize="12sp"
+                                android:text="@string/update_freq" />
+                            <Spinner
+                                android:id="@+id/update_spinner"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:entries="@array/update_freq_" />
+                        </LinearLayout>
+
+                        <Button
+                            android:id="@+id/update_btn"
+                            style="@style/OrcaPillButtonElevated"
+                            android:layout_width="wrap_content"
+                            android:layout_height="40dp"
+                            android:text="@string/update" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <Button
+                    android:id="@+id/show_instances_btn"
+                    style="@style/OrcaPillButtonOutlined"
+                    android:layout_width="wrap_content"
+                    android:layout_height="40dp"
+                    android:text="@string/show_instance_list"
+                    android:layout_marginTop="14dp" />
+
+                <LinearLayout
+                    android:id="@+id/apiInstancesContainer"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:orientation="vertical"
+                    android:visibility="gone" />
+            </LinearLayout>
+
+            <!-- Playback Card -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:orientation="vertical"
+                android:background="@drawable/bg_orca_card"
+                android:padding="16dp">
+
+                <TextView
+                    style="@style/OrcaSectionHeader"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/playback"
+                    android:paddingBottom="10dp" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical">
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:textColor="@color/orca_text_primary"
+                        android:text="@string/video_player"
+                        android:textStyle="bold" />
+                    <Spinner
+                        android:id="@+id/player_spinner"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:entries="@array/video_player_" />
+                </LinearLayout>
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:textColor="@color/orca_text_muted"
+                    android:textSize="12sp"
+                    android:text="@string/video_player_desc" />
+
+                <CheckBox
+                    android:id="@+id/stream_playback_chk"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:checked="true"
+                    android:textColor="@color/orca_text_primary"
+                    android:text="@string/stream_playback" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:textColor="@color/orca_text_muted"
+                    android:textSize="12sp"
+                    android:text="@string/stream_playback_desc" />
+
+                <Button
+                    android:id="@+id/clear_cache_btn"
+                    style="@style/OrcaPillButtonElevated"
+                    android:layout_width="wrap_content"
+                    android:layout_height="40dp"
+                    android:layout_marginTop="10dp"
+                    android:text="@string/clear_video_cache"
+                    android:visibility="gone" />
+
+                <CheckBox
+                    android:id="@+id/auto_clear_cache_chk"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:textColor="@color/orca_text_primary"
+                    android:text="@string/auto_clear_cache"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:id="@+id/auto_clear_cache_desc"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:textColor="@color/orca_text_muted"
+                    android:textSize="12sp"
+                    android:text="@string/auto_clear_cache_desc"
+                    android:visibility="gone" />
+
+                <CheckBox
+                    android:id="@+id/async_uri_chk"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:textColor="@color/orca_text_primary"
+                    android:text="@string/async_uri" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:textColor="@color/orca_text_muted"
+                    android:textSize="12sp"
+                    android:text="@string/async_uri_" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical">
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:textColor="@color/orca_text_primary"
+                        android:text="@string/video_quality"
+                        android:textStyle="bold" />
+                    <Spinner
+                        android:id="@+id/quality_spinner"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:entries="@array/qualities" />
+                </LinearLayout>
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:textColor="@color/orca_text_muted"
+                    android:textSize="12sp"
+                    android:text="@string/quality_recommend" />
+            </LinearLayout>
+
+            <!-- Conversion & General Card -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:orientation="vertical"
+                android:background="@drawable/bg_orca_card"
+                android:padding="16dp">
+
+                <TextView
+                    style="@style/OrcaSectionHeader"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/conversion" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:textColor="@color/orca_text_muted"
+                    android:textSize="12sp"
+                    android:text="@string/conversion_" />
+
+                <CheckBox
+                    android:id="@+id/convert_chk"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:textColor="@color/orca_text_primary"
+                    android:text="@string/convert_videos" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    android:id="@+id/codec_layout"
+                    android:visibility="gone"
+                    tools:visibility="visible">
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:textColor="@color/orca_text_primary"
+                        android:text="@string/video_codec"
+                        android:textStyle="bold" />
+                    <Spinner
+                        android:id="@+id/codec_spinner"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:entries="@array/codecs" />
+                </LinearLayout>
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:layout_marginTop="14dp"
+                    android:layout_marginBottom="14dp"
+                    android:background="@color/orca_divider" />
+
+                <TextView
+                    style="@style/OrcaSectionHeader"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/general" />
+
+                <CheckBox
+                    android:id="@+id/fullscreen_rotate_chk"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:textColor="@color/orca_text_primary"
+                    android:text="@string/force_landscape" />
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:layout_marginTop="14dp"
+                    android:layout_marginBottom="14dp"
+                    android:background="@color/orca_divider" />
+
+                <TextView
+                    style="@style/OrcaSectionHeader"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/hide_shorts" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical">
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:textColor="@color/orca_text_secondary"
+                        android:text="@string/hide_shorts_length" />
+                    <EditText
+                        android:id="@+id/short_length_edit"
+                        android:layout_width="84dp"
+                        android:layout_height="40dp"
+                        android:background="@drawable/bg_search_bar"
+                        android:gravity="center"
+                        android:textColor="@color/orca_text_primary"
+                        android:inputType="number"
+                        android:singleLine="true" />
+                </LinearLayout>
+
+                <CheckBox
+                    android:id="@+id/hide_shorts_rec_chk"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:textColor="@color/orca_text_primary"
+                    android:text="@string/hide_shorts_recommendations" />
+
+                <CheckBox
+                    android:id="@+id/hide_shorts_subs_chk"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:textColor="@color/orca_text_primary"
+                    android:text="@string/hide_shorts_subscriptions" />
+            </LinearLayout>
 
             <TextView
-                android:layout_width="fill_parent"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="@string/playback"
-                android:textStyle="bold"
-                android:textSize="20sp"
                 android:paddingTop="20dp"
-                android:textColor="@android:color/primary_text_dark"/>
-
-            <LinearLayout
-                android:layout_width="fill_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical">
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="@string/video_player"
-                    android:textStyle="bold"/>
-                <Spinner
-                    android:id="@+id/player_spinner"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:entries="@array/video_player_"/>
-            </LinearLayout>
-
-            <TextView
-                android:layout_width="fill_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/video_player_desc"/>
-
-            <CheckBox
-                android:id="@+id/stream_playback_chk"
-                android:layout_width="fill_parent"
-                android:layout_height="wrap_content"
-                android:checked="true"
-                android:text="@string/stream_playback"/>
-
-            <TextView
-                android:layout_width="fill_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/stream_playback_desc"/>
-
-            <Button
-                android:id="@+id/clear_cache_btn"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/clear_video_cache"
-                android:visibility="gone"/>
-
-            <CheckBox
-                android:id="@+id/auto_clear_cache_chk"
-                android:layout_width="fill_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/auto_clear_cache"
-                android:visibility="gone"/>
-
-            <TextView
-                android:id="@+id/auto_clear_cache_desc"
-                android:layout_width="fill_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/auto_clear_cache_desc"
-                android:visibility="gone"/>
-
-            <CheckBox
-                android:id="@+id/async_uri_chk"
-                android:layout_width="fill_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/async_uri"/>
-
-            <TextView
-                android:layout_width="fill_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/async_uri_"/>
-
-            <LinearLayout
-                android:layout_width="fill_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical">
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="@string/video_quality"
-                    android:textStyle="bold"/>
-                <Spinner
-                    android:id="@+id/quality_spinner"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:entries="@array/qualities"/>
-            </LinearLayout>
-
-            <TextView
-                android:layout_width="fill_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/quality_recommend"/>
-
-            <TextView
-                android:layout_width="fill_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/conversion"
-                android:textStyle="bold"
-                android:textSize="20sp"
-                android:paddingTop="24dp"
-                android:textColor="@android:color/primary_text_dark"/>
-
-            <TextView
-                android:layout_width="fill_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/conversion_"/>
-
-            <CheckBox
-                android:id="@+id/convert_chk"
-                android:layout_width="fill_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/convert_videos"/>
-
-            <LinearLayout
-                android:layout_width="fill_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical"
-                android:id="@+id/codec_layout"
-                android:visibility="gone"
-                tools:visibility="visible">
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="@string/video_codec"
-                    android:textStyle="bold"/>
-                <Spinner
-                    android:id="@+id/codec_spinner"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:entries="@array/codecs"/>
-            </LinearLayout>
-
-            <TextView
-                android:layout_width="fill_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/general"
-                android:textStyle="bold"
-                android:textSize="20sp"
-                android:paddingTop="24dp"
-                android:textColor="@android:color/primary_text_dark"/>
-
-            <CheckBox
-                android:id="@+id/fullscreen_rotate_chk"
-                android:layout_width="fill_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/force_landscape"/>
-
-            <TextView
-                android:layout_width="fill_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/hide_shorts"
-                android:textStyle="bold"
-                android:textSize="20sp"
-                android:paddingTop="24dp"
-                android:textColor="@android:color/primary_text_dark"/>
-
-            <LinearLayout
-                android:layout_width="fill_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical">
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="@string/hide_shorts_length"/>
-                <EditText
-                    android:id="@+id/short_length_edit"
-                    android:layout_width="80dp"
-                    android:layout_height="wrap_content"
-                    android:inputType="number"
-                    android:singleLine="true"/>
-            </LinearLayout>
-
-            <CheckBox
-                android:id="@+id/hide_shorts_rec_chk"
-                android:layout_width="fill_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/hide_shorts_recommendations"/>
-
-            <CheckBox
-                android:id="@+id/hide_shorts_subs_chk"
-                android:layout_width="fill_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/hide_shorts_subscriptions"/>
-
-            <TextView
-                android:layout_width="fill_parent"
-                android:layout_height="wrap_content"
-                android:paddingTop="24dp"
-                android:text="@string/setting_footer"
-                android:textStyle="italic"/>
+                android:paddingBottom="12dp"
+                android:gravity="center"
+                android:textColor="@color/orca_text_muted"
+                android:textSize="12sp"
+                android:text="@string/setting_footer" />
         </LinearLayout>
     </ScrollView>
 
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/orca_divider" />
+
     <LinearLayout
         android:orientation="horizontal"
-        android:layout_width="fill_parent"
-        android:layout_height="wrap_content">
-        
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/orca_surface"
+        android:padding="12dp"
+        android:gravity="end">
+
         <Button
             android:id="@+id/cancel"
+            style="@style/OrcaPillButtonElevated"
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@android:string/cancel"/>
-            
+            android:layout_height="42dp"
+            android:layout_marginEnd="10dp"
+            android:text="@android:string/cancel" />
+
         <Button
             android:id="@+id/ok"
+            style="@style/OrcaPillButtonWhite"
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@android:string/ok"/>
+            android:layout_height="42dp"
+            android:text="@android:string/ok" />
     </LinearLayout>
 </LinearLayout>

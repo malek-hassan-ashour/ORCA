@@ -2,263 +2,655 @@
 <TabHost xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/tabHost"
-    android:layout_width="fill_parent"
-    android:layout_height="fill_parent">
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/orca_bg">
 
-    <LinearLayout
-        android:layout_width="fill_parent"
-        android:layout_height="fill_parent"
-        android:orientation="vertical">
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent">
 
-        <!-- Steals initial focus so keyboard doesn't pop up on start -->
-        <View
-            android:layout_width="0px"
-            android:layout_height="0px"
-            android:focusable="true"
-            android:focusableInTouchMode="true"/>
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="vertical">
 
-        <TabWidget
-            android:id="@android:id/tabs"
-            android:layout_width="fill_parent"
-            android:layout_height="wrap_content"/>
+            <!-- Steals initial focus so keyboard doesn't pop up on start -->
+            <View
+                android:layout_width="0px"
+                android:layout_height="0px"
+                android:focusable="true"
+                android:focusableInTouchMode="true" />
 
-        <FrameLayout
-            android:id="@android:id/tabcontent"
-            android:layout_width="fill_parent"
-            android:layout_height="fill_parent">
-
-            <FrameLayout
-                android:id="@+id/home"
-                android:layout_width="fill_parent"
-                android:layout_height="fill_parent">
-
-                <!-- ListView fills the screen. Search bar is its scrollable header -->
-                <ListView
-                    android:id="@+id/videos"
-                    android:layout_width="fill_parent"
-                    android:layout_height="fill_parent"
-                    android:scrollbarStyle="outsideOverlay"
-                    android:clipToPadding="false"
-                    android:clickable="true"
-                    android:choiceMode="none"
-                    tools:listitem="@layout/item_video_noicon"
-                    tools:listheader="@layout/header_search"
-                    tools:paddingLeft="24dp"
-                    tools:paddingRight="24dp"/>
-
-                <!-- Floats transparently on top of the list in the center -->
-                <ProgressBar
-                    android:id="@+id/loading"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_gravity="center"
-                    tools:visibility="gone"/>
-
-                <LinearLayout
-                    android:id="@+id/no_popular"
-                    android:layout_width="fill_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_gravity="center"
-                    android:padding="16dp"
-                    android:background="@drawable/rounded_background"
-                    android:layout_margin="16dp"
-                    android:orientation="vertical"
-                    android:visibility="gone">
-                    <TextView
-                        android:layout_width="fill_parent"
-                        android:layout_height="wrap_content"
-                        android:text="@string/no_popular"
-                        android:textSize="18sp"
-                        android:textStyle="bold"
-                        android:gravity="center"/>
-                    <TextView
-                        android:layout_width="fill_parent"
-                        android:layout_height="wrap_content"
-                        android:gravity="center"
-                        android:text="@string/no_popular_"/>
-                </LinearLayout>
+            <!-- ORCA Minimalist Luxury Top Header -->
+            <LinearLayout
+                android:id="@+id/orca_top_bar"
+                android:layout_width="match_parent"
+                android:layout_height="56dp"
+                android:background="@color/orca_bg"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="18dp"
+                android:paddingEnd="10dp">
 
                 <TextView
-                    android:id="@+id/empty_videos"
-                    android:layout_width="fill_parent"
+                    android:id="@+id/orca_wordmark"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_gravity="center"
-                    android:gravity="center"
-                    android:text="@string/no_videos"
-                    android:textSize="18sp"
-                    android:visibility="gone" />
-            </FrameLayout>
+                    android:layout_weight="1"
+                    android:text="@string/app_name"
+                    android:textColor="@color/orca_text_primary"
+                    android:textSize="22sp"
+                    android:textStyle="bold"
+                    android:letterSpacing="0.18" />
 
-            <LinearLayout
-                android:id="@+id/subscriptions"
-                android:layout_width="fill_parent"
-                android:layout_height="fill_parent"
-                android:orientation="vertical">
+                <ImageButton
+                    android:id="@+id/btn_top_search"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:background="?android:attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@android:string/search_go"
+                    android:src="@drawable/ic_orca_search"
+                    android:tint="@color/orca_text_primary" />
 
-                <include layout="@layout/header_subscriptions" />
+                <ImageButton
+                    android:id="@+id/btn_top_settings"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:background="?android:attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/settings"
+                    android:src="@drawable/ic_orca_settings"
+                    android:tint="@color/orca_text_secondary" />
 
+                <ImageButton
+                    android:id="@+id/btn_top_about"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:background="?android:attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/about"
+                    android:src="@drawable/ic_orca_info"
+                    android:tint="@color/orca_text_secondary" />
+            </LinearLayout>
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:background="@color/orca_divider" />
+
+            <!-- Hidden legacy TabWidget kept for TabHost engine compatibility -->
+            <TabWidget
+                android:id="@android:id/tabs"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:visibility="gone" />
+
+            <FrameLayout
+                android:id="@android:id/tabcontent"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1">
+
+                <!-- HOME & EXPLORE TAB -->
                 <FrameLayout
-                    android:layout_width="fill_parent"
-                    android:layout_height="0dp"
-                    android:layout_weight="1">
+                    android:id="@+id/home"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent">
 
                     <ListView
-                        android:id="@+id/subscriptions_list"
-                        android:layout_width="fill_parent"
-                        android:layout_height="fill_parent"
+                        android:id="@+id/videos"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:divider="@android:color/transparent"
+                        android:dividerHeight="0dp"
+                        android:listSelector="@android:color/transparent"
+                        android:paddingBottom="96dp"
                         android:scrollbarStyle="outsideOverlay"
                         android:clipToPadding="false"
                         android:clickable="true"
                         android:choiceMode="none"
-                        android:visibility="gone" />
+                        tools:listitem="@layout/item_video_noicon"
+                        tools:listheader="@layout/header_search" />
 
                     <ProgressBar
-                        android:id="@+id/subscriptions_loading"
+                        android:id="@+id/loading"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_gravity="center"
-                        android:visibility="gone" />
+                        tools:visibility="gone" />
+
+                    <LinearLayout
+                        android:id="@+id/no_popular"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="center"
+                        android:padding="20dp"
+                        android:background="@drawable/bg_orca_card"
+                        android:layout_margin="20dp"
+                        android:orientation="vertical"
+                        android:visibility="gone">
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="@string/no_popular"
+                            android:textColor="@color/orca_text_primary"
+                            android:textSize="17sp"
+                            android:textStyle="bold"
+                            android:gravity="center" />
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:textColor="@color/orca_text_secondary"
+                            android:gravity="center"
+                            android:text="@string/no_popular_" />
+                    </LinearLayout>
 
                     <TextView
-                        android:id="@+id/subscriptions_empty"
-                        android:layout_width="fill_parent"
+                        android:id="@+id/empty_videos"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_gravity="center"
                         android:gravity="center"
-                        android:text="@string/subscriptions_empty"
+                        android:text="@string/no_videos"
+                        android:textColor="@color/orca_text_secondary"
                         android:textSize="16sp"
                         android:visibility="gone" />
-
-                    <TextView
-                        android:id="@+id/subscriptions_hint"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_gravity="center"
-                        android:text="@string/subscriptions_hint"
-                        android:textSize="12sp"
-                        android:textColor="#888888"
-                        android:gravity="center" />
                 </FrameLayout>
+
+                <!-- SUBSCRIPTIONS TAB -->
+                <LinearLayout
+                    android:id="@+id/subscriptions"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:orientation="vertical">
+
+                    <include layout="@layout/header_subscriptions" />
+
+                    <FrameLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="0dp"
+                        android:layout_weight="1">
+
+                        <ListView
+                            android:id="@+id/subscriptions_list"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:divider="@android:color/transparent"
+                            android:dividerHeight="0dp"
+                            android:listSelector="@android:color/transparent"
+                            android:paddingTop="8dp"
+                            android:paddingBottom="96dp"
+                            android:scrollbarStyle="outsideOverlay"
+                            android:clipToPadding="false"
+                            android:clickable="true"
+                            android:choiceMode="none"
+                            android:visibility="gone" />
+
+                        <ProgressBar
+                            android:id="@+id/subscriptions_loading"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_gravity="center"
+                            android:visibility="gone" />
+
+                        <TextView
+                            android:id="@+id/subscriptions_empty"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_gravity="center"
+                            android:gravity="center"
+                            android:padding="24dp"
+                            android:text="@string/subscriptions_empty"
+                            android:textColor="@color/orca_text_secondary"
+                            android:textSize="15sp"
+                            android:visibility="gone" />
+
+                        <TextView
+                            android:id="@+id/subscriptions_hint"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_gravity="center"
+                            android:padding="24dp"
+                            android:text="@string/subscriptions_hint"
+                            android:textSize="14sp"
+                            android:textColor="@color/orca_text_muted"
+                            android:gravity="center" />
+                    </FrameLayout>
+                </LinearLayout>
+
+                <!-- LIBRARY / YOU TAB -->
+                <LinearLayout
+                    android:id="@+id/me"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:orientation="vertical">
+
+                    <ScrollView
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:clipToPadding="false"
+                        android:paddingBottom="104dp">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="vertical"
+                            android:padding="16dp">
+
+                            <!-- Account Card -->
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:orientation="vertical"
+                                android:background="@drawable/bg_orca_card"
+                                android:padding="16dp">
+
+                                <TextView
+                                    android:id="@+id/me_status"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:text="@string/not_logged_in"
+                                    android:textColor="@color/orca_text_secondary"
+                                    android:textSize="14sp"
+                                    android:gravity="center"
+                                    android:paddingBottom="12dp" />
+
+                                <LinearLayout
+                                    android:id="@+id/me_channel_row"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:orientation="horizontal"
+                                    android:gravity="center_vertical"
+                                    android:visibility="gone">
+
+                                    <ImageView
+                                        android:id="@+id/me_channel_icon"
+                                        android:layout_width="48dp"
+                                        android:layout_height="48dp"
+                                        android:scaleType="centerCrop"
+                                        android:background="@color/orca_card" />
+
+                                    <TextView
+                                        android:id="@+id/me_channel_title"
+                                        android:layout_width="0dp"
+                                        android:layout_height="wrap_content"
+                                        android:layout_weight="1"
+                                        android:layout_marginStart="12dp"
+                                        android:layout_marginEnd="8dp"
+                                        android:textColor="@color/orca_text_primary"
+                                        android:textSize="16sp"
+                                        android:textStyle="bold"
+                                        android:maxLines="2"
+                                        android:ellipsize="end" />
+
+                                    <LinearLayout
+                                        android:id="@+id/me_channel_loading"
+                                        android:layout_width="0dp"
+                                        android:layout_height="wrap_content"
+                                        android:layout_weight="1"
+                                        android:layout_marginStart="12dp"
+                                        android:layout_marginEnd="8dp"
+                                        android:layout_gravity="center_vertical"
+                                        android:gravity="center"
+                                        android:orientation="horizontal"
+                                        android:visibility="gone">
+
+                                        <ProgressBar
+                                            android:layout_width="wrap_content"
+                                            android:layout_height="wrap_content"
+                                            android:layout_gravity="center" />
+                                    </LinearLayout>
+
+                                    <Button
+                                        android:id="@+id/btn_me_logout"
+                                        style="@style/OrcaPillButtonOutlined"
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="40dp"
+                                        android:text="@string/logout" />
+                                </LinearLayout>
+
+                                <Button
+                                    android:id="@+id/btn_me_login"
+                                    style="@style/OrcaPillButtonWhite"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="44dp"
+                                    android:text="@string/login" />
+                            </LinearLayout>
+
+                            <!-- History Section -->
+                            <TextView
+                                android:id="@+id/me_history_title"
+                                style="@style/OrcaSectionHeader"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="22dp"
+                                android:text="@string/history"
+                                android:visibility="gone" />
+
+                            <ProgressBar
+                                android:id="@+id/me_history_loading"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_gravity="center"
+                                android:layout_marginTop="12dp"
+                                android:visibility="gone" />
+
+                            <TextView
+                                android:id="@+id/me_history_empty"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="10dp"
+                                android:gravity="center"
+                                android:text="@string/no_videos"
+                                android:textColor="@color/orca_text_muted"
+                                android:textSize="13sp"
+                                android:visibility="gone" />
+
+                            <include layout="@layout/history_strip" />
+
+                            <!-- My Collections Section (orca-design.pdf Library Screen) -->
+                            <TextView
+                                style="@style/OrcaSectionHeader"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="24dp"
+                                android:layout_marginBottom="10dp"
+                                android:text="@string/my_collections" />
+
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:orientation="vertical"
+                                android:background="@drawable/bg_orca_card">
+
+                                <!-- Downloads Row -->
+                                <LinearLayout
+                                    android:id="@+id/row_collection_downloads"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:minHeight="62dp"
+                                    android:orientation="horizontal"
+                                    android:gravity="center_vertical"
+                                    android:paddingStart="16dp"
+                                    android:paddingEnd="14dp"
+                                    android:clickable="true"
+                                    android:background="?android:attr/selectableItemBackground">
+
+                                    <ImageView
+                                        android:layout_width="24dp"
+                                        android:layout_height="24dp"
+                                        android:src="@drawable/ic_orca_download"
+                                        android:tint="@color/orca_text_primary"
+                                        android:contentDescription="@string/downloads_title" />
+
+                                    <LinearLayout
+                                        android:layout_width="0dp"
+                                        android:layout_height="wrap_content"
+                                        android:layout_weight="1"
+                                        android:layout_marginStart="14dp"
+                                        android:orientation="vertical">
+                                        <TextView
+                                            android:layout_width="match_parent"
+                                            android:layout_height="wrap_content"
+                                            android:text="@string/downloads_title"
+                                            android:textColor="@color/orca_text_primary"
+                                            android:textSize="15sp"
+                                            android:textStyle="bold" />
+                                        <TextView
+                                            android:layout_width="match_parent"
+                                            android:layout_height="wrap_content"
+                                            android:text="@string/downloads_subtitle"
+                                            android:textColor="@color/orca_text_muted"
+                                            android:textSize="12sp" />
+                                    </LinearLayout>
+
+                                    <ImageView
+                                        android:layout_width="20dp"
+                                        android:layout_height="20dp"
+                                        android:src="@drawable/ic_orca_chevron"
+                                        android:contentDescription="@null" />
+                                </LinearLayout>
+
+                                <View
+                                    android:layout_width="match_parent"
+                                    android:layout_height="1dp"
+                                    android:layout_marginStart="16dp"
+                                    android:layout_marginEnd="16dp"
+                                    android:background="@color/orca_divider" />
+
+                                <!-- Settings Row -->
+                                <LinearLayout
+                                    android:id="@+id/row_collection_settings"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:minHeight="62dp"
+                                    android:orientation="horizontal"
+                                    android:gravity="center_vertical"
+                                    android:paddingStart="16dp"
+                                    android:paddingEnd="14dp"
+                                    android:clickable="true"
+                                    android:background="?android:attr/selectableItemBackground">
+
+                                    <ImageView
+                                        android:layout_width="24dp"
+                                        android:layout_height="24dp"
+                                        android:src="@drawable/ic_orca_settings"
+                                        android:tint="@color/orca_text_primary"
+                                        android:contentDescription="@string/settings" />
+
+                                    <LinearLayout
+                                        android:layout_width="0dp"
+                                        android:layout_height="wrap_content"
+                                        android:layout_weight="1"
+                                        android:layout_marginStart="14dp"
+                                        android:orientation="vertical">
+                                        <TextView
+                                            android:layout_width="match_parent"
+                                            android:layout_height="wrap_content"
+                                            android:text="@string/settings"
+                                            android:textColor="@color/orca_text_primary"
+                                            android:textSize="15sp"
+                                            android:textStyle="bold" />
+                                        <TextView
+                                            android:layout_width="match_parent"
+                                            android:layout_height="wrap_content"
+                                            android:text="@string/settings_subtitle"
+                                            android:textColor="@color/orca_text_muted"
+                                            android:textSize="12sp" />
+                                    </LinearLayout>
+
+                                    <ImageView
+                                        android:layout_width="20dp"
+                                        android:layout_height="20dp"
+                                        android:src="@drawable/ic_orca_chevron"
+                                        android:contentDescription="@null" />
+                                </LinearLayout>
+
+                                <View
+                                    android:layout_width="match_parent"
+                                    android:layout_height="1dp"
+                                    android:layout_marginStart="16dp"
+                                    android:layout_marginEnd="16dp"
+                                    android:background="@color/orca_divider" />
+
+                                <!-- About ORCA Row -->
+                                <LinearLayout
+                                    android:id="@+id/row_collection_about"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:minHeight="62dp"
+                                    android:orientation="horizontal"
+                                    android:gravity="center_vertical"
+                                    android:paddingStart="16dp"
+                                    android:paddingEnd="14dp"
+                                    android:clickable="true"
+                                    android:background="?android:attr/selectableItemBackground">
+
+                                    <ImageView
+                                        android:layout_width="24dp"
+                                        android:layout_height="24dp"
+                                        android:src="@drawable/ic_orca_info"
+                                        android:tint="@color/orca_text_primary"
+                                        android:contentDescription="@string/about_orca" />
+
+                                    <LinearLayout
+                                        android:layout_width="0dp"
+                                        android:layout_height="wrap_content"
+                                        android:layout_weight="1"
+                                        android:layout_marginStart="14dp"
+                                        android:orientation="vertical">
+                                        <TextView
+                                            android:layout_width="match_parent"
+                                            android:layout_height="wrap_content"
+                                            android:text="@string/about_orca"
+                                            android:textColor="@color/orca_text_primary"
+                                            android:textSize="15sp"
+                                            android:textStyle="bold" />
+                                        <TextView
+                                            android:layout_width="match_parent"
+                                            android:layout_height="wrap_content"
+                                            android:text="@string/about_subtitle"
+                                            android:textColor="@color/orca_text_muted"
+                                            android:textSize="12sp" />
+                                    </LinearLayout>
+
+                                    <ImageView
+                                        android:layout_width="20dp"
+                                        android:layout_height="20dp"
+                                        android:src="@drawable/ic_orca_chevron"
+                                        android:contentDescription="@null" />
+                                </LinearLayout>
+                            </LinearLayout>
+                        </LinearLayout>
+                    </ScrollView>
+                </LinearLayout>
+            </FrameLayout>
+        </LinearLayout>
+
+        <!-- ORCA Floating Rounded Pill Bottom Navigation Bar -->
+        <LinearLayout
+            android:id="@+id/orca_bottom_nav"
+            android:layout_width="match_parent"
+            android:layout_height="60dp"
+            android:layout_gravity="bottom|center_horizontal"
+            android:layout_marginStart="20dp"
+            android:layout_marginEnd="20dp"
+            android:layout_marginBottom="16dp"
+            android:background="@drawable/bg_floating_nav"
+            android:elevation="12dp"
+            android:gravity="center"
+            android:orientation="horizontal"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp">
+
+            <LinearLayout
+                android:id="@+id/nav_home"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:clickable="true"
+                android:contentDescription="@string/tab_home">
+                <ImageView
+                    android:id="@+id/nav_home_icon"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:src="@drawable/ic_orca_home"
+                    android:tint="@color/orca_text_primary"
+                    android:contentDescription="@null" />
+                <TextView
+                    android:id="@+id/nav_home_label"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:text="@string/tab_home"
+                    android:textColor="@color/orca_text_primary"
+                    android:textSize="10sp"
+                    android:textStyle="bold"
+                    android:singleLine="true" />
             </LinearLayout>
 
             <LinearLayout
-                android:id="@+id/me"
-                android:layout_width="fill_parent"
-                android:layout_height="fill_parent"
-                android:orientation="vertical">
-
-                <ScrollView
-                    android:layout_width="fill_parent"
-                    android:layout_height="fill_parent">
-
-                <LinearLayout
-                    android:layout_width="fill_parent"
+                android:id="@+id/nav_explore"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:clickable="true"
+                android:contentDescription="@string/tab_explore">
+                <ImageView
+                    android:id="@+id/nav_explore_icon"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:src="@drawable/ic_orca_explore"
+                    android:tint="@color/orca_text_muted"
+                    android:contentDescription="@null" />
+                <TextView
+                    android:id="@+id/nav_explore_label"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:padding="16dp">
-
-                    <TextView
-                        android:id="@+id/me_status"
-                        android:layout_width="fill_parent"
-                        android:layout_height="wrap_content"
-                        android:text="@string/not_logged_in"
-                        android:textSize="16sp"
-                        android:textStyle="bold"
-                        android:gravity="center"
-                        android:paddingBottom="8dp" />
-
-                    <LinearLayout
-                        android:id="@+id/me_channel_row"
-                        android:layout_width="fill_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal"
-                        android:gravity="center_vertical"
-                        android:visibility="gone">
-
-                        <ImageView
-                            android:id="@+id/me_channel_icon"
-                            android:layout_width="48dip"
-                            android:layout_height="48dip"
-                            android:scaleType="centerCrop" />
-
-                        <TextView
-                            android:id="@+id/me_channel_title"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:layout_marginLeft="12dp"
-                            android:layout_marginRight="8dp"
-                            android:textSize="16sp"
-                            android:textStyle="bold"
-                            android:maxLines="2"
-                            android:ellipsize="end" />
-
-                        <!-- Wrapper with weight=1 takes the title's space while
-                             the inner spinner stays wrap_content centered so it
-                             never stretches. Logout button stays on the right. -->
-                        <LinearLayout
-                            android:id="@+id/me_channel_loading"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:layout_marginLeft="12dp"
-                            android:layout_marginRight="8dp"
-                            android:layout_gravity="center_vertical"
-                            android:gravity="center"
-                            android:orientation="horizontal"
-                            android:visibility="gone">
-
-                            <ProgressBar
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_gravity="center" />
-                        </LinearLayout>
-
-                        <Button
-                            android:id="@+id/btn_me_logout"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="@string/logout" />
-                    </LinearLayout>
-
-                    <Button
-                        android:id="@+id/btn_me_login"
-                        android:layout_width="fill_parent"
-                        android:layout_height="wrap_content"
-                        android:text="@string/login" />
-
-                    <TextView
-                        android:id="@+id/me_history_title"
-                        android:layout_width="fill_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="16dp"
-                        android:text="@string/history"
-                        android:textSize="16sp"
-                        android:textStyle="bold"
-                        android:visibility="gone" />
-
-                    <ProgressBar
-                        android:id="@+id/me_history_loading"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_gravity="center"
-                        android:layout_marginTop="8dp"
-                        android:visibility="gone" />
-
-                    <TextView
-                        android:id="@+id/me_history_empty"
-                        android:layout_width="fill_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:gravity="center"
-                        android:text="@string/no_videos"
-                        android:textSize="14sp"
-                        android:visibility="gone" />
-
-                    <include layout="@layout/history_strip" />
-                </LinearLayout>
-                </ScrollView>
+                    android:layout_marginTop="2dp"
+                    android:text="@string/tab_explore"
+                    android:textColor="@color/orca_text_muted"
+                    android:textSize="10sp"
+                    android:singleLine="true" />
             </LinearLayout>
-        </FrameLayout>
-    </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/nav_subscriptions"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:clickable="true"
+                android:contentDescription="@string/tab_subscriptions">
+                <ImageView
+                    android:id="@+id/nav_subscriptions_icon"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:src="@drawable/ic_orca_subscriptions"
+                    android:tint="@color/orca_text_muted"
+                    android:contentDescription="@null" />
+                <TextView
+                    android:id="@+id/nav_subscriptions_label"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:text="@string/tab_subscriptions"
+                    android:textColor="@color/orca_text_muted"
+                    android:textSize="10sp"
+                    android:singleLine="true" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/nav_library"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:clickable="true"
+                android:contentDescription="@string/tab_library">
+                <ImageView
+                    android:id="@+id/nav_library_icon"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:src="@drawable/ic_orca_library"
+                    android:tint="@color/orca_text_muted"
+                    android:contentDescription="@null" />
+                <TextView
+                    android:id="@+id/nav_library_label"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:text="@string/tab_library"
+                    android:textColor="@color/orca_text_muted"
+                    android:textSize="10sp"
+                    android:singleLine="true" />
+            </LinearLayout>
+        </LinearLayout>
+    </FrameLayout>
 </TabHost>

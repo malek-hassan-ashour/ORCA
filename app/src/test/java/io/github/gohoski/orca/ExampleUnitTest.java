@@ -1,0 +1,96 @@
+package io.github.gohoski.orca;
+
+import org.junit.Test;
+
+import java.util.Date;
+
+import io.github.gohoski.orca.auth.AuthManager;
+import io.github.gohoski.orca.config.Config;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+/**
+ * Local JVM unit tests verifying core ORCA engine utilities, configuration defaults,
+ * URL parsing, HTML decoding, and storage filename sanitization.
+ * Copyright © 2026 Malek Hassan Ashour. All Rights Reserved.
+ */
+public class ExampleUnitTest {
+
+    @Test
+    public void formatDuration_handlesMinutesAndHours() {
+        assertEquals("", Utils.formatDuration(0));
+        assertEquals("0:45", Utils.formatDuration(45));
+        assertEquals("1:30", Utils.formatDuration(90));
+        assertEquals("1:01:03", Utils.formatDuration(3663));
+    }
+
+    @Test
+    public void parseUrl_combinesRelativeAndAbsolutePaths() {
+        assertEquals("http://example.com/videoplayback?id=abc",
+                Utils.parseUrl("http://example.com", "/videoplayback?id=abc"));
+        assertEquals("http://example.com/abc",
+                Utils.parseUrl("http://example.com", "//yt3.ggpht.com/abc"));
+        assertEquals("http://example.com/abc",
+                Utils.parseUrl("http://example.com", "https://other.host/abc"));
+        assertEquals("", Utils.parseUrl("http://example.com", null));
+    }
+
+    @Test
+    public void parseTextCount_parsesSuffixesAccurately() {
+        assertEquals(0L, Utils.parseTextCount(null));
+        assertEquals(500L, Utils.parseTextCount("500"));
+        assertEquals(1290L, Utils.parseTextCount("1.29K"));
+        assertEquals(2440000L, Utils.parseTextCount("2.44M"));
+        assertEquals(1000000000L, Utils.parseTextCount("1B"));
+    }
+
+    @Test
+    public void cleanHtml_stripsTagsAndDecodesEntities() {
+        assertEquals("Hello\nWorld & Friends", Utils.cleanHtml("Hello<br>World &amp; Friends"));
+        assertEquals("Line 1 <tag>", Utils.decodeHtmlEntities("Line 1 &lt;tag&gt;"));
+        assertEquals("It's \"ORCA\"", Utils.decodeHtmlEntities("It&#39;s &quot;ORCA&quot;"));
+    }
+
+    @Test
+    public void parseRelativeDate_parsesValidRelativeStrings() {
+        Date d = Utils.parseRelativeDate("3 days ago");
+        assertNotNull(d);
+        assertNull(Utils.parseRelativeDate("invalid date"));
+    }
+
+    @Test
+    public void authManager_normalizesAndValidatesUrls() {
+        assertEquals("https://instance.example", AuthManager.normalizeUrl("  https://instance.example/// "));
+        assertTrue(AuthManager.isValidInstanceUrl("https://instance.example"));
+        assertTrue(AuthManager.isValidInstanceUrl("http://127.0.0.1:3000"));
+        assertFalse(AuthManager.isValidInstanceUrl("ftp://invalid"));
+        assertFalse(AuthManager.isValidInstanceUrl(null));
+    }
+
+    @Test
+    public void videoStorage_sanitizesFileNamesAndDetectsLocalUris() {
+        assertEquals("abc_123-X.mp4", VideoStorage.getFileName("abc/123-X"));
+        assertEquals("video.mp4", VideoStorage.getFileName(""));
+        assertTrue(VideoStorage.isLocal("content://io.github.gohoski.orca.videos/test"));
+        assertTrue(VideoStorage.isLocal("file:///tmp/test.mp4"));
+        assertFalse(VideoStorage.isLocal("https://example.com/v.mp4"));
+    }
+
+    @Test
+    public void videoContentProvider_authorityUsesOrcaPackage() {
+        assertEquals("io.github.gohoski.orca.videos", VideoContentProvider.AUTHORITY);
+    }
+
+    @Test
+    public void configDefaults_preserveRemoteInstancesFeed() {
+        Config config = new Config(new Config() {{ applyDefaults(); }});
+        assertTrue(config.isUpdateInstancesFromUrl());
+        assertEquals("http://144.31.189.129/notPipe.json", config.getInstancesUpdateUrl());
+        assertTrue(config.isStreamPlayback());
+        assertFalse(config.getYtApiLegacyInstances().isEmpty());
+    }
+}

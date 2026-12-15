@@ -2,56 +2,105 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:orientation="vertical"
-    android:layout_width="fill_parent"
-    android:layout_height="fill_parent">
-    <!--layout for phones-->
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/orca_bg">
+
+    <!-- ORCA Channel Top Bar -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="52dp"
+        android:background="@color/orca_bg"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="6dp"
+        android:paddingEnd="8dp">
+
+        <ImageButton
+            android:id="@+id/btn_channel_back"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/back"
+            android:src="@drawable/ic_orca_back"
+            android:tint="@color/orca_text_primary" />
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="6dp"
+            android:text="@string/channel"
+            android:textColor="@color/orca_text_primary"
+            android:textSize="17sp"
+            android:textStyle="bold" />
+
+        <ImageButton
+            android:id="@+id/btn_channel_settings"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/settings"
+            android:src="@drawable/ic_orca_settings"
+            android:tint="@color/orca_text_secondary" />
+    </LinearLayout>
 
     <ImageView
         android:id="@+id/banner"
-        android:layout_width="fill_parent"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:adjustViewBounds="true"/>
+        android:adjustViewBounds="true" />
 
     <LinearLayout
         android:id="@+id/channel"
-        android:layout_width="fill_parent"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
         android:gravity="center_vertical"
-        android:paddingLeft="16dp"
-        android:paddingTop="8dp"
-        android:paddingBottom="8dp"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:paddingTop="14dp"
+        android:paddingBottom="14dp"
         android:visibility="gone"
         tools:visibility="visible">
         <ImageView
             android:id="@+id/thumbnail"
             android:layout_width="60dp"
             android:layout_height="60dp"
-            tools:src="@android:drawable/ic_popup_sync"/>
+            android:scaleType="centerCrop"
+            android:background="@color/orca_card"
+            tools:src="@drawable/ic_orca_library" />
         <LinearLayout
-            android:layout_width="fill_parent"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
+            android:layout_weight="1"
             android:orientation="vertical"
-            android:paddingLeft="10dp">
+            android:paddingStart="14dp">
             <TextView
                 android:id="@+id/title"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                tools:text="Goida"
+                tools:text="Channel Name"
                 android:textSize="18sp"
                 android:textStyle="bold"
-                android:textColor="@android:color/primary_text_dark_nodisable"/>
+                android:textColor="@color/orca_text_primary" />
             <TextView
                 android:id="@+id/subscribers"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                tools:text="417 тыс. подписчиков"/>
+                android:layout_marginTop="2dp"
+                android:textColor="@color/orca_text_secondary"
+                android:textSize="12sp"
+                tools:text="417K subscribers" />
             <TextView
                 android:id="@+id/description"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                tools:text="Lorem ipsum dolor sit amet, consectetur adipiscing elit."
-                android:singleLine="true"/>
+                android:layout_marginTop="4dp"
+                android:textColor="@color/orca_text_muted"
+                android:textSize="12sp"
+                tools:text="Channel description…"
+                android:singleLine="true" />
         </LinearLayout>
     </LinearLayout>
 
@@ -60,34 +109,37 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="center_horizontal"
-        android:layout_marginTop="16dp"
-        tools:visibility="gone"/>
+        android:layout_marginTop="24dp"
+        tools:visibility="gone" />
 
-    <io.github.gohoski.notpipe.ui.FixedTabHost
+    <io.github.gohoski.orca.ui.FixedTabHost
         android:id="@android:id/tabhost"
-        android:layout_width="fill_parent"
-        android:layout_height="fill_parent"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
         android:visibility="gone"
         tools:visibility="visible">
         <LinearLayout
-            android:layout_width="fill_parent"
-            android:layout_height="fill_parent"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
             android:orientation="vertical">
             <TabWidget
                 android:id="@android:id/tabs"
-                android:layout_width="fill_parent"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:paddingLeft="16dp"
-                android:paddingRight="16dp">
-            </TabWidget>
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp" />
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:background="@color/orca_divider" />
             <FrameLayout
                 android:id="@android:id/tabcontent"
-                android:layout_width="fill_parent"
-                android:layout_height="fill_parent">
+                android:layout_width="match_parent"
+                android:layout_height="match_parent">
                 <LinearLayout
                     android:id="@+id/for_you"
-                    android:layout_width="fill_parent"
-                    android:layout_height="fill_parent"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
                     android:orientation="vertical"
                     android:visibility="gone"
                     tools:visibility="visible">
@@ -95,54 +147,66 @@
                         android:id="@+id/for_you_loading"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_gravity="center_horizontal"/>
+                        android:layout_gravity="center_horizontal"
+                        android:layout_marginTop="20dp" />
                     <ListView
                         android:id="@+id/for_you_list"
-                        android:layout_width="fill_parent"
-                        android:layout_height="fill_parent"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:divider="@android:color/transparent"
+                        android:dividerHeight="0dp"
+                        android:listSelector="@android:color/transparent"
                         tools:listitem="@layout/item_video_compact"
                         android:clickable="true"
                         android:choiceMode="none"
                         android:visibility="gone"
-                        tools:visibility="visible"/>
+                        tools:visibility="visible" />
                 </LinearLayout>
                 <LinearLayout
                     android:id="@+id/videos"
-                    android:layout_width="fill_parent"
-                    android:layout_height="fill_parent"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
                     android:orientation="vertical"
                     android:visibility="gone"
                     tools:visibility="visible">
                     <Spinner
                         android:id="@+id/sorting_spinner"
                         android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"/>
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="16dp"
+                        android:layout_marginTop="8dp"
+                        android:layout_marginBottom="4dp" />
                     <ProgressBar
                         android:id="@+id/videos_loading"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_gravity="center_horizontal"/>
+                        android:layout_gravity="center_horizontal"
+                        android:layout_marginTop="20dp" />
                     <TextView
                         android:id="@+id/no_videos"
-                        android:layout_width="fill_parent"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:gravity="center"
                         android:text="@string/no_videos"
-                        android:padding="16dp"
-                        android:visibility="gone"/>
+                        android:textColor="@color/orca_text_muted"
+                        android:padding="20dp"
+                        android:visibility="gone" />
                     <ListView
                         android:id="@+id/videos_list"
-                        android:layout_width="fill_parent"
-                        android:layout_height="fill_parent"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:divider="@android:color/transparent"
+                        android:dividerHeight="0dp"
+                        android:listSelector="@android:color/transparent"
                         android:clipToPadding="false"
                         android:scrollbarStyle="outsideOverlay"
                         tools:listitem="@layout/item_video_compact"
                         android:clickable="true"
                         android:choiceMode="none"
                         android:visibility="gone"
-                        tools:visibility="visible"/>
+                        tools:visibility="visible" />
                 </LinearLayout>
             </FrameLayout>
         </LinearLayout>
-    </io.github.gohoski.notpipe.ui.FixedTabHost>
+    </io.github.gohoski.orca.ui.FixedTabHost>
 </LinearLayout>

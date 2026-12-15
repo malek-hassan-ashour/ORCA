@@ -1,19 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<HorizontalScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/channels_header"
-    android:layout_width="fill_parent"
-    android:layout_height="100dip"
-    android:background="@drawable/bg_channels_header"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:scrollbars="none"
+    android:background="@color/orca_surface"
     android:visibility="gone">
 
     <LinearLayout
         android:id="@+id/channels_strip"
-        android:layout_width="fill_parent"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:gravity="center_horizontal"
-        android:orientation="vertical"
-        android:paddingLeft="4dip"
-        android:paddingRight="4dip"
-        android:paddingTop="8dip"
-        android:paddingBottom="6dip" />
-</ScrollView>
+        android:orientation="horizontal"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
+        android:paddingTop="10dp"
+        android:paddingBottom="10dp" />
+</HorizontalScrollView>

@@ -1,281 +1,444 @@
 <?xml version="1.0" encoding="utf-8"?>
-<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="fill_parent"
-    android:layout_height="fill_parent"
-    xmlns:tools="http://schemas.android.com/tools">
-    <!-- Separate layout for Android 1.5 due to small Dalvik stack size.
-        (If we just use the XML from layout-v4, it will crash on Android 1.5.)
-        layout-v4 needs to be updated as well because of this -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/orca_bg">
 
     <ProgressBar
         android:id="@+id/loading"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_centerInParent="true"
-        tools:visibility="gone"/>
+        android:layout_gravity="center"
+        tools:visibility="gone" />
+
     <LinearLayout
-        android:id="@+id/video_layout"
-        android:layout_width="fill_parent"
-        android:layout_height="fill_parent"
+        android:id="@+id/main_content_layout"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
         android:orientation="vertical"
-        android:visibility="gone"
-        tools:visibility="visible">
+        android:baselineAligned="false">
 
-        <FrameLayout
-            android:id="@+id/video_frame"
-            android:layout_width="fill_parent"
-            android:layout_height="wrap_content"
-            android:background="@android:color/black"
-            android:gravity="center">
-            <io.github.gohoski.notpipe.ui.AspectRatioVideoView
-                android:id="@+id/video"
-                android:layout_width="fill_parent"
-                android:layout_height="fill_parent"
-                android:layout_gravity="center"
-                android:scaleType="fitCenter"/>
-            <io.github.gohoski.notpipe.ui.AspectRatioImageView
-                android:id="@+id/thumbnail"
-                android:layout_width="fill_parent"
-                android:layout_height="wrap_content" />
-            <ImageView
-                android:id="@+id/play"
-                android:layout_width="80dp"
-                android:layout_height="80dp"
-                android:src="@android:drawable/ic_media_play"
-                android:layout_gravity="center"/>
+        <LinearLayout
+            android:id="@+id/video_layout"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="vertical"
+            android:visibility="gone"
+            tools:visibility="visible">
+
+            <!-- Compact ORCA Player Top Bar (auto-hidden in fullscreen) -->
             <LinearLayout
-                android:id="@+id/video_loading"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:layout_gravity="center"
-                android:gravity="center"
-                android:visibility="gone">
-                <ProgressBar
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_gravity="center"/>
+                android:id="@+id/orca_video_topbar"
+                android:layout_width="match_parent"
+                android:layout_height="52dp"
+                android:background="@color/orca_bg"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="6dp"
+                android:paddingEnd="8dp">
+
+                <ImageButton
+                    android:id="@+id/btn_video_back"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:background="?android:attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/back"
+                    android:src="@drawable/ic_orca_back"
+                    android:tint="@color/orca_text_primary" />
+
                 <TextView
-                    android:id="@+id/video_progress"
-                    android:layout_width="wrap_content"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:visibility="gone"/>
-            </LinearLayout>
-        </FrameLayout>
+                    android:layout_weight="1"
+                    android:layout_marginStart="6dp"
+                    android:text="@string/app_name"
+                    android:textColor="@color/orca_text_primary"
+                    android:textSize="16sp"
+                    android:textStyle="bold"
+                    android:letterSpacing="0.16" />
 
-        <ScrollView
-            android:id="@+id/scroll_view"
-            android:layout_width="fill_parent"
-            android:layout_height="fill_parent"
-            android:fillViewport="true">
-            <LinearLayout
-                android:layout_width="fill_parent"
+                <ImageButton
+                    android:id="@+id/btn_video_quality"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:background="?android:attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/video_quality"
+                    android:src="@drawable/ic_orca_quality"
+                    android:tint="@color/orca_text_primary" />
+
+                <ImageButton
+                    android:id="@+id/btn_video_fullscreen_top"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:background="?android:attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/full_screen"
+                    android:src="@drawable/ic_orca_fullscreen"
+                    android:tint="@color/orca_text_primary" />
+            </LinearLayout>
+
+            <FrameLayout
+                android:id="@+id/video_frame"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical">
+                android:background="@color/orca_bg_deep"
+                android:gravity="center">
+
+                <io.github.gohoski.orca.ui.AspectRatioVideoView
+                    android:id="@+id/video"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:layout_gravity="center"
+                    android:scaleType="fitCenter" />
+
+                <io.github.gohoski.orca.ui.AspectRatioImageView
+                    android:id="@+id/thumbnail"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content" />
+
+                <ImageView
+                    android:id="@+id/play"
+                    android:layout_width="68dp"
+                    android:layout_height="68dp"
+                    android:layout_gravity="center"
+                    android:background="@drawable/bg_play_circle"
+                    android:padding="18dp"
+                    android:src="@drawable/ic_orca_play"
+                    android:contentDescription="@string/play_action" />
 
                 <LinearLayout
-                    android:id="@+id/video_meta"
-                    android:layout_width="fill_parent"
+                    android:id="@+id/video_loading"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:orientation="horizontal"
-                    android:paddingLeft="16dp"
-                    android:paddingRight="16dp"
-                    android:paddingTop="16dp"
-                    android:gravity="top">
+                    android:orientation="vertical"
+                    android:layout_gravity="center"
+                    android:gravity="center"
+                    android:visibility="gone">
+                    <ProgressBar
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="center" />
+                    <TextView
+                        android:id="@+id/video_progress"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:textColor="@color/orca_text_primary"
+                        android:visibility="gone" />
+                </LinearLayout>
+            </FrameLayout>
+
+            <ScrollView
+                android:id="@+id/scroll_view"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:fillViewport="true">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
 
                     <LinearLayout
-                        android:layout_width="fill_parent"
+                        android:id="@+id/video_meta"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:orientation="vertical">
-
-                        <TextView
-                            android:id="@+id/title"
-                            android:layout_width="fill_parent"
-                            android:layout_height="wrap_content"
-                            android:textStyle="bold"
-                            android:textSize="16sp"
-                            android:textColor="@android:color/primary_text_dark_nodisable"
-                            tools:text="Example Title"/>
-
-                        <TextView
-                            android:id="@+id/views"
-                            android:layout_width="fill_parent"
-                            android:layout_height="wrap_content"
-                            android:textSize="12sp"
-                            tools:text="1356 views   8 days ago"/>
+                        android:orientation="vertical"
+                        android:paddingStart="16dp"
+                        android:paddingEnd="16dp"
+                        android:paddingTop="16dp">
 
                         <LinearLayout
-                            android:id="@+id/channel"
-                            android:layout_width="fill_parent"
+                            android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:orientation="horizontal"
-                            android:layout_marginTop="5dip"
-                            android:gravity="center_vertical">
-                            <ImageView
-                                android:id="@+id/channel_thumbnail"
-                                android:layout_width="40dip"
-                                android:layout_height="40dip"
-                                android:scaleType="fitCenter"
-                                android:layout_marginRight="8dip"
-                                tools:src="@android:drawable/ic_popup_sync"/>
+                            android:gravity="top">
 
-                            <TableLayout
+                            <LinearLayout
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_weight="1"
-                                android:shrinkColumns="0">
-                                <TableRow
-                                    android:layout_width="wrap_content"
+                                android:orientation="vertical">
+
+                                <TextView
+                                    android:id="@+id/title"
+                                    android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
-                                    android:gravity="center_vertical">
-                                    <TextView
-                                        android:id="@+id/channel_title"
-                                        android:layout_width="wrap_content"
-                                        android:layout_height="wrap_content"
-                                        android:singleLine="true"
-                                        android:ellipsize="end"
-                                        android:textColor="@android:color/primary_text_dark"
-                                        tools:text="My channel"/>
-                                    <TextView
-                                        android:id="@+id/subscribers"
-                                        android:layout_width="wrap_content"
-                                        android:layout_height="wrap_content"
-                                        android:singleLine="true"
-                                        android:textSize="12sp"
-                                        android:paddingLeft="4dp"
-                                        tools:text="1356"/>
-                                </TableRow>
-                            </TableLayout>
+                                    android:textStyle="bold"
+                                    android:textSize="18sp"
+                                    android:lineSpacingExtra="2dp"
+                                    android:textColor="@color/orca_text_primary"
+                                    tools:text="Cinematic Deep Ocean Documentary" />
+
+                                <TextView
+                                    android:id="@+id/views"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="5dp"
+                                    android:textSize="12sp"
+                                    android:textColor="@color/orca_text_secondary"
+                                    tools:text="1.4M views · 3 days ago" />
+                            </LinearLayout>
+
+                            <ImageButton
+                                android:id="@+id/full_screen"
+                                android:layout_width="44dp"
+                                android:layout_height="44dp"
+                                android:layout_marginStart="8dp"
+                                android:background="@drawable/bg_orca_surface_card"
+                                android:src="@drawable/ic_orca_fullscreen"
+                                android:tint="@color/orca_text_primary"
+                                android:contentDescription="@string/full_screen"
+                                android:visibility="gone" />
+                        </LinearLayout>
+
+                        <!-- 4 Rounded Dark Action Tiles (Like, Dislike, Download, Share) -->
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="14dp"
+                            android:orientation="horizontal">
+
+                            <Button
+                                android:id="@+id/like"
+                                android:layout_width="0dp"
+                                android:layout_height="44dp"
+                                android:layout_weight="1.2"
+                                android:layout_marginEnd="6dp"
+                                android:background="@drawable/bg_orca_surface_card"
+                                android:drawableStart="@drawable/ic_orca_like"
+                                android:drawablePadding="6dp"
+                                android:paddingStart="12dp"
+                                android:paddingEnd="10dp"
+                                android:textColor="@color/orca_text_primary"
+                                android:textSize="12sp"
+                                android:textStyle="bold"
+                                android:textAllCaps="false"
+                                android:singleLine="true"
+                                android:text="@string/like"
+                                android:stateListAnimator="@null"
+                                tools:text="14K" />
+
+                            <ImageButton
+                                android:id="@+id/dislike"
+                                android:layout_width="48dp"
+                                android:layout_height="44dp"
+                                android:layout_marginEnd="6dp"
+                                android:background="@drawable/bg_orca_surface_card"
+                                android:src="@drawable/ic_orca_dislike"
+                                android:tint="@color/orca_text_primary"
+                                android:contentDescription="@string/dislike" />
+
+                            <Button
+                                android:id="@+id/btn_download"
+                                android:layout_width="0dp"
+                                android:layout_height="44dp"
+                                android:layout_weight="1"
+                                android:layout_marginEnd="6dp"
+                                android:background="@drawable/bg_orca_surface_card"
+                                android:drawableStart="@drawable/ic_orca_download"
+                                android:drawablePadding="6dp"
+                                android:paddingStart="10dp"
+                                android:paddingEnd="10dp"
+                                android:textColor="@color/orca_text_primary"
+                                android:textSize="12sp"
+                                android:textStyle="bold"
+                                android:textAllCaps="false"
+                                android:singleLine="true"
+                                android:text="@string/download"
+                                android:stateListAnimator="@null" />
+
+                            <Button
+                                android:id="@+id/share"
+                                android:layout_width="0dp"
+                                android:layout_height="44dp"
+                                android:layout_weight="1"
+                                android:background="@drawable/bg_orca_surface_card"
+                                android:drawableStart="@drawable/ic_orca_share"
+                                android:drawablePadding="6dp"
+                                android:paddingStart="10dp"
+                                android:paddingEnd="10dp"
+                                android:textColor="@color/orca_text_primary"
+                                android:textSize="12sp"
+                                android:textStyle="bold"
+                                android:textAllCaps="false"
+                                android:singleLine="true"
+                                android:text="@string/share"
+                                android:stateListAnimator="@null" />
+                        </LinearLayout>
+
+                        <!-- Channel Row with Outlined Subscribe Pill -->
+                        <LinearLayout
+                            android:id="@+id/channel"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="horizontal"
+                            android:layout_marginTop="16dp"
+                            android:padding="12dp"
+                            android:background="@drawable/bg_orca_card"
+                            android:gravity="center_vertical">
+
+                            <ImageView
+                                android:id="@+id/channel_thumbnail"
+                                android:layout_width="42dp"
+                                android:layout_height="42dp"
+                                android:scaleType="centerCrop"
+                                android:layout_marginEnd="12dp"
+                                android:background="@color/orca_card"
+                                tools:src="@drawable/ic_orca_library" />
+
+                            <LinearLayout
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:orientation="vertical">
+                                <TextView
+                                    android:id="@+id/channel_title"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:singleLine="true"
+                                    android:ellipsize="end"
+                                    android:textStyle="bold"
+                                    android:textSize="14sp"
+                                    android:textColor="@color/orca_text_primary"
+                                    tools:text="Channel Name" />
+                                <TextView
+                                    android:id="@+id/subscribers"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:singleLine="true"
+                                    android:textSize="12sp"
+                                    android:textColor="@color/orca_text_secondary"
+                                    tools:text="420K subscribers" />
+                            </LinearLayout>
 
                             <Button
                                 android:id="@+id/subscribe"
+                                style="@style/OrcaPillButtonOutlined"
                                 android:layout_width="wrap_content"
-                                android:layout_height="fill_parent"
-                                android:layout_marginLeft="8dip"
+                                android:layout_height="38dp"
+                                android:layout_marginStart="8dp"
                                 android:text="@string/subscribe"
-                                android:textSize="12sp"
                                 android:visibility="gone"
-                                tools:visibility="visible"/>
+                                tools:visibility="visible" />
                         </LinearLayout>
                     </LinearLayout>
-                </LinearLayout>
 
-                <LinearLayout
-                    android:layout_width="fill_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal"
-                    android:paddingLeft="16dp"
-                    android:paddingRight="16dp">
-                    <Button
-                        android:id="@+id/like"
-                        android:layout_width="wrap_content"
-                        android:layout_height="fill_parent"
-                        android:drawableLeft="@drawable/ic_like"
-                        android:textSize="16sp"
-                        android:text="@string/like"
-                        tools:text="1356"/>
+                    <TextView
+                        android:id="@+id/playback_info"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:paddingStart="18dp"
+                        android:paddingEnd="18dp"
+                        android:paddingTop="12dp"
+                        android:paddingBottom="10dp"
+                        android:text="@string/playback_via"
+                        android:textColor="@color/orca_text_muted"
+                        android:textSize="12sp" />
 
-                    <ImageButton
-                        android:id="@+id/dislike"
-                        android:layout_width="wrap_content"
-                        android:layout_height="fill_parent"
-                        android:src="@drawable/ic_dislike"/>
+                    <!-- Portrait tab container -->
+                    <FrameLayout
+                        android:id="@+id/portrait_tab_container"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content">
 
-                    <Button
-                        android:id="@+id/share"
-                        android:layout_width="wrap_content"
-                        android:layout_height="fill_parent"
-                        android:drawableLeft="@drawable/ic_share"
-                        android:text="@string/share"
-                        android:singleLine="true"/>
-                </LinearLayout>
-
-                <TextView
-                    android:id="@+id/playback_info"
-                    android:layout_width="fill_parent"
-                    android:layout_height="wrap_content"
-                    android:paddingLeft="24dp"
-                    android:paddingRight="24dp"
-                    android:paddingTop="8dp"
-                    android:paddingBottom="8dp"
-                    android:text="@string/playback_via"
-                    android:textSize="12sp"/>
-
-                <TabHost
-                    android:id="@android:id/tabhost"
-                    android:layout_width="fill_parent"
-                    android:layout_height="fill_parent">
-                    <LinearLayout
-                        android:layout_width="fill_parent"
-                        android:layout_height="fill_parent"
-                        android:orientation="vertical">
-                        <TabWidget
-                            android:id="@android:id/tabs"
-                            android:layout_width="fill_parent"
-                            android:layout_height="wrap_content"
-                            android:paddingLeft="16dp"
-                            android:paddingRight="16dp">
-                        </TabWidget>
-                        <FrameLayout
-                            android:id="@android:id/tabcontent"
-                            android:layout_width="fill_parent"
-                            android:layout_height="wrap_content">
+                        <TabHost
+                            android:id="@android:id/tabhost"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent">
                             <LinearLayout
-                                android:id="@+id/related"
-                                android:layout_width="fill_parent"
-                                android:layout_height="wrap_content"
+                                android:layout_width="match_parent"
+                                android:layout_height="match_parent"
                                 android:orientation="vertical">
-                                <ProgressBar
-                                    android:id="@+id/related_loading"
-                                    android:layout_width="wrap_content"
+                                <TabWidget
+                                    android:id="@android:id/tabs"
+                                    android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
-                                    android:layout_gravity="center_horizontal"/>
-                                <TextView
-                                    android:id="@+id/no_related"
-                                    android:layout_width="fill_parent"
+                                    android:paddingStart="16dp"
+                                    android:paddingEnd="16dp" />
+                                <View
+                                    android:layout_width="match_parent"
+                                    android:layout_height="1dp"
+                                    android:background="@color/orca_divider" />
+                                <ScrollView
+                                    android:id="@+id/tabs_scroll_view"
+                                    android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
-                                    android:gravity="center"
-                                    android:text="@string/no_related"
-                                    android:padding="16dp"
-                                    android:visibility="gone"/>
-                                <io.github.gohoski.notpipe.ui.AdapterLinearLayout
-                                    android:id="@+id/related_list"
-                                    android:layout_width="fill_parent"
-                                    android:layout_height="wrap_content"
-                                    android:orientation="vertical"
-                                    android:paddingLeft="24dp"
-                                    android:paddingRight="24dp" />
+                                    android:fillViewport="true"
+                                    android:scrollbarStyle="outsideOverlay">
+                                    <FrameLayout
+                                        android:id="@android:id/tabcontent"
+                                        android:layout_width="match_parent"
+                                        android:layout_height="wrap_content">
+                                        <LinearLayout
+                                            android:id="@+id/related"
+                                            android:layout_width="match_parent"
+                                            android:layout_height="wrap_content"
+                                            android:paddingTop="8dp"
+                                            android:orientation="vertical">
+                                            <ProgressBar
+                                                android:id="@+id/related_loading"
+                                                android:layout_width="wrap_content"
+                                                android:layout_height="wrap_content"
+                                                android:layout_gravity="center_horizontal"
+                                                android:layout_marginTop="16dp" />
+                                            <TextView
+                                                android:id="@+id/no_related"
+                                                android:layout_width="match_parent"
+                                                android:layout_height="wrap_content"
+                                                android:gravity="center"
+                                                android:text="@string/no_related"
+                                                android:textColor="@color/orca_text_muted"
+                                                android:padding="20dp"
+                                                android:visibility="gone" />
+                                            <io.github.gohoski.orca.ui.AdapterLinearLayout
+                                                android:id="@+id/related_list"
+                                                android:layout_width="match_parent"
+                                                android:layout_height="wrap_content"
+                                                android:orientation="vertical" />
+                                        </LinearLayout>
+                                        <LinearLayout
+                                            android:id="@+id/comments"
+                                            android:layout_width="match_parent"
+                                            android:layout_height="wrap_content"
+                                            android:orientation="vertical">
+                                            <ProgressBar
+                                                android:id="@+id/comments_loading"
+                                                android:layout_width="wrap_content"
+                                                android:layout_height="wrap_content"
+                                                android:layout_gravity="center_horizontal"
+                                                android:layout_marginTop="16dp" />
+                                            <TextView
+                                                android:id="@+id/no_comments"
+                                                android:layout_width="match_parent"
+                                                android:layout_height="wrap_content"
+                                                android:gravity="center"
+                                                android:text="@string/no_comments"
+                                                android:textColor="@color/orca_text_muted"
+                                                android:padding="20dp"
+                                                android:visibility="gone" />
+                                            <io.github.gohoski.orca.ui.AdapterLinearLayout
+                                                android:id="@+id/comments_list"
+                                                android:layout_width="match_parent"
+                                                android:layout_height="wrap_content"
+                                                android:orientation="vertical"
+                                                android:paddingStart="16dp"
+                                                android:paddingEnd="16dp" />
+                                        </LinearLayout>
+                                    </FrameLayout>
+                                </ScrollView>
                             </LinearLayout>
-                            <LinearLayout
-                                android:id="@+id/comments"
-                                android:layout_width="fill_parent"
-                                android:layout_height="wrap_content"
-                                android:orientation="vertical">
-                                <ProgressBar
-                                    android:id="@+id/comments_loading"
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:layout_gravity="center_horizontal"/>
-                                <TextView
-                                    android:id="@+id/no_comments"
-                                    android:layout_width="fill_parent"
-                                    android:layout_height="wrap_content"
-                                    android:gravity="center"
-                                    android:text="@string/no_comments"
-                                    android:padding="16dp"
-                                    android:visibility="gone"/>
-                                <io.github.gohoski.notpipe.ui.AdapterLinearLayout
-                                    android:id="@+id/comments_list"
-                                    android:layout_width="fill_parent"
-                                    android:layout_height="wrap_content"
-                                    android:orientation="vertical"
-                                    android:paddingLeft="15dp"
-                                    android:paddingRight="15dp" />
-                            </LinearLayout>
-                        </FrameLayout>
-                    </LinearLayout>
-                </TabHost>
-            </LinearLayout>
-        </ScrollView>
+                        </TabHost>
+                    </FrameLayout>
+                </LinearLayout>
+            </ScrollView>
+        </LinearLayout>
+
+        <!-- Landscape tab container (tablets) -->
+        <FrameLayout
+            android:id="@+id/landscape_tab_container"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="gone" />
     </LinearLayout>
-</RelativeLayout>
+</FrameLayout>

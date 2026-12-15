@@ -67,9 +67,9 @@
     <string name="conversion_">如果裝置不支援H.264，而MX Player無法使用或播放不順，可以試試轉檔。只有yt2009和YtAPILegacy站台支援轉檔。<b>影片能正常播放時，請不要開啟。</b></string>
     <string name="convert_videos">轉換影片格式</string>
     <string name="video_codec">影片編碼</string>
-    <string name="setting_footer">notPipe：適用於舊版Android的YouTube用戶端\n▶ github.com/gohoski/notPipe\n▶ t.me/AppDataApps</string>
+    <string name="setting_footer">ORCA v1.0.0\nCopyright © 2026 Malek Hassan Ashour. 保留所有權利。\n基於 notPipe (WTFPL) 與 NNJSON (MIT)。</string>
     <string name="loading">載入中</string>
-    <string name="about_">適用於舊版Android的YouTube用戶端。用心製作，希望能一直做下去呢~\n▶ github.com/gohoski/notPipe\n▶ t.me/AppDataApps\n\n本應用程式採用WTFPL授權。詳情請見www.wtfpl.net。\n本專案使用的NNJSON程式庫採用下方的MIT授權條款。</string>
+    <string name="about_">ORCA v1.0.0\n適用於 Android 7–16+ 的獨立暗色影院風格影片用戶端。\n\nCopyright © 2026 Malek Hassan Ashour.\nAll Rights Reserved.\nDeveloper: Malek Hassan Ashour\nProject: ORCA\n\n基於 notPipe (WTFPL v2) 並使用 NNJSON 程式庫（MIT 授權見下文）。</string>
     <string name="dead_instance">站台%s無法使用，正在切換</string>
     <string name="select_ins">選擇站台</string>
     <string name="desc">說明</string>

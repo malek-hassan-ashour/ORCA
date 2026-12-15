@@ -1,24 +1,171 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="fill_parent"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:orientation="horizontal"
+    android:orientation="vertical"
+    android:paddingBottom="8dp"
     android:descendantFocusability="afterDescendants">
 
-    <AutoCompleteTextView
-        android:id="@+id/search_query"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:hint="@android:string/search_go"
-        android:layout_weight="1"
-        android:saveEnabled="false"
-        android:singleLine="true"
-        android:imeOptions="actionSearch"
-        android:maxLength="100"/>
+    <!-- Rounded ORCA Search Bar -->
+    <LinearLayout
+        android:id="@+id/search_bar_container"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:layout_marginStart="16dp"
+        android:layout_marginEnd="16dp"
+        android:layout_marginTop="8dp"
+        android:layout_marginBottom="10dp"
+        android:background="@drawable/bg_search_bar"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="16dp"
+        android:paddingEnd="6dp">
 
-    <ImageButton
-        android:id="@+id/search_btn"
-        android:layout_width="wrap_content"
-        android:layout_height="fill_parent"
-        android:src="@android:drawable/ic_menu_search"/>
+        <AutoCompleteTextView
+            android:id="@+id/search_query"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:background="@android:color/transparent"
+            android:hint="@string/search_hint"
+            android:textColor="@color/orca_text_primary"
+            android:textColorHint="@color/orca_text_muted"
+            android:textSize="14sp"
+            android:saveEnabled="false"
+            android:singleLine="true"
+            android:imeOptions="actionSearch"
+            android:maxLength="100" />
+
+        <ImageButton
+            android:id="@+id/search_btn"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@android:string/search_go"
+            android:src="@drawable/ic_orca_search"
+            android:tint="@color/orca_text_primary" />
+    </LinearLayout>
+
+    <!-- Explore Category Chips -->
+    <HorizontalScrollView
+        android:id="@+id/category_chips_scroll"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:scrollbars="none"
+        android:clipToPadding="false"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:layout_marginBottom="14dp">
+
+        <LinearLayout
+            android:id="@+id/category_chips_container"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal" />
+    </HorizontalScrollView>
+
+    <!-- Featured Cinematic Hero Card (populated dynamically from first trending video) -->
+    <FrameLayout
+        android:id="@+id/orca_hero_card"
+        android:layout_width="match_parent"
+        android:layout_height="220dp"
+        android:layout_marginStart="16dp"
+        android:layout_marginEnd="16dp"
+        android:layout_marginBottom="18dp"
+        android:background="@drawable/bg_orca_card"
+        android:clipToOutline="true"
+        android:visibility="gone"
+        tools:visibility="visible">
+
+        <ImageView
+            android:id="@+id/hero_thumbnail"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:scaleType="centerCrop"
+            android:contentDescription="@string/featured_badge" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@drawable/bg_hero_scrim" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/featured_badge"
+                android:textColor="@color/orca_text_secondary"
+                android:textSize="10sp"
+                android:textStyle="bold"
+                android:letterSpacing="0.14" />
+
+            <TextView
+                android:id="@+id/hero_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:textColor="@color/orca_text_primary"
+                android:textSize="18sp"
+                android:textStyle="bold"
+                android:maxLines="2"
+                android:ellipsize="end"
+                tools:text="Featured Cinematic Title" />
+
+            <TextView
+                android:id="@+id/hero_meta"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="3dp"
+                android:textColor="@color/orca_text_secondary"
+                android:textSize="12sp"
+                android:maxLines="1"
+                android:ellipsize="end"
+                tools:text="Creator · 2.4M views" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
+
+                <Button
+                    android:id="@+id/hero_play_btn"
+                    style="@style/OrcaPillButtonWhite"
+                    android:layout_width="wrap_content"
+                    android:layout_height="40dp"
+                    android:drawableStart="@drawable/ic_orca_play"
+                    android:drawablePadding="6dp"
+                    android:text="@string/play_action" />
+
+                <Button
+                    android:id="@+id/hero_info_btn"
+                    style="@style/OrcaPillButtonElevated"
+                    android:layout_width="wrap_content"
+                    android:layout_height="40dp"
+                    android:layout_marginStart="10dp"
+                    android:drawableStart="@drawable/ic_orca_info"
+                    android:drawablePadding="6dp"
+                    android:text="@string/info_action" />
+            </LinearLayout>
+        </LinearLayout>
+    </FrameLayout>
+
+    <!-- Feed Section Header -->
+    <TextView
+        android:id="@+id/home_section_title"
+        style="@style/OrcaSectionHeader"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:paddingBottom="4dp"
+        android:text="@string/trending_now" />
 </LinearLayout>

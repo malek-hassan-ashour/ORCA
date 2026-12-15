@@ -1,11 +1,19 @@
-name: Build Debug APK
+name: ORCA Android CI & Release
 
 on:
   push:
     branches: [ main, master ]
+    tags:
+      - 'v*'
   pull_request:
     branches: [ main, master ]
   workflow_dispatch:
+    inputs:
+      build_release:
+        description: 'Build signed Release APK (requires ORCA signing secrets)'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -15,59 +23,182 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build:
-    name: Build debug APK
+  ci:
+    name: Build Debug APK & Run Unit Tests
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@v4
 
-      - name: Cache Android SDK (API 25)
-        id: cache-android-sdk
-        uses: actions/cache@v6
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
         with:
-          path: ${{ runner.temp }}/android-sdk
-          key: ${{ runner.os }}-android-sdk-25-25.0.0-v1
+          java-version: '21'
+          distribution: 'temurin'
 
-      - name: Install SDK platform 25 & build-tools 25.0.0
-        if: steps.cache-android-sdk.outputs.cache-hit != 'true'
+      - name: Ensure Android SDK 36 & Build Tools 36.0.0
         run: |
           SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
           SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
-          yes | "$SDKMANAGER" --sdk_root="${{ runner.temp }}/android-sdk" --licenses > /dev/null 2>&1 || true
-          "$SDKMANAGER" --sdk_root="${{ runner.temp }}/android-sdk" "platforms;android-25" "build-tools;25.0.0"
-
-      - name: Set up JDK 8 (for Gradle build)
-        uses: actions/setup-java@v6
-        with:
-          java-version: '8'
-          distribution: 'temurin'
-          cache-jdk: true
+          yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+          "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0"
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v6
+        uses: gradle/actions/setup-gradle@v4
 
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
-      - name: Build debug APK
-        env:
-          ANDROID_HOME: ${{ runner.temp }}/android-sdk
-        run: ./gradlew assembleDebug --no-daemon --stacktrace
+      - name: Run JVM unit tests
+        run: ./gradlew :app:testDebugUnitTest --no-daemon --stacktrace
 
-      - name: Find built APK
-        id: find-apk
+      - name: Build Debug APK
+        run: ./gradlew :app:assembleDebug --no-daemon --stacktrace
+
+      - name: Prepare Debug APK artifact
+        id: debug-apk
         run: |
-          APK=$(find app/build/outputs/apk -maxdepth 2 -name "*.apk" ! -name "*-unaligned.apk" | head -n 1)
-          test -n "$APK"
-          echo "apk-path=$APK" >> "$GITHUB_OUTPUT"
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -f "$APK"
+          mkdir -p dist
+          cp "$APK" dist/ORCA-debug.apk
+          sha256sum dist/ORCA-debug.apk > dist/ORCA-debug.apk.sha256
+          echo "apk-dir=dist" >> "$GITHUB_OUTPUT"
 
-      - name: Upload APK artifact
-        uses: actions/upload-artifact@v7
+      - name: Upload Debug APK artifact
+        uses: actions/upload-artifact@v4
         with:
-          path: ${{ steps.find-apk.outputs.apk-path }}
-          archive: false
+          name: ORCA-debug-apk
+          path: ${{ steps.debug-apk.outputs.apk-dir }}
           if-no-files-found: error
           retention-days: 30
+
+  release:
+    name: Build, Verify & Publish Signed Release APK
+    needs: ci
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.build_release == true)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify required signing secrets exist
+        env:
+          HAS_KEYSTORE: ${{ secrets.ORCA_KEYSTORE_BASE64 != '' }}
+          HAS_STORE_PASS: ${{ secrets.ORCA_STORE_PASSWORD != '' }}
+          HAS_KEY_ALIAS: ${{ secrets.ORCA_KEY_ALIAS != '' }}
+          HAS_KEY_PASS: ${{ secrets.ORCA_KEY_PASSWORD != '' }}
+        run: |
+          set +x
+          if [ "$HAS_KEYSTORE" != "true" ] || [ "$HAS_STORE_PASS" != "true" ] || [ "$HAS_KEY_ALIAS" != "true" ] || [ "$HAS_KEY_PASS" != "true" ]; then
+            echo "::error::Missing required ORCA release signing secrets (ORCA_KEYSTORE_BASE64, ORCA_STORE_PASSWORD, ORCA_KEY_ALIAS, ORCA_KEY_PASSWORD). Release signing will NOT fall back to a debug or auto-generated keystore."
+            exit 1
+          fi
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Ensure Android SDK 36 & Build Tools 36.0.0
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+          "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
+      - name: Decode temporary Release Keystore
+        env:
+          ORCA_KEYSTORE_BASE64: ${{ secrets.ORCA_KEYSTORE_BASE64 }}
+        run: |
+          set +x
+          printf '%s' "$ORCA_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 --decode > "${{ runner.temp }}/orca-release.jks"
+          chmod 600 "${{ runner.temp }}/orca-release.jks"
+          test -s "${{ runner.temp }}/orca-release.jks"
+
+      - name: Build Signed Release APK
+        env:
+          ORCA_KEYSTORE_PATH: ${{ runner.temp }}/orca-release.jks
+          ORCA_STORE_PASSWORD: ${{ secrets.ORCA_STORE_PASSWORD }}
+          ORCA_KEY_ALIAS: ${{ secrets.ORCA_KEY_ALIAS }}
+          ORCA_KEY_PASSWORD: ${{ secrets.ORCA_KEY_PASSWORD }}
+        run: ./gradlew :app:assembleRelease --no-daemon --stacktrace
+
+      - name: Verify APK signature & certificate SHA-256
+        id: verify-apk
+        env:
+          EXPECTED_SHA256: ${{ secrets.ORCA_CERT_SHA256 }}
+        run: |
+          set +x
+          APK="app/build/outputs/apk/release/app-release.apk"
+          test -f "$APK"
+          SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          APKSIGNER="$SDK_ROOT/build-tools/36.0.0/apksigner"
+          CERT_INFO=$("$APKSIGNER" verify --verbose --print-certs "$APK")
+          echo "$CERT_INFO"
+
+          if echo "$CERT_INFO" | grep -qi "Android Debug"; then
+            echo "::error::Release APK appears to be signed with a Debug certificate!"
+            exit 1
+          fi
+
+          ACTUAL_SHA256=$(echo "$CERT_INFO" | grep -i "Signer #1 certificate SHA-256 digest:" | awk '{print $NF}' | tr -d ':' | tr '[:upper:]' '[:lower:]')
+          test -n "$ACTUAL_SHA256"
+
+          if [ -n "$EXPECTED_SHA256" ]; then
+            NORM_EXPECTED=$(echo "$EXPECTED_SHA256" | tr -d ': ' | tr '[:upper:]' '[:lower:]')
+            if [ "$ACTUAL_SHA256" != "$NORM_EXPECTED" ]; then
+              echo "::error::Release APK SHA-256 certificate fingerprint does not match ORCA_CERT_SHA256!"
+              exit 1
+            fi
+            echo "Verified signing certificate SHA-256 matches ORCA_CERT_SHA256."
+          fi
+
+          VERSION="${GITHUB_REF_NAME:-manual}"
+          mkdir -p dist-release
+          OUT_APK="dist-release/ORCA-${VERSION}-release.apk"
+          cp "$APK" "$OUT_APK"
+          sha256sum "$OUT_APK" > "${OUT_APK}.sha256"
+          echo "out-apk=$OUT_APK" >> "$GITHUB_OUTPUT"
+          echo "out-sha=${OUT_APK}.sha256" >> "$GITHUB_OUTPUT"
+
+      - name: Clean up temporary keystore
+        if: always()
+        run: rm -f "${{ runner.temp }}/orca-release.jks"
+
+      - name: Upload Signed Release APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ORCA-release-apk
+          path: dist-release/
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          APK_FILE="${{ steps.verify-apk.outputs.out-apk }}"
+          SHA_FILE="${{ steps.verify-apk.outputs.out-sha }}"
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" "$APK_FILE" "$SHA_FILE" --clobber
+          else
+            gh release create "$TAG" "$APK_FILE" "$SHA_FILE" \
+              --title "ORCA ${TAG}" \
+              --notes "ORCA ${TAG} signed Android release built and verified automatically via GitHub Actions.\n\nCopyright © 2026 Malek Hassan Ashour. All Rights Reserved."
+          fi
