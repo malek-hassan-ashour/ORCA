@@ -72,6 +72,7 @@ import io.github.gohoski.orca.ui.VideoAdapter;
 import io.github.gohoski.orca.util.ChannelIconResolver;
 import io.github.gohoski.orca.util.ImageLoader;
 import io.github.gohoski.orca.util.LegacyTask;
+import io.github.gohoski.orca.util.LocaleHelper;
 
 public class VideoActivity extends Activity {
     String videoId;
@@ -168,8 +169,14 @@ public class VideoActivity extends Activity {
     };
 
     @Override
+    protected void attachBaseContext(Context newBase) {
+        super.attachBaseContext(LocaleHelper.wrapContext(newBase));
+    }
+
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        LocaleHelper.applyWindowLayoutDirection(this);
         setContentView(R.layout.activity_video);
 
         api = Manager.getInstance().getMetadata();

@@ -37,6 +37,7 @@ import io.github.gohoski.orca.data.VideoInfo;
 import io.github.gohoski.orca.ui.VideoAdapter;
 import io.github.gohoski.orca.util.ImageLoader;
 import io.github.gohoski.orca.util.LegacyTask;
+import io.github.gohoski.orca.util.LocaleHelper;
 
 /**
  * Created by Gleb on 12.03.2026.
@@ -75,8 +76,14 @@ public class ChannelActivity extends Activity {
     }
 
     @Override
+    protected void attachBaseContext(Context newBase) {
+        super.attachBaseContext(LocaleHelper.wrapContext(newBase));
+    }
+
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        LocaleHelper.applyWindowLayoutDirection(this);
         setContentView(R.layout.activity_channel);
 
         channelId = getIntent().getStringExtra("ID");

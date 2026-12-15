@@ -53,6 +53,7 @@ import io.github.gohoski.orca.util.ChannelIconResolver;
 import io.github.gohoski.orca.util.ImageLoader;
 import io.github.gohoski.orca.util.InstancesUpdater;
 import io.github.gohoski.orca.util.LegacyTask;
+import io.github.gohoski.orca.util.LocaleHelper;
 import io.github.gohoski.orca.util.SearchKeyboard;
 
 public class MainActivity extends Activity implements InstancesUpdater.OnInstancesUpdatedListener {
@@ -76,6 +77,7 @@ public class MainActivity extends Activity implements InstancesUpdater.OnInstanc
     private boolean isSearchMode = false;
     private boolean isRecommendations = false;
     private boolean isDestroyedFlag = false;
+    private String appliedLanguage;
 
     private TextView meStatus;
     private View meChannelRow;
@@ -198,8 +200,15 @@ public class MainActivity extends Activity implements InstancesUpdater.OnInstanc
     }
 
     @Override
+    protected void attachBaseContext(Context newBase) {
+        super.attachBaseContext(LocaleHelper.wrapContext(newBase));
+    }
+
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        appliedLanguage = LocaleHelper.getSelectedLanguage(this);
+        LocaleHelper.applyWindowLayoutDirection(this);
         setContentView(R.layout.activity_main);
 
         listView = (AbsListView) findViewById(R.id.videos);
@@ -640,6 +649,11 @@ public class MainActivity extends Activity implements InstancesUpdater.OnInstanc
     @Override
     protected void onResume() {
         super.onResume();
+        String currentLang = LocaleHelper.getSelectedLanguage(this);
+        if (appliedLanguage != null && !appliedLanguage.equals(currentLang)) {
+            recreate();
+            return;
+        }
         if (adapter != null) {
             adapter.notifyDataSetChanged();
         }
@@ -1802,11 +1816,11 @@ public class MainActivity extends Activity implements InstancesUpdater.OnInstanc
         iconLp.gravity = Gravity.CENTER_HORIZONTAL;
         iconLp.bottomMargin = pad / 2;
         imageView.setLayoutParams(iconLp);
-        imageView.setImageResource(R.mipmap.ic_launcher);
+        imageView.setImageResource(R.drawable.ic_launcher_orca);
         layout.addView(imageView);
 
         final TextView app = new TextView(this);
-        app.setText(getString(R.string.app_name) + " " + BuildConfig.VERSION_NAME);
+        app.setText(getString(R.string.app_name) + " v" + BuildConfig.VERSION_NAME);
         app.setTypeface(null, Typeface.BOLD);
         app.setTextSize(20);
         app.setTextColor(getResources().getColor(R.color.orca_text_primary));

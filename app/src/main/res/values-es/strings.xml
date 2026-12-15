@@ -72,9 +72,9 @@
     <string name="conversion_">La conversión puede ayudar si tu dispositivo no admite H.264 y MX Player es lento o no está disponible. La conversión solo está disponible para instancias YtAPILegacy y se intenta primero. Se requiere tarjeta SD. Con la conversión activa, no intentes ver videos largos. <b>No la actives si los videos se reproducen con normalidad.</b></string>
     <string name="convert_videos">Convertir videos</string>
     <string name="video_codec">Códec de video</string>
-    <string name="setting_footer">ORCA v1.0.0\nCopyright © 2026 Malek Hassan Ashour. Todos los derechos reservados.\nBasado en notPipe (WTFPL) y NNJSON (MIT).</string>
+    <string name="setting_footer">ORCA v1.0.0 · GNU GPL v3.0\nCopyright © 2026 Malek Hassan Ashour. Todos los derechos reservados.\nBasado en notPipe (WTFPL v2) y NNJSON (MIT).</string>
     <string name="loading">Cargando</string>
-    <string name="about_">ORCA v1.0.0\nCliente de video cinematográfico oscuro independiente para Android 7–16+.\n\nCopyright © 2026 Malek Hassan Ashour.\nAll Rights Reserved.\nDeveloper: Malek Hassan Ashour\nProject: ORCA\n\nBasado en notPipe (WTFPL v2) y la biblioteca NNJSON (Licencia MIT a continuación).</string>
+    <string name="about_">Aplicación: ORCA\nDesarrollador: Malek Hassan Ashour\nVersión: v1.0.0\nLicencia: GNU General Public License v3.0 (GPL-3.0)\nAndroid compatible: Android 7.0 – Android 17\n\nCopyright © 2026 Malek Hassan Ashour.\nAll Rights Reserved.\n\nBasado en notPipe (WTFPL v2) y la biblioteca NNJSON (Licencia MIT a continuación).</string>
     <string name="dead_instance">Instancia Inactiva %s, cambiando</string>
     <string name="select_ins">Seleccionar instancia</string>
     <string name="desc">Descripción</string>

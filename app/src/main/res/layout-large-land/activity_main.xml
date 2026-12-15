@@ -32,6 +32,14 @@
                 android:paddingStart="24dp"
                 android:paddingEnd="16dp">
 
+                <ImageView
+                    android:id="@+id/orca_top_logo"
+                    android:layout_width="28dp"
+                    android:layout_height="28dp"
+                    android:layout_marginEnd="10dp"
+                    android:contentDescription="@string/app_name"
+                    android:src="@drawable/ic_launcher_orca" />
+
                 <TextView
                     android:id="@+id/orca_wordmark"
                     android:layout_width="0dp"

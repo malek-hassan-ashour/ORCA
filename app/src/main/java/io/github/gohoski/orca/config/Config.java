@@ -10,6 +10,9 @@ import java.util.List;
  */
 public class Config {
     public static final String DEFAULT_DOWNLOAD_FOLDER = "/sdcard/Download";
+    public static final String LANG_SYSTEM = "system";
+    public static final String LANG_ENGLISH = "en";
+    public static final String LANG_ARABIC = "ar";
     private List<String> invidiousInstances;
     private List<String> yt2009Instances;
     private List<String> pipedInstances;
@@ -32,6 +35,7 @@ public class Config {
     private int shortLengthSeconds;
     private boolean autoClearCache;
     private long lastCacheClear;
+    private String language;
 
     public Config() {
         invidiousInstances = new ArrayList<String>();
@@ -41,6 +45,7 @@ public class Config {
         typetypeInstances = new ArrayList<String>();
         fullscreenRotateLandscape = true;
         downloadFolder = DEFAULT_DOWNLOAD_FOLDER;
+        language = LANG_SYSTEM;
 //        hideShortsRecommendations = true;
 //        hideShortsSubscriptions = true;
 //        shortLengthSeconds = 90;
@@ -72,6 +77,7 @@ public class Config {
         shortLengthSeconds = other.shortLengthSeconds;
         autoClearCache = other.autoClearCache;
         lastCacheClear = other.lastCacheClear;
+        language = other.language != null ? other.language : LANG_SYSTEM;
     }
 
     public List<String> getInvidiousInstances() {
@@ -248,6 +254,14 @@ public class Config {
 
     public void setLastCacheClear(long lastClear) {
         this.lastCacheClear = lastClear;
+    }
+
+    public String getLanguage() {
+        return language != null ? language : LANG_SYSTEM;
+    }
+
+    public void setLanguage(String language) {
+        this.language = language != null ? language : LANG_SYSTEM;
     }
 
     /**

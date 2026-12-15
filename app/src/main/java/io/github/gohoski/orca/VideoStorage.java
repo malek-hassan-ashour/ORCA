@@ -1,3 +1,10 @@
+/*
+ * ORCA — Independent Android Video Client
+ * Copyright © 2026 Malek Hassan Ashour. All Rights Reserved.
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * Includes storage logic adapted for Android 7–17 from notPipe (WTFPL v2).
+ */
 package io.github.gohoski.orca;
 
 import android.content.ContentResolver;
@@ -15,7 +22,7 @@ import java.io.IOException;
 import java.io.OutputStream;
 
 /**
- * Manages cached and downloaded video storage for ORCA across Android 7–16+.
+ * Manages cached and downloaded video storage for ORCA across Android 7–17.
  * Uses app-specific external/internal cache directories (zero storage permissions needed)
  * and serves all local files via VideoContentProvider content:// URIs to avoid FileUriExposedException.
  * Copyright © 2026 Malek Hassan Ashour. All Rights Reserved.

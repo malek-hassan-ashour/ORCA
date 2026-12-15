@@ -38,6 +38,7 @@ public class ConfigManager {
     private static final String KEY_SHORT_LENGTH_SECONDS = "short_length_seconds";
     private static final String KEY_AUTO_CLEAR_CACHE = "auto_clear_cache";
     private static final String KEY_LAST_CACHE_CLEAR = "last_cache_clear";
+    private static final String KEY_LANGUAGE = "app_language";
 
     private static final String SEPARATOR = ";";
 
@@ -107,6 +108,7 @@ public class ConfigManager {
             downloadFolder = Config.DEFAULT_DOWNLOAD_FOLDER;
         }
         editor.putString(KEY_DOWNLOAD_FOLDER, downloadFolder);
+        editor.putString(KEY_LANGUAGE, config.getLanguage());
         editor.commit();
     }
 
@@ -159,6 +161,7 @@ public class ConfigManager {
         if (downloadFolder != null && downloadFolder.trim().length() > 0) {
             config.setDownloadFolder(downloadFolder.trim());
         }
+        config.setLanguage(prefs.getString(KEY_LANGUAGE, Config.LANG_SYSTEM));
 
         if (prefs.contains(KEY_CONVERT_VIDEOS)) {
             config.setStreamPlayback(prefs.getBoolean(KEY_STREAM_PLAYBACK, true));

@@ -5,26 +5,44 @@ Copyright © 2026 Malek Hassan Ashour.
 All Rights Reserved.
 Developer: Malek Hassan Ashour
 Project: ORCA
+Version: v1.0.0
+License: GNU General Public License v3.0 (GPL-3.0-only)
+Target Android: Android 7.0 – Android 17
+
+Original ORCA contributions (including the ORCA monochrome dark UI,
+redesigned categorized Settings interface, Arabic/RTL localization &
+LocaleHelper, Scoped Storage & MediaStore.Downloads integration,
+adaptive launcher iconography, modern Gradle/AGP build configuration,
+and JVM unit tests) are copyright © 2026 Malek Hassan Ashour and
+licensed under the GNU General Public License v3.0 (see LICENSE).
 
 ------------------------------------------------------------------------
 UPSTREAM & THIRD-PARTY OPEN-SOURCE NOTICES
 ------------------------------------------------------------------------
 
-1. notPipe (Upstream Base Project)
+1. notPipe (Adapted Upstream Base Code)
    License: Do What The Fuck You Want To Public License, Version 2 (WTFPL v2)
-   Full license text: see LICENSE in the repository root.
+   Full license text: see LICENSE-NOTPIPE in the repository root.
    Original architecture, multi-instance API layer (Invidious, yt2009,
-   Piped, TypeType, YtAPILegacy), and base playback/download logic were
-   derived from notPipe.
+   Piped, TypeType, YtAPILegacy), and base playback/download/channel/auth
+   logic were adapted from notPipe. WTFPL v2 is GPL-3.0 compatible;
+   original upstream author attributions are preserved in source headers.
 
 2. NNJSON (cc.nnproject.json)
    Copyright (c) 2021-2025 Arman Jussupgaliyev
+   Copyright (c) 2009 Nokia Corporation and/or its subsidiary(-ies) (BufferedReader)
    License: MIT License
    Full license text: see LICENSE-NNJSON in the repository root.
    The bundled package `cc.nnproject.json` is retained unmodified under
-   its original MIT License.
+   its original MIT License (GPL-3.0 compatible).
 
-3. Community API Backends
+3. JUnit 4 (Test Dependency Only)
+   Coordinate: junit:junit:4.13.2 (`testImplementation`)
+   License: Eclipse Public License 1.0 (EPL-1.0)
+   Used strictly for local JVM unit testing during development/CI and
+   is NOT compiled into or distributed inside the ORCA Android APK.
+
+4. Community API Backends
    ORCA communicates with user-configurable public/self-hosted instances
    of Invidious, yt2009, Piped, TypeType, and YtAPILegacy. By default,
    the remote instance directory URL remains `http://144.31.189.129/notPipe.json`

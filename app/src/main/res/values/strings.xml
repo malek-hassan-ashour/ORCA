@@ -73,9 +73,9 @@
     <string name="conversion_">Conversion may help if your device does not support H.264 and MX Player is slow or not available. Conversion is available only with yt2009 and YtAPILegacy instances. <b>Do not enable if videos are playing normally.</b></string>
     <string name="convert_videos">Convert videos</string>
     <string name="video_codec">Video codec</string>
-    <string name="setting_footer">ORCA v1.0.0\nCopyright © 2026 Malek Hassan Ashour. All Rights Reserved.\nBased on notPipe (WTFPL) and NNJSON (MIT).</string>
+    <string name="setting_footer">ORCA v1.0.0 · GNU GPL v3.0\nCopyright © 2026 Malek Hassan Ashour. All Rights Reserved.\nAdapted from notPipe (WTFPL v2) · Uses NNJSON (MIT).</string>
     <string name="loading">Loading</string>
-    <string name="about_">ORCA v1.0.0\nIndependent dark cinematic video client for Android 7–16+.\n\nCopyright © 2026 Malek Hassan Ashour.\nAll Rights Reserved.\nDeveloper: Malek Hassan Ashour\nProject: ORCA\n\nOpen-source acknowledgments:\n• Based on notPipe (WTFPL v2 — see LICENSE).\n• Uses NNJSON library by Arman Jussupgaliyev (MIT License below).</string>
+    <string name="about_">Application: ORCA\nDeveloper: Malek Hassan Ashour\nVersion: v1.0.0\nLicense: GNU General Public License v3.0 (GPL-3.0)\nTarget Android: Android 7.0 – Android 17\n\nCopyright © 2026 Malek Hassan Ashour.\nAll Rights Reserved.\n\nCodebase &amp; Open-Source Notices:\n• Original ORCA contributions: Licensed under GNU GPL v3.0 (see LICENSE).\n• Adapted upstream base: Based on notPipe (WTFPL v2 — see LICENSE-NOTPIPE).\n• Third-party library: Bundled NNJSON by Arman Jussupgaliyev (MIT License — see LICENSE-NNJSON and text below).</string>
     <string name="dead_instance">Dead instance %s, switching</string>
     <string name="select_ins">Select instance</string>
     <string name="desc">Description</string>
@@ -197,8 +197,8 @@
     <string name="downloads_subtitle">Offline videos saved on this device</string>
     <string name="no_downloads">No downloaded videos found in ORCA storage yet.</string>
     <string name="about_orca">About ORCA</string>
-    <string name="about_subtitle">Version 1.0.0 · Licenses &amp; Credits</string>
-    <string name="settings_subtitle">Instances, playback quality &amp; cache</string>
+    <string name="about_subtitle">v1.0.0 · GNU GPL v3.0 &amp; Notices</string>
+    <string name="settings_subtitle">General, playback, downloads, network &amp; more</string>
     <string name="dislike">Dislike</string>
     <string name="back">Back</string>
     <string name="cat_all">All</string>
@@ -210,4 +210,64 @@
     <string name="cat_gaming">Gaming</string>
     <string name="cat_tech">Tech</string>
     <string name="explore_prompt">Pick a category or search above to discover videos</string>
+    <string name="app_language">Language</string>
+    <string name="app_language_desc">Choose the interface language (supports full Arabic RTL)</string>
+    <string-array name="app_languages">
+        <item>System default</item>
+        <item>English</item>
+        <item>العربية (Arabic)</item>
+    </string-array>
+    <string name="size_mb">%1$.1f MB</string>
+    <string name="size_kb">%1$d KB</string>
+
+    <!-- Settings Categories & Sub-screens -->
+    <string name="settings_cat_general">General</string>
+    <string name="settings_cat_general_sub">Language, appearance &amp; Shorts filter</string>
+    <string name="settings_cat_playback">Playback</string>
+    <string name="settings_cat_playback_sub">Player mode, streaming, quality &amp; conversion</string>
+    <string name="settings_cat_downloads">Downloads</string>
+    <string name="settings_cat_downloads_sub">Download folder &amp; offline saving behavior</string>
+    <string name="settings_cat_network">Network &amp; Services</string>
+    <string name="settings_cat_network_sub">Backend instances &amp; automatic updates</string>
+    <string name="settings_cat_privacy">Privacy &amp; Security</string>
+    <string name="settings_cat_privacy_sub">TLS security, account session &amp; permissions</string>
+    <string name="settings_cat_storage">Storage</string>
+    <string name="settings_cat_storage_sub">Video cache usage, cleanup &amp; limits</string>
+    <string name="settings_cat_about">About ORCA</string>
+    <string name="settings_cat_about_sub">v1.0.0 · Malek Hassan Ashour · GNU GPL v3.0</string>
+
+    <string name="settings_appearance">Appearance</string>
+    <string name="settings_appearance_value">ORCA Monochrome Dark Cinema</string>
+    <string name="settings_appearance_desc">Deep obsidian surfaces, crisp high-contrast typography, and adaptive RTL mirroring.</string>
+    <string name="settings_behavior">Behavior</string>
+    <string name="settings_downloads_behavior">Default Download Behavior</string>
+    <string name="settings_downloads_behavior_desc">Downloads save MP4 videos using your selected quality and backend. On Android 10+, files are written to Downloads/ORCA via Scoped Storage.</string>
+    <string name="settings_download_folder_desc">Used on Android 7–9 devices. Leave as default if unsure.</string>
+    <string name="settings_browse_downloads">View Saved Downloads</string>
+    <string name="settings_instances_list_title">Backend Instances</string>
+    <string name="settings_instances_list_desc">Manage Invidious, yt2009, Piped, TypeType, and YtAPILegacy instance URLs.</string>
+    <string name="settings_privacy_tls_title">Transport Security (TLS)</string>
+    <string name="settings_privacy_tls_desc">HTTPS requests validate certificates against Android system Certificate Authorities. Legacy SSL bypasses have been removed.</string>
+    <string name="settings_privacy_account_title">Account Session</string>
+    <string name="settings_privacy_account_signed_in">Signed in via yt2009 instance</string>
+    <string name="settings_privacy_account_guest">Not signed in — browsing without an account</string>
+    <string name="settings_privacy_permissions_title">Permissions &amp; Isolation</string>
+    <string name="settings_privacy_permissions_desc">Only Internet and Network State permissions are active on Android 10+. Legacy external storage write permission is capped at Android 9. Local playback URIs are isolated via VideoContentProvider.</string>
+    <string name="settings_storage_cache_usage">Video Cache Usage</string>
+    <string name="settings_storage_downloads_usage">App Downloads Storage</string>
+    <string name="settings_storage_empty">0 KB</string>
+    <string name="about_label_app">Application</string>
+    <string name="about_label_developer">Developer</string>
+    <string name="about_label_version">Version</string>
+    <string name="about_label_license">License</string>
+    <string name="about_label_target">Target Android</string>
+    <string name="about_value_app">ORCA</string>
+    <string name="about_value_developer">Malek Hassan Ashour</string>
+    <string name="about_value_version">v1.0.0</string>
+    <string name="about_value_license">GNU General Public License v3.0 (GPL-3.0)</string>
+    <string name="about_value_target">Android 7.0 – Android 17</string>
+    <string name="about_copyright_notice">Copyright © 2026 Malek Hassan Ashour. All Rights Reserved.</string>
+    <string name="about_notices_title">Codebase &amp; Open-Source Notices</string>
+    <string name="about_notices_body">• Original ORCA Contributions: Authored by Malek Hassan Ashour and distributed under GNU GPL v3.0 (LICENSE).\n• Adapted Upstream Base: Based on notPipe, originally licensed under WTFPL v2 (LICENSE-NOTPIPE).\n• Bundled Third-Party Library: NNJSON (cc.nnproject.json) by Arman Jussupgaliyev under the MIT License (LICENSE-NNJSON).</string>
+    <string name="about_view_full_notices">View Full Open-Source Notices</string>
 </resources>

@@ -1,3 +1,8 @@
+/*
+ * ORCA — Independent Android Video Client
+ * Copyright © 2026 Malek Hassan Ashour. All Rights Reserved.
+ * SPDX-License-Identifier: GPL-3.0-only
+ */
 package io.github.gohoski.orca;
 
 import org.junit.Test;
@@ -6,6 +11,7 @@ import java.util.Date;
 
 import io.github.gohoski.orca.auth.AuthManager;
 import io.github.gohoski.orca.config.Config;
+import io.github.gohoski.orca.util.LocaleHelper;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -92,5 +98,16 @@ public class ExampleUnitTest {
         assertEquals("http://144.31.189.129/notPipe.json", config.getInstancesUpdateUrl());
         assertTrue(config.isStreamPlayback());
         assertFalse(config.getYtApiLegacyInstances().isEmpty());
+        assertEquals(Config.LANG_SYSTEM, config.getLanguage());
+    }
+
+    @Test
+    public void localeHelper_normalizesSupportedLanguages() {
+        assertEquals(Config.LANG_ARABIC, LocaleHelper.normalizeLanguage("ar"));
+        assertEquals(Config.LANG_ARABIC, LocaleHelper.normalizeLanguage("AR"));
+        assertEquals(Config.LANG_ENGLISH, LocaleHelper.normalizeLanguage("en"));
+        assertEquals(Config.LANG_SYSTEM, LocaleHelper.normalizeLanguage("system"));
+        assertEquals(Config.LANG_SYSTEM, LocaleHelper.normalizeLanguage(null));
+        assertEquals(Config.LANG_SYSTEM, LocaleHelper.normalizeLanguage("unknown"));
     }
 }

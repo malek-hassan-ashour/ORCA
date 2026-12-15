@@ -1,3 +1,10 @@
+/*
+ * ORCA — Independent Android Video Client
+ * Copyright © 2026 Malek Hassan Ashour. All Rights Reserved.
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * Categorized Settings architecture by ORCA; preserves notPipe backend configuration model.
+ */
 package io.github.gohoski.orca;
 
 import android.app.Activity;
@@ -5,82 +12,406 @@ import android.app.AlertDialog;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
+import android.util.TypedValue;
+import android.view.Gravity;
 import android.view.View;
+import android.widget.AdapterView;
 import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.CompoundButton;
 import android.widget.EditText;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.Spinner;
+import android.widget.TextView;
 import android.widget.Toast;
+import android.widget.ViewAnimator;
+
+import java.io.File;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 
 import io.github.gohoski.orca.api.Manager;
+import io.github.gohoski.orca.auth.AuthManager;
 import io.github.gohoski.orca.config.Config;
 import io.github.gohoski.orca.config.ConfigManager;
+import io.github.gohoski.orca.data.Account;
 import io.github.gohoski.orca.ui.InstanceSection;
 import io.github.gohoski.orca.util.InstancesUpdater;
 import io.github.gohoski.orca.util.LegacyTask;
+import io.github.gohoski.orca.util.LocaleHelper;
 
 /**
- * Settings activity for managing API instances and app settings.
- * API instances are added programmatically, general settings are in the layout.
+ * Categorized Settings hub and detail pages for ORCA.
+ * Organizes General, Playback, Downloads, Network & Services,
+ * Privacy & Security, Storage, and About ORCA into dedicated views
+ * while preserving all Config / ConfigManager preference keys.
  */
 public class SettingsActivity extends Activity implements InstancesUpdater.OnInstancesUpdatedListener {
-    private LinearLayout apiInstancesContainer;
-    private Button showInstancesButton;
-    private CheckBox updateInstancesChk, streamPlaybackChk, convertVideosChk, asyncUriChk;
+    private static final int PAGE_HUB = 0;
+    private static final int PAGE_GENERAL = 1;
+    private static final int PAGE_PLAYBACK = 2;
+    private static final int PAGE_DOWNLOADS = 3;
+    private static final int PAGE_NETWORK = 4;
+    private static final int PAGE_PRIVACY = 5;
+    private static final int PAGE_STORAGE = 6;
+    private static final int PAGE_ABOUT = 7;
+
+    private static final String STATE_PAGE = "settings_current_page";
+    private static final String STATE_INITIAL_LANG = "settings_initial_language";
+
+    private ViewAnimator viewAnimator;
+    private TextView topTitleView;
+    private int currentPage = PAGE_HUB;
+
+    // General
+    private Spinner languageSpinner;
     private CheckBox fullscreenRotateChk;
-    private CheckBox hideShortsRecChk, hideShortsSubsChk;
     private EditText shortLengthEdit;
-    private Button clearCacheButton;
-    private CheckBox autoClearCacheChk;
-    private View autoClearCacheDesc;
-    private LinearLayout updateInstancesLayout, convertLayout;
-    private EditText instancesUrlEdit;
-    private Spinner updateFreqSpinner, playerSpinner, codecSpinner;
+    private CheckBox hideShortsRecChk;
+    private CheckBox hideShortsSubsChk;
+
+    // Playback
+    private Spinner playerSpinner;
+    private CheckBox streamPlaybackChk;
+    private CheckBox asyncUriChk;
     private Spinner qualitySpinner;
+    private CheckBox convertVideosChk;
+    private LinearLayout convertLayout;
+    private Spinner codecSpinner;
+
+    // Downloads
+    private EditText downloadFolderEdit;
+    private Button browseDownloadsBtn;
+
+    // Network & Services
+    private CheckBox updateInstancesChk;
+    private LinearLayout updateInstancesLayout;
+    private EditText instancesUrlEdit;
+    private Spinner updateFreqSpinner;
+    private Button updateBtn;
+    private Button showInstancesButton;
+    private LinearLayout apiInstancesContainer;
     private InstanceSection invidiousSection;
     private InstanceSection ytApiLegacySection;
     private InstanceSection yt2009Section;
     private InstanceSection pipedSection;
     private InstanceSection typetypeSection;
 
+    // Privacy & Security
+    private TextView privacyAccountStatus;
+    private Button privacyAccountActionBtn;
+
+    // Storage
+    private TextView storageCacheSizeText;
+    private TextView storageDownloadsSizeText;
+    private CheckBox autoClearCacheChk;
+    private Button clearCacheButton;
+
+    // About
+    private Button aboutFullNoticesBtn;
+
     private ConfigManager configManager;
     private Config config;
     private Context context;
 
+    private String initialLanguage;
+    private boolean initializingUi;
+
+    @Override
+    protected void attachBaseContext(Context newBase) {
+        super.attachBaseContext(LocaleHelper.wrapContext(newBase));
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        LocaleHelper.applyWindowLayoutDirection(this);
         setContentView(R.layout.activity_settings);
+
+        context = this;
+        configManager = ConfigManager.getInstance();
+        config = configManager.getConfig();
+
+        if (savedInstanceState != null) {
+            currentPage = savedInstanceState.getInt(STATE_PAGE, PAGE_HUB);
+            initialLanguage = savedInstanceState.getString(STATE_INITIAL_LANG);
+        }
+        if (initialLanguage == null) {
+            initialLanguage = LocaleHelper.normalizeLanguage(config.getLanguage());
+        }
+
+        bindViews();
+        bindHubNavigation();
+        populateFromConfig();
+        bindControlListeners();
+        refreshStorageStats();
+        refreshPrivacyStatus();
+        showPage(currentPage, false);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        refreshStorageStats();
+        refreshPrivacyStatus();
+    }
+
+    @Override
+    protected void onPause() {
+        saveSettings();
+        super.onPause();
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putInt(STATE_PAGE, currentPage);
+        outState.putString(STATE_INITIAL_LANG, initialLanguage);
+    }
+
+    @Override
+    public void onBackPressed() {
+        handleBackNavigation();
+    }
+
+    private void bindViews() {
+        viewAnimator = (ViewAnimator) findViewById(R.id.settings_view_animator);
+        topTitleView = (TextView) findViewById(R.id.settings_top_title);
 
         View settingsBack = findViewById(R.id.btn_settings_back);
         if (settingsBack != null) {
             settingsBack.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
-                    finish();
+                    handleBackNavigation();
                 }
             });
         }
 
-        context = this;
-        configManager = ConfigManager.getInstance();
-        config = configManager.getConfig();
+        // General
+        languageSpinner = (Spinner) findViewById(R.id.language_spinner);
+        fullscreenRotateChk = (CheckBox) findViewById(R.id.fullscreen_rotate_chk);
+        shortLengthEdit = (EditText) findViewById(R.id.short_length_edit);
+        hideShortsRecChk = (CheckBox) findViewById(R.id.hide_shorts_rec_chk);
+        hideShortsSubsChk = (CheckBox) findViewById(R.id.hide_shorts_subs_chk);
 
-        apiInstancesContainer = (LinearLayout) findViewById(R.id.apiInstancesContainer);
-        showInstancesButton = (Button) findViewById(R.id.show_instances_btn);
+        // Playback
+        playerSpinner = (Spinner) findViewById(R.id.player_spinner);
+        streamPlaybackChk = (CheckBox) findViewById(R.id.stream_playback_chk);
+        asyncUriChk = (CheckBox) findViewById(R.id.async_uri_chk);
+        qualitySpinner = (Spinner) findViewById(R.id.quality_spinner);
+        convertVideosChk = (CheckBox) findViewById(R.id.convert_chk);
+        convertLayout = (LinearLayout) findViewById(R.id.codec_layout);
+        codecSpinner = (Spinner) findViewById(R.id.codec_spinner);
+
+        // Downloads
+        downloadFolderEdit = (EditText) findViewById(R.id.download_folder_edit);
+        browseDownloadsBtn = (Button) findViewById(R.id.btn_browse_downloads);
+
+        // Network & Services
         updateInstancesChk = (CheckBox) findViewById(R.id.update_chk);
         updateInstancesLayout = (LinearLayout) findViewById(R.id.update_instances);
         instancesUrlEdit = (EditText) findViewById(R.id.instances_url);
         updateFreqSpinner = (Spinner) findViewById(R.id.update_spinner);
-        playerSpinner = (Spinner) findViewById(R.id.player_spinner);
-        streamPlaybackChk = (CheckBox) findViewById(R.id.stream_playback_chk);
-        qualitySpinner = (Spinner) findViewById(R.id.quality_spinner);
-        qualitySpinner.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+        updateBtn = (Button) findViewById(R.id.update_btn);
+        showInstancesButton = (Button) findViewById(R.id.show_instances_btn);
+        apiInstancesContainer = (LinearLayout) findViewById(R.id.apiInstancesContainer);
+
+        // Privacy & Security
+        privacyAccountStatus = (TextView) findViewById(R.id.privacy_account_status);
+        privacyAccountActionBtn = (Button) findViewById(R.id.btn_privacy_account_action);
+
+        // Storage
+        storageCacheSizeText = (TextView) findViewById(R.id.storage_cache_size);
+        storageDownloadsSizeText = (TextView) findViewById(R.id.storage_downloads_size);
+        autoClearCacheChk = (CheckBox) findViewById(R.id.auto_clear_cache_chk);
+        clearCacheButton = (Button) findViewById(R.id.clear_cache_btn);
+
+        // About
+        aboutFullNoticesBtn = (Button) findViewById(R.id.btn_about_full_notices);
+    }
+
+    private void bindHubNavigation() {
+        setCategoryClick(R.id.cat_general, PAGE_GENERAL);
+        setCategoryClick(R.id.cat_playback, PAGE_PLAYBACK);
+        setCategoryClick(R.id.cat_downloads, PAGE_DOWNLOADS);
+        setCategoryClick(R.id.cat_network, PAGE_NETWORK);
+        setCategoryClick(R.id.cat_privacy, PAGE_PRIVACY);
+        setCategoryClick(R.id.cat_storage, PAGE_STORAGE);
+        setCategoryClick(R.id.cat_about, PAGE_ABOUT);
+    }
+
+    private void setCategoryClick(int viewId, final int targetPage) {
+        View card = findViewById(viewId);
+        if (card != null) {
+            card.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    showPage(targetPage, true);
+                }
+            });
+        }
+    }
+
+    private void showPage(int page, boolean animate) {
+        if (page < PAGE_HUB || page > PAGE_ABOUT) {
+            page = PAGE_HUB;
+        }
+        currentPage = page;
+        if (viewAnimator != null) {
+            if (!animate) {
+                viewAnimator.setInAnimation(null);
+                viewAnimator.setOutAnimation(null);
+            } else {
+                viewAnimator.setInAnimation(this, android.R.anim.fade_in);
+                viewAnimator.setOutAnimation(this, android.R.anim.fade_out);
+            }
+            viewAnimator.setDisplayedChild(page);
+            View displayed = viewAnimator.getChildAt(page);
+            if (displayed instanceof ScrollView) {
+                ((ScrollView) displayed).scrollTo(0, 0);
+            }
+        }
+        if (topTitleView != null) {
+            topTitleView.setText(getPageTitleRes(page));
+        }
+        if (page == PAGE_STORAGE) {
+            refreshStorageStats();
+        } else if (page == PAGE_PRIVACY) {
+            refreshPrivacyStatus();
+        }
+    }
+
+    private int getPageTitleRes(int page) {
+        switch (page) {
+            case PAGE_GENERAL:
+                return R.string.settings_cat_general;
+            case PAGE_PLAYBACK:
+                return R.string.settings_cat_playback;
+            case PAGE_DOWNLOADS:
+                return R.string.settings_cat_downloads;
+            case PAGE_NETWORK:
+                return R.string.settings_cat_network;
+            case PAGE_PRIVACY:
+                return R.string.settings_cat_privacy;
+            case PAGE_STORAGE:
+                return R.string.settings_cat_storage;
+            case PAGE_ABOUT:
+                return R.string.settings_cat_about;
+            case PAGE_HUB:
+            default:
+                return R.string.settings;
+        }
+    }
+
+    private void handleBackNavigation() {
+        saveSettings();
+        if (currentPage != PAGE_HUB) {
+            showPage(PAGE_HUB, true);
+            return;
+        }
+        exitSettings();
+    }
+
+    private void exitSettings() {
+        String currentLang = LocaleHelper.normalizeLanguage(config.getLanguage());
+        if (!currentLang.equals(initialLanguage)) {
+            Intent mainIntent = new Intent(context, MainActivity.class);
+            mainIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+            startActivity(mainIntent);
+            finish();
+            return;
+        }
+        if (isTaskRoot()) {
+            startActivity(new Intent(context, MainActivity.class));
+        }
+        finish();
+    }
+
+    private void populateFromConfig() {
+        initializingUi = true;
+        try {
+            String activeLang = LocaleHelper.normalizeLanguage(config.getLanguage());
+            if (Config.LANG_ENGLISH.equals(activeLang)) {
+                languageSpinner.setSelection(1);
+            } else if (Config.LANG_ARABIC.equals(activeLang)) {
+                languageSpinner.setSelection(2);
+            } else {
+                languageSpinner.setSelection(0);
+            }
+
+            fullscreenRotateChk.setChecked(config.isFullscreenRotateLandscape());
+            shortLengthEdit.setText(String.valueOf(config.getShortLengthSeconds()));
+            hideShortsRecChk.setChecked(config.isHideShortsRecommendations());
+            hideShortsSubsChk.setChecked(config.isHideShortsSubscriptions());
+
+            playerSpinner.setSelection(config.isUseExternalPlayer() ? 1 : 0);
+            streamPlaybackChk.setChecked(config.isStreamPlayback());
+            asyncUriChk.setChecked(config.isAsyncSetVideoUri());
+            setSpinnerSelection(qualitySpinner, config.getPreferredQuality() + "p");
+            convertVideosChk.setChecked(config.isConvertVideos());
+            convertLayout.setVisibility(config.isConvertVideos() ? View.VISIBLE : View.GONE);
+            qualitySpinner.setEnabled(!config.isConvertVideos());
+            codecSpinner.setSelection(config.getConvertCodec());
+
+            String folder = config.getDownloadFolder();
+            if (folder == null || folder.trim().length() == 0) {
+                folder = Config.DEFAULT_DOWNLOAD_FOLDER;
+            }
+            downloadFolderEdit.setText(folder);
+
+            updateInstancesChk.setChecked(config.isUpdateInstancesFromUrl());
+            updateInstancesLayout.setVisibility(config.isUpdateInstancesFromUrl() ? View.VISIBLE : View.GONE);
+            instancesUrlEdit.setText(config.getInstancesUpdateUrl());
+            updateFreqSpinner.setSelection(config.getUpdateFrequency());
+
+            autoClearCacheChk.setChecked(config.isAutoClearCache());
+
+            invidiousSection = new InstanceSection(context, "Invidious", config.getInvidiousInstances());
+            yt2009Section = new InstanceSection(context, "yt2009", config.getYt2009Instances());
+            pipedSection = new InstanceSection(context, "Piped", config.getPipedInstances());
+            typetypeSection = new InstanceSection(context, "TypeType", config.getTypeTypeInstances());
+            ytApiLegacySection = new InstanceSection(context, "YtAPILegacy", config.getYtApiLegacyInstances());
+
+            apiInstancesContainer.removeAllViews();
+            apiInstancesContainer.addView(invidiousSection);
+            apiInstancesContainer.addView(yt2009Section);
+            apiInstancesContainer.addView(pipedSection);
+            apiInstancesContainer.addView(typetypeSection);
+            apiInstancesContainer.addView(ytApiLegacySection);
+        } finally {
+            initializingUi = false;
+        }
+    }
+
+    private void bindControlListeners() {
+        languageSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override
-            public void onItemSelected(android.widget.AdapterView<?> parent, View view, int position, long id) {
+            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+                if (initializingUi) return;
+                String selectedLang = getSelectedLanguageCode(position);
+                String currentLang = LocaleHelper.normalizeLanguage(config.getLanguage());
+                if (!selectedLang.equals(currentLang)) {
+                    saveSettings();
+                    recreate();
+                }
+            }
+
+            @Override
+            public void onNothingSelected(AdapterView<?> parent) {
+            }
+        });
+
+        qualitySpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+                if (initializingUi) return;
                 if ("1080p".equals(parent.getItemAtPosition(position))) {
                     new AlertDialog.Builder(context)
                             .setTitle(android.R.string.dialog_alert_title)
@@ -91,31 +422,10 @@ public class SettingsActivity extends Activity implements InstancesUpdater.OnIns
             }
 
             @Override
-            public void onNothingSelected(android.widget.AdapterView<?> parent) {
+            public void onNothingSelected(AdapterView<?> parent) {
             }
         });
-        codecSpinner = (Spinner) findViewById(R.id.codec_spinner);
-        convertVideosChk = (CheckBox) findViewById(R.id.convert_chk);
-        convertLayout = (LinearLayout) findViewById(R.id.codec_layout);
-        asyncUriChk = (CheckBox) findViewById(R.id.async_uri_chk);
-        clearCacheButton = (Button) findViewById(R.id.clear_cache_btn);
-        autoClearCacheChk = (CheckBox) findViewById(R.id.auto_clear_cache_chk);
-        autoClearCacheDesc = findViewById(R.id.auto_clear_cache_desc);
-        fullscreenRotateChk = (CheckBox) findViewById(R.id.fullscreen_rotate_chk);
-        hideShortsRecChk = (CheckBox) findViewById(R.id.hide_shorts_rec_chk);
-        hideShortsSubsChk = (CheckBox) findViewById(R.id.hide_shorts_subs_chk);
-        shortLengthEdit = (EditText) findViewById(R.id.short_length_edit);
 
-        hideShortsRecChk.setChecked(config.isHideShortsRecommendations());
-        hideShortsSubsChk.setChecked(config.isHideShortsSubscriptions());
-        shortLengthEdit.setText(String.valueOf(config.getShortLengthSeconds()));
-
-        updateInstancesChk.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
-            @Override
-            public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
-                updateInstancesLayout.setVisibility(isChecked ? View.VISIBLE : View.GONE);
-            }
-        });
         convertVideosChk.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
             @Override
             public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
@@ -134,43 +444,12 @@ public class SettingsActivity extends Activity implements InstancesUpdater.OnIns
             }
         });
 
-        streamPlaybackChk.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+        updateInstancesChk.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
             @Override
             public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
-                // Cache controls only make sense when videos are actually downloaded
-                setCacheControlsVisibility(isChecked ? View.GONE : View.VISIBLE);
+                updateInstancesLayout.setVisibility(isChecked ? View.VISIBLE : View.GONE);
             }
         });
-
-        updateInstancesChk.setChecked(config.isUpdateInstancesFromUrl());
-        updateInstancesLayout.setVisibility(config.isUpdateInstancesFromUrl() ? View.VISIBLE : View.GONE);
-        instancesUrlEdit.setText(config.getInstancesUpdateUrl());
-        updateFreqSpinner.setSelection(config.getUpdateFrequency());
-        playerSpinner.setSelection(config.isUseExternalPlayer() ? 1 : 0);
-        streamPlaybackChk.setChecked(config.isStreamPlayback());
-        autoClearCacheChk.setChecked(config.isAutoClearCache());
-        setCacheControlsVisibility(config.isStreamPlayback() ? View.GONE : View.VISIBLE);
-        setSpinnerSelection(qualitySpinner, config.getPreferredQuality() + "p");
-        convertVideosChk.setChecked(config.isConvertVideos());
-        codecSpinner.setSelection(config.getConvertCodec());
-        asyncUriChk.setChecked(config.isAsyncSetVideoUri());
-        fullscreenRotateChk.setChecked(config.isFullscreenRotateLandscape());
-
-        if (config.isConvertVideos()) {
-            qualitySpinner.setEnabled(false);
-        }
-
-        invidiousSection = new InstanceSection(context, "Invidious", config.getInvidiousInstances());
-        yt2009Section = new InstanceSection(context, "yt2009", config.getYt2009Instances());
-        pipedSection = new InstanceSection(context, "Piped", config.getPipedInstances());
-        typetypeSection = new InstanceSection(context, "TypeType", config.getTypeTypeInstances());
-        ytApiLegacySection = new InstanceSection(context, "YtAPILegacy", config.getYtApiLegacyInstances());
-
-        apiInstancesContainer.addView(invidiousSection);
-        apiInstancesContainer.addView(yt2009Section);
-        apiInstancesContainer.addView(pipedSection);
-        apiInstancesContainer.addView(typetypeSection);
-        apiInstancesContainer.addView(ytApiLegacySection);
 
         showInstancesButton.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -180,34 +459,221 @@ public class SettingsActivity extends Activity implements InstancesUpdater.OnIns
             }
         });
 
-        findViewById(R.id.cancel).setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                startActivity(new Intent(context, MainActivity.class));
-                finish();
-            }
-        });
-        findViewById(R.id.ok).setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                saveSettings();
-                startActivity(new Intent(context, MainActivity.class));
-                finish();
-            }
-        });
-        findViewById(R.id.update_btn).setOnClickListener(new View.OnClickListener() {
+        updateBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 saveSettings();
                 new InstancesUpdater(context, SettingsActivity.this).updateInstances();
             }
         });
-        findViewById(R.id.clear_cache_btn).setOnClickListener(new View.OnClickListener() {
+
+        browseDownloadsBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showDownloadsCollectionDialog();
+            }
+        });
+
+        clearCacheButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 showClearCacheDialog();
             }
         });
+
+        privacyAccountActionBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                handlePrivacyAccountAction();
+            }
+        });
+
+        aboutFullNoticesBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showFullNoticesDialog();
+            }
+        });
+    }
+
+    private void handlePrivacyAccountAction() {
+        try {
+            AuthManager authManager = AuthManager.getInstance();
+            if (authManager.isLoggedIn()) {
+                authManager.clearAccount();
+                Toast.makeText(context, R.string.logged_out, Toast.LENGTH_SHORT).show();
+                refreshPrivacyStatus();
+            } else {
+                startActivity(new Intent(context, LoginActivity.class));
+            }
+        } catch (IllegalStateException e) {
+            Toast.makeText(context, R.string.logout_failed, Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void refreshPrivacyStatus() {
+        if (privacyAccountStatus == null || privacyAccountActionBtn == null) return;
+        try {
+            AuthManager authManager = AuthManager.getInstance();
+            if (authManager.isLoggedIn()) {
+                Account account = authManager.getAccount();
+                String status = getString(R.string.settings_privacy_account_signed_in);
+                if (account != null && account.instanceUrl != null && account.instanceUrl.length() > 0) {
+                    status = status + " (" + account.instanceUrl + ")";
+                }
+                privacyAccountStatus.setText(status);
+                privacyAccountActionBtn.setText(R.string.logout);
+            } else {
+                privacyAccountStatus.setText(R.string.settings_privacy_account_guest);
+                privacyAccountActionBtn.setText(R.string.login);
+            }
+        } catch (IllegalStateException e) {
+            privacyAccountStatus.setText(R.string.settings_privacy_account_guest);
+            privacyAccountActionBtn.setText(R.string.login);
+        }
+    }
+
+    private void refreshStorageStats() {
+        if (storageCacheSizeText != null) {
+            long cacheBytes = VideoStorage.getUsedBytes(context);
+            storageCacheSizeText.setText(formatSize(cacheBytes));
+        }
+        if (storageDownloadsSizeText != null) {
+            long downloadsBytes = getDirBytes(VideoStorage.getAppDownloadsDir(context));
+            storageDownloadsSizeText.setText(formatSize(downloadsBytes));
+        }
+    }
+
+    private long getDirBytes(File dir) {
+        if (dir == null || !dir.exists() || !dir.isDirectory()) return 0;
+        File[] files = dir.listFiles();
+        if (files == null) return 0;
+        long total = 0;
+        for (int i = 0; i < files.length; i++) {
+            File f = files[i];
+            if (f != null && f.isFile()) {
+                total += f.length();
+            }
+        }
+        return total;
+    }
+
+    private void showDownloadsCollectionDialog() {
+        final List<File> downloadedFiles = new ArrayList<File>();
+        Set<String> seenPaths = new HashSet<String>();
+        File[] dirs = new File[] {
+                VideoStorage.getAppDownloadsDir(this),
+                VideoStorage.getVideosDir(this)
+        };
+        for (int d = 0; d < dirs.length; d++) {
+            File dir = dirs[d];
+            if (dir != null && dir.exists() && dir.isDirectory()) {
+                File[] files = dir.listFiles();
+                if (files != null) {
+                    for (int f = 0; f < files.length; f++) {
+                        File file = files[f];
+                        if (file != null && file.isFile() && file.length() > 0) {
+                            String name = file.getName().toLowerCase();
+                            if ((name.endsWith(".mp4") || name.endsWith(".3gp") || name.endsWith(".webm"))
+                                    && seenPaths.add(file.getAbsolutePath())) {
+                                downloadedFiles.add(file);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (downloadedFiles.isEmpty()) {
+            new AlertDialog.Builder(this)
+                    .setTitle(R.string.downloads_title)
+                    .setMessage(R.string.no_downloads)
+                    .setPositiveButton(android.R.string.ok, null)
+                    .show();
+            return;
+        }
+        CharSequence[] items = new CharSequence[downloadedFiles.size()];
+        for (int i = 0; i < downloadedFiles.size(); i++) {
+            File file = downloadedFiles.get(i);
+            items[i] = file.getName() + " (" + VideoStorage.formatSize(file.length()) + ")";
+        }
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.downloads_title)
+                .setItems(items, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        File selected = downloadedFiles.get(which);
+                        try {
+                            Intent playIntent = new Intent(Intent.ACTION_VIEW);
+                            Uri contentUri = VideoStorage.getVideoUri(SettingsActivity.this, selected);
+                            playIntent.setDataAndType(contentUri, "video/mp4");
+                            playIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                            startActivity(playIntent);
+                        } catch (Exception e) {
+                            Toast.makeText(SettingsActivity.this, R.string.unsupported_format, Toast.LENGTH_SHORT).show();
+                        }
+                    }
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    private void showFullNoticesDialog() {
+        LinearLayout layout = new LinearLayout(this);
+        layout.setOrientation(LinearLayout.VERTICAL);
+        int pad = (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 20f, getResources().getDisplayMetrics());
+        layout.setPadding(pad, pad, pad, pad);
+
+        ImageView imageView = new ImageView(this);
+        int iconSize = (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 64f, getResources().getDisplayMetrics());
+        LinearLayout.LayoutParams iconLp = new LinearLayout.LayoutParams(iconSize, iconSize);
+        iconLp.gravity = Gravity.CENTER_HORIZONTAL;
+        iconLp.bottomMargin = pad / 2;
+        imageView.setLayoutParams(iconLp);
+        imageView.setImageResource(R.drawable.ic_launcher_orca);
+        layout.addView(imageView);
+
+        TextView app = new TextView(this);
+        app.setText(getString(R.string.app_name) + " v" + BuildConfig.VERSION_NAME);
+        app.setTextSize(20);
+        app.setTextColor(getResources().getColor(R.color.orca_text_primary));
+        app.setGravity(Gravity.CENTER_HORIZONTAL);
+        layout.addView(app);
+
+        TextView text = new TextView(this);
+        text.setPadding(0, pad / 2, 0, 0);
+        text.setTextColor(getResources().getColor(R.color.orca_text_secondary));
+        text.setTextSize(13);
+        text.setText(getString(R.string.about_) + "\n\nMIT License\n" +
+                "\n" +
+                "Copyright (c) 2021-2025 Arman Jussupgaliyev\n" +
+                "\n" +
+                "Permission is hereby granted, free of charge, to any person obtaining a copy\n" +
+                "of this software and associated documentation files (the \"Software\"), to deal\n" +
+                "in the Software without restriction, including without limitation the rights\n" +
+                "to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n" +
+                "copies of the Software, and to permit persons to whom the Software is\n" +
+                "furnished to do so, subject to the following conditions:\n" +
+                "\n" +
+                "The above copyright notice and this permission notice shall be included in all\n" +
+                "copies or substantial portions of the Software.\n" +
+                "\n" +
+                "THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n" +
+                "IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n" +
+                "FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n" +
+                "AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n" +
+                "LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n" +
+                "OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n" +
+                "SOFTWARE.");
+        layout.addView(text);
+
+        ScrollView scrollView = new ScrollView(this);
+        scrollView.addView(layout);
+
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.about_notices_title)
+                .setView(scrollView)
+                .setPositiveButton(android.R.string.ok, null)
+                .show();
     }
 
     /**
@@ -247,21 +713,28 @@ public class SettingsActivity extends Activity implements InstancesUpdater.OnIns
                 } else {
                     Toast.makeText(context, getString(R.string.clear_cache_done, formatSize(bytes)), Toast.LENGTH_SHORT).show();
                 }
+                refreshStorageStats();
             }
         }.execute();
     }
 
     private String formatSize(long bytes) {
-        if (bytes >= 1024L * 1024L) {
-            return String.format("%.1f MB", bytes / (1024.0 * 1024.0));
+        if (bytes <= 0) {
+            return getString(R.string.settings_storage_empty);
         }
-        return String.format("%d KB", bytes / 1024L);
+        if (bytes >= 1024L * 1024L) {
+            return getString(R.string.size_mb, bytes / (1024.0 * 1024.0));
+        }
+        return getString(R.string.size_kb, bytes / 1024L);
     }
 
-    private void setCacheControlsVisibility(int visibility) {
-        clearCacheButton.setVisibility(visibility);
-        autoClearCacheChk.setVisibility(visibility);
-        autoClearCacheDesc.setVisibility(visibility);
+    private String getSelectedLanguageCode(int pos) {
+        if (pos == 1) {
+            return Config.LANG_ENGLISH;
+        } else if (pos == 2) {
+            return Config.LANG_ARABIC;
+        }
+        return Config.LANG_SYSTEM;
     }
 
     private void saveSettings() {
@@ -275,9 +748,17 @@ public class SettingsActivity extends Activity implements InstancesUpdater.OnIns
         config.setConvertCodec(codecSpinner.getSelectedItemPosition());
         config.setAsyncSetVideoUri(asyncUriChk.isChecked());
         config.setFullscreenRotateLandscape(fullscreenRotateChk.isChecked());
+        config.setLanguage(getSelectedLanguageCode(languageSpinner.getSelectedItemPosition()));
         config.setHideShortsRecommendations(hideShortsRecChk.isChecked());
         config.setHideShortsSubscriptions(hideShortsSubsChk.isChecked());
         config.setAutoClearCache(autoClearCacheChk.isChecked());
+
+        String downloadFolder = downloadFolderEdit.getText().toString().trim();
+        if (downloadFolder.length() == 0) {
+            downloadFolder = Config.DEFAULT_DOWNLOAD_FOLDER;
+        }
+        config.setDownloadFolder(downloadFolder);
+
         int shortLength = 90;
         try {
             shortLength = Integer.parseInt(shortLengthEdit.getText().toString().trim());

@@ -1,21 +1,35 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="fill_parent"
+    android:layout_width="match_parent"
     android:layout_height="wrap_content"
+    android:layout_marginBottom="6dp"
+    android:gravity="center_vertical"
     android:orientation="horizontal">
 
     <EditText
         android:id="@+id/instanceEditText"
         android:layout_width="0dp"
-        android:layout_height="wrap_content"
+        android:layout_height="44dp"
         android:layout_weight="1"
+        android:background="@drawable/bg_search_bar"
+        android:inputType="textUri"
         android:maxLines="1"
-        android:inputType="textUri"/>
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp"
+        android:singleLine="true"
+        android:textColor="@color/orca_text_primary"
+        android:textColorHint="@color/orca_text_muted"
+        android:textDirection="ltr"
+        android:textSize="14sp" />
 
     <ImageButton
         android:id="@+id/removeInstanceButton"
-        android:layout_width="wrap_content"
-        android:layout_height="fill_parent"
-        android:src="@android:drawable/ic_menu_delete"/>
+        android:layout_width="44dp"
+        android:layout_height="44dp"
+        android:layout_marginStart="8dp"
+        android:background="@drawable/bg_orca_surface_card"
+        android:contentDescription="@android:string/cancel"
+        android:src="@android:drawable/ic_menu_delete"
+        android:tint="@color/orca_text_secondary" />
 
 </LinearLayout>

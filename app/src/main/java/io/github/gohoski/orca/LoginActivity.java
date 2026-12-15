@@ -1,6 +1,7 @@
 package io.github.gohoski.orca;
 
 import android.app.Activity;
+import android.content.Context;
 import android.os.Bundle;
 import android.view.KeyEvent;
 import android.view.View;
@@ -23,6 +24,7 @@ import io.github.gohoski.orca.config.ConfigManager;
 import io.github.gohoski.orca.data.Account;
 import io.github.gohoski.orca.data.AuthPrompt;
 import io.github.gohoski.orca.util.LegacyTask;
+import io.github.gohoski.orca.util.LocaleHelper;
 
 /**
  * Created by Gleb on 29.08.2026.
@@ -69,8 +71,14 @@ public class LoginActivity extends Activity {
     }
 
     @Override
+    protected void attachBaseContext(Context newBase) {
+        super.attachBaseContext(LocaleHelper.wrapContext(newBase));
+    }
+
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        LocaleHelper.applyWindowLayoutDirection(this);
         setContentView(R.layout.activity_login);
 
         View loginBack = findViewById(R.id.btn_login_back);

@@ -7,32 +7,60 @@
     <string name="percent">%1$d%%</string>
     <string name="just_now">الآن</string>
     <plurals name="seconds_ago">
+        <item quantity="zero">الآن</item>
         <item quantity="one">منذ ثانية</item>
-        <item quantity="other">منذ %d ثوانٍ</item>
+        <item quantity="two">منذ ثانيتين</item>
+        <item quantity="few">منذ %d ثوانٍ</item>
+        <item quantity="many">منذ %d ثانية</item>
+        <item quantity="other">منذ %d ثانية</item>
     </plurals>
     <plurals name="minutes_ago">
+        <item quantity="zero">الآن</item>
         <item quantity="one">منذ دقيقة</item>
-        <item quantity="other">منذ %d دقائق</item>
+        <item quantity="two">منذ دقيقتين</item>
+        <item quantity="few">منذ %d دقائق</item>
+        <item quantity="many">منذ %d دقيقة</item>
+        <item quantity="other">منذ %d دقيقة</item>
     </plurals>
     <plurals name="hours_ago">
+        <item quantity="zero">منذ أقل من ساعة</item>
         <item quantity="one">منذ ساعة</item>
-        <item quantity="other">منذ %d ساعات</item>
+        <item quantity="two">منذ ساعتين</item>
+        <item quantity="few">منذ %d ساعات</item>
+        <item quantity="many">منذ %d ساعة</item>
+        <item quantity="other">منذ %d ساعة</item>
     </plurals>
     <plurals name="days_ago">
+        <item quantity="zero">اليوم</item>
         <item quantity="one">منذ يوم</item>
-        <item quantity="other">منذ %d أيام</item>
+        <item quantity="two">منذ يومين</item>
+        <item quantity="few">منذ %d أيام</item>
+        <item quantity="many">منذ %d يوماً</item>
+        <item quantity="other">منذ %d يوم</item>
     </plurals>
     <plurals name="weeks_ago">
+        <item quantity="zero">هذا الأسبوع</item>
         <item quantity="one">منذ أسبوع</item>
-        <item quantity="other">منذ %d أسابيع</item>
+        <item quantity="two">منذ أسبوعين</item>
+        <item quantity="few">منذ %d أسابيع</item>
+        <item quantity="many">منذ %d أسبوعاً</item>
+        <item quantity="other">منذ %d أسبوع</item>
     </plurals>
     <plurals name="months_ago">
+        <item quantity="zero">هذا الشهر</item>
         <item quantity="one">منذ شهر</item>
-        <item quantity="other">منذ %d أشهر</item>
+        <item quantity="two">منذ شهرين</item>
+        <item quantity="few">منذ %d أشهر</item>
+        <item quantity="many">منذ %d شهراً</item>
+        <item quantity="other">منذ %d شهر</item>
     </plurals>
     <plurals name="years_ago">
+        <item quantity="zero">هذه السنة</item>
         <item quantity="one">منذ سنة</item>
-        <item quantity="other">منذ %d سنوات</item>
+        <item quantity="two">منذ سنتين</item>
+        <item quantity="few">منذ %d سنوات</item>
+        <item quantity="many">منذ %d سنة</item>
+        <item quantity="other">منذ %d سنة</item>
     </plurals>
     <string name="no_popular">جرّب البحث للبدء</string>
     <string name="no_popular_">لم يتم العثور على فيديوهات شائعة.</string>
@@ -42,7 +70,7 @@
     <string name="dislike">عدم إعجاب</string>
     <string name="share">مشاركة</string>
     <string name="views">%s مشاهدة</string>
-    <string name="playback_via">التشغيل عبر %s &gt;</string>
+    <string name="playback_via">التشغيل عبر %s ‹</string>
     <string name="settings">الإعدادات</string>
     <string name="about">حول التطبيق</string>
     <string name="instances">الخوادم (Instances)</string>
@@ -75,9 +103,9 @@
     <string name="conversion_">يساعد التحويل إذا كان جهازك لا يدعم H.264. متاح فقط مع خوادم yt2009 و YtAPILegacy.</string>
     <string name="convert_videos">تحويل الفيديوهات</string>
     <string name="video_codec">ترميز الفيديو</string>
-    <string name="setting_footer">ORCA v1.0.0\nCopyright © 2026 Malek Hassan Ashour. All Rights Reserved.\nمبني على notPipe (WTFPL) و NNJSON (MIT).</string>
+    <string name="setting_footer">ORCA v1.0.0 · GNU GPL v3.0\nCopyright © 2026 Malek Hassan Ashour. All Rights Reserved.\nمبني على notPipe (WTFPL v2) و NNJSON (MIT).</string>
     <string name="loading">جارٍ التحميل</string>
-    <string name="about_">ORCA v1.0.0\nتطبيق فيديو سينمائي داكن مستقل لأندرويد 7–16+.\n\nCopyright © 2026 Malek Hassan Ashour.\nAll Rights Reserved.\nDeveloper: Malek Hassan Ashour\nProject: ORCA\n\nإقرارات المصادر المفتوحة:\n• مبني على مشروع notPipe (رخصة WTFPL v2 — راجع ملف LICENSE).\n• يستخدم مكتبة NNJSON للمطوّر Arman Jussupgaliyev (رخصة MIT أدناه).</string>
+    <string name="about_">التطبيق: ORCA\nالمطوّر: Malek Hassan Ashour\nالإصدار: v1.0.0\nالرخصة: GNU General Public License v3.0 (GPL-3.0)\nالأنظمة المدعومة: Android 7.0 – Android 17\n\nCopyright © 2026 Malek Hassan Ashour.\nAll Rights Reserved.\n\nإقرارات الشيفرة والمصادر المفتوحة:\n• مساهمات ORCA الأصلية: مرخّصة تحت رخصة GNU GPL v3.0 (ملف LICENSE).\n• الأساس المُقتبس: مبني على مشروع notPipe المرخّص برخصة WTFPL v2 (ملف LICENSE-NOTPIPE).\n• مكتبة الطرف الثالث: مكتبة NNJSON للمطوّر Arman Jussupgaliyev تحت رخصة MIT (ملف LICENSE-NNJSON والنص أدناه).</string>
     <string name="dead_instance">الخادم %s غير مستجيب، جارٍ التبديل</string>
     <string name="select_ins">اختر الخادم</string>
     <string name="desc">الوصف</string>
@@ -199,8 +227,8 @@
     <string name="downloads_subtitle">الفيديوهات المحفوظة على جهازك</string>
     <string name="no_downloads">لا توجد فيديوهات منزّلة في ORCA بعد.</string>
     <string name="about_orca">حول ORCA</string>
-    <string name="about_subtitle">الإصدار 1.0.0 · التراخيص والحقوق</string>
-    <string name="settings_subtitle">الخوادم، جودة التشغيل والذاكرة المؤقتة</string>
+    <string name="about_subtitle">v1.0.0 · رخصة GNU GPL v3.0 والحقوق</string>
+    <string name="settings_subtitle">عام، التشغيل، التنزيلات، الشبكة والمزيد</string>
     <string name="back">رجوع</string>
     <string name="cat_all">الكل</string>
     <string name="cat_cinema">سينما</string>
@@ -211,4 +239,64 @@
     <string name="cat_gaming">ألعاب</string>
     <string name="cat_tech">تقنية</string>
     <string name="explore_prompt">اختر تصنيفاً أو ابحث أعلاه لاكتشاف الفيديوهات</string>
+    <string name="app_language">لغة التطبيق</string>
+    <string name="app_language_desc">اختر لغة واجهة ORCA (يدعم اللغة العربية واتجاه RTL بالكامل)</string>
+    <string-array name="app_languages">
+        <item>لغة النظام (تلقائي)</item>
+        <item>English (الإنجليزية)</item>
+        <item>العربية</item>
+    </string-array>
+    <string name="size_mb">%1$.1f م.ب</string>
+    <string name="size_kb">%1$d ك.ب</string>
+
+    <!-- Settings Categories & Sub-screens -->
+    <string name="settings_cat_general">عام</string>
+    <string name="settings_cat_general_sub">اللغة، المظهر وتصفية الفيديوهات القصيرة</string>
+    <string name="settings_cat_playback">التشغيل</string>
+    <string name="settings_cat_playback_sub">المشغّل، البث المباشر، الجودة والتحويل</string>
+    <string name="settings_cat_downloads">التنزيلات</string>
+    <string name="settings_cat_downloads_sub">مجلد التنزيل وسلوك الحفظ المحلي</string>
+    <string name="settings_cat_network">الشبكة والخدمات</string>
+    <string name="settings_cat_network_sub">الخوادم الخلفية والتحديث التلقائي</string>
+    <string name="settings_cat_privacy">الخصوصية والأمان</string>
+    <string name="settings_cat_privacy_sub">أمان TLS، جلسة الحساب والصلاحيات</string>
+    <string name="settings_cat_storage">التخزين</string>
+    <string name="settings_cat_storage_sub">حجم ذاكرة الفيديو المؤقتة والتنظيف</string>
+    <string name="settings_cat_about">حول ORCA</string>
+    <string name="settings_cat_about_sub">v1.0.0 · Malek Hassan Ashour · GNU GPL v3.0</string>
+
+    <string name="settings_appearance">المظهر</string>
+    <string name="settings_appearance_value">ORCA السينمائي الداكن الأحادي</string>
+    <string name="settings_appearance_desc">خلفيات داكنة عميقة، تباين واضح، ودعم متكامل لاتجاه RTL العربي.</string>
+    <string name="settings_behavior">السلوك العام</string>
+    <string name="settings_downloads_behavior">سلوك التنزيل الافتراضي</string>
+    <string name="settings_downloads_behavior_desc">تُحفظ الفيديوهات بصيغة MP4 وفق الجودة والخادم المحددين. في أندرويد 10+ تُحفظ في Downloads/ORCA عبر Scoped Storage.</string>
+    <string name="settings_download_folder_desc">يُستخدم لأجهزة أندرويد 7–9. يُفضّل إبقاؤه افتراضياً عند عدم الحاجة للتغيير.</string>
+    <string name="settings_browse_downloads">عرض التنزيلات المحفوظة</string>
+    <string name="settings_instances_list_title">الخوادم الخلفية</string>
+    <string name="settings_instances_list_desc">إدارة روابط خوادم Invidious و yt2009 و Piped و TypeType و YtAPILegacy.</string>
+    <string name="settings_privacy_tls_title">أمان النقل (TLS)</string>
+    <string name="settings_privacy_tls_desc">تتحقق اتصالات HTTPS من الشهادات عبر مرجع النظام القياسي دون تعطيل فحص SSL.</string>
+    <string name="settings_privacy_account_title">جلسة الحساب</string>
+    <string name="settings_privacy_account_signed_in">مسجّل الدخول عبر خادم yt2009</string>
+    <string name="settings_privacy_account_guest">غير مسجّل الدخول — التصفح بدون حساب</string>
+    <string name="settings_privacy_permissions_title">الصلاحيات وعزل الملفات</string>
+    <string name="settings_privacy_permissions_desc">تقتصر الصلاحيات في أندرويد 10+ على الإنترنت وحالة الشبكة، مع تقييد صلاحية التخزين القديمة بأندرويد 9 وعزل الروابط عبر VideoContentProvider.</string>
+    <string name="settings_storage_cache_usage">مساحة ذاكرة الفيديو المؤقتة</string>
+    <string name="settings_storage_downloads_usage">مساحة التنزيلات داخل التطبيق</string>
+    <string name="settings_storage_empty">0 ك.ب</string>
+    <string name="about_label_app">التطبيق</string>
+    <string name="about_label_developer">المطوّر</string>
+    <string name="about_label_version">الإصدار</string>
+    <string name="about_label_license">الرخصة</string>
+    <string name="about_label_target">أنظمة أندرويد</string>
+    <string name="about_value_app">ORCA</string>
+    <string name="about_value_developer">Malek Hassan Ashour</string>
+    <string name="about_value_version">v1.0.0</string>
+    <string name="about_value_license">GNU General Public License v3.0 (GPL-3.0)</string>
+    <string name="about_value_target">Android 7.0 – Android 17</string>
+    <string name="about_copyright_notice">Copyright © 2026 Malek Hassan Ashour. All Rights Reserved.</string>
+    <string name="about_notices_title">إقرارات الشيفرة والمصادر المفتوحة</string>
+    <string name="about_notices_body">• مساهمات ORCA الأصلية: تطوير Malek Hassan Ashour ومرخّصة تحت GNU GPL v3.0 (ملف LICENSE).\n• الأساس المُقتبس: مبني على notPipe المرخّص برخصة WTFPL v2 (ملف LICENSE-NOTPIPE).\n• مكتبة الطرف الثالث: NNJSON (cc.nnproject.json) للمطوّر Arman Jussupgaliyev تحت رخصة MIT (ملف LICENSE-NNJSON).</string>
+    <string name="about_view_full_notices">عرض نص التراخيص الكامل</string>
 </resources>

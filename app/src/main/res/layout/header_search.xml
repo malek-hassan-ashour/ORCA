@@ -35,6 +35,7 @@
             android:saveEnabled="false"
             android:singleLine="true"
             android:imeOptions="actionSearch"
+            android:textDirection="locale"
             android:maxLength="100" />
 
         <ImageButton
