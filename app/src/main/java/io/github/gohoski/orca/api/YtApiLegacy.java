@@ -16,8 +16,10 @@ import cc.nnproject.json.JSONObject;
 import io.github.gohoski.orca.Utils;
 import io.github.gohoski.orca.data.Channel;
 import io.github.gohoski.orca.data.Comment;
+import io.github.gohoski.orca.data.ShortVideoItem;
 import io.github.gohoski.orca.data.Video;
 import io.github.gohoski.orca.data.VideoInfo;
+import io.github.gohoski.orca.discovery.ShortsDetector;
 import io.github.gohoski.orca.http.HttpClient;
 import io.github.gohoski.orca.http.HttpRequest;
 
@@ -307,5 +309,23 @@ class YtApiLegacy implements Metadata, VideoStream, Conversion {
         }
 
         return totalSeconds;
+    }
+
+    /**
+     * Searches for Shorts-tagged videos and retains only candidates verified with
+     * duration between 1 and 180 seconds. Does not claim regional filtering.
+     */
+    List<ShortVideoItem> searchShortsFallback(int page) throws IOException {
+        String q = page > 1 ? "#youtubeshorts" : "#shorts";
+        List<VideoInfo> raw = search(q);
+        List<ShortVideoItem> verifiedList = new ArrayList<ShortVideoItem>();
+        for (int i = 0; i < raw.size(); i++) {
+            ShortVideoItem item = ShortsDetector.verifyCandidate(
+                    raw.get(i), false, "", true, "GLOBAL", getName());
+            if (item != null) {
+                verifiedList.add(item);
+            }
+        }
+        return ShortsDetector.deduplicate(verifiedList);
     }
 }

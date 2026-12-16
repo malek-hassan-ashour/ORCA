@@ -15,6 +15,7 @@ import android.os.Build;
 import io.github.gohoski.orca.api.Manager;
 import io.github.gohoski.orca.auth.AuthManager;
 import io.github.gohoski.orca.config.ConfigManager;
+import io.github.gohoski.orca.db.OrcaDatabaseManager;
 import io.github.gohoski.orca.util.LocaleHelper;
 
 /**
@@ -43,6 +44,7 @@ public class OrcaApp extends Application {
         appContext = this;
         ConfigManager.init(this);
         ConfigManager.getInstance().ensureInstancesConfigured();
+        OrcaDatabaseManager.init(this);
         AuthManager.init(this);
         Manager.init();
     }

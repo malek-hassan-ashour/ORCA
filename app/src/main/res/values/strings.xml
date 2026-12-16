@@ -38,6 +38,7 @@
     <string name="related">Related</string>
     <string name="comments">Comments</string>
     <string name="like">Like</string>
+    <string name="liked">Liked</string>
     <string name="share">Share</string>
     <string name="views">%s views</string>
     <string name="playback_via">Playback via %s &gt;</string>
@@ -73,9 +74,9 @@
     <string name="conversion_">Conversion may help if your device does not support H.264 and MX Player is slow or not available. Conversion is available only with yt2009 and YtAPILegacy instances. <b>Do not enable if videos are playing normally.</b></string>
     <string name="convert_videos">Convert videos</string>
     <string name="video_codec">Video codec</string>
-    <string name="setting_footer">ORCA v1.0.0 · GNU GPL v3.0\nCopyright © 2026 Malek Hassan Ashour. All Rights Reserved.\nAdapted from notPipe (WTFPL v2) · Uses NNJSON (MIT).</string>
+    <string name="setting_footer">ORCA v1.1.0 · GNU GPL v3.0\nCopyright © 2026 Malek Hassan Ashour. All Rights Reserved.\nAdapted from notPipe (WTFPL v2) · Uses NNJSON (MIT).</string>
     <string name="loading">Loading</string>
-    <string name="about_">Application: ORCA\nDeveloper: Malek Hassan Ashour\nVersion: v1.0.0\nLicense: GNU General Public License v3.0 (GPL-3.0)\nTarget Android: Android 7.0 – Android 17\n\nCopyright © 2026 Malek Hassan Ashour.\nAll Rights Reserved.\n\nCodebase &amp; Open-Source Notices:\n• Original ORCA contributions: Licensed under GNU GPL v3.0 (see LICENSE).\n• Adapted upstream base: Based on notPipe (WTFPL v2 — see LICENSE-NOTPIPE).\n• Third-party library: Bundled NNJSON by Arman Jussupgaliyev (MIT License — see LICENSE-NNJSON and text below).</string>
+    <string name="about_">Application: ORCA\nDeveloper: Malek Hassan Ashour\nVersion: v1.1.0\nLicense: GNU General Public License v3.0 (GPL-3.0)\nTarget Android: Android 7.0 – Android 17\n\nCopyright © 2026 Malek Hassan Ashour.\nAll Rights Reserved.\n\nCodebase &amp; Open-Source Notices:\n• Original ORCA contributions: Licensed under GNU GPL v3.0 (see LICENSE).\n• Adapted upstream base: Based on notPipe (WTFPL v2 — see LICENSE-NOTPIPE).\n• Third-party library: Bundled NNJSON by Arman Jussupgaliyev (MIT License — see LICENSE-NNJSON and text below).</string>
     <string name="dead_instance">Dead instance %s, switching</string>
     <string name="select_ins">Select instance</string>
     <string name="desc">Description</string>
@@ -197,8 +198,8 @@
     <string name="downloads_subtitle">Offline videos saved on this device</string>
     <string name="no_downloads">No downloaded videos found in ORCA storage yet.</string>
     <string name="about_orca">About ORCA</string>
-    <string name="about_subtitle">v1.0.0 · GNU GPL v3.0 &amp; Notices</string>
-    <string name="settings_subtitle">General, playback, downloads, network &amp; more</string>
+    <string name="about_subtitle">v1.1.0 · GNU GPL v3.0 &amp; Notices</string>
+    <string name="settings_subtitle">General, region, shorts, playback, downloads &amp; more</string>
     <string name="dislike">Dislike</string>
     <string name="back">Back</string>
     <string name="cat_all">All</string>
@@ -234,7 +235,11 @@
     <string name="settings_cat_storage">Storage</string>
     <string name="settings_cat_storage_sub">Video cache usage, cleanup &amp; limits</string>
     <string name="settings_cat_about">About ORCA</string>
-    <string name="settings_cat_about_sub">v1.0.0 · Malek Hassan Ashour · GNU GPL v3.0</string>
+    <string name="settings_cat_about_sub">v1.1.0 · Malek Hassan Ashour · GNU GPL v3.0</string>
+    <string name="settings_cat_region">Region &amp; Discovery</string>
+    <string name="settings_cat_region_sub">Country detection, regional feeds &amp; cache</string>
+    <string name="settings_cat_shorts">ORCA Shorts</string>
+    <string name="settings_cat_shorts_sub">Vertical player, autoplay, preload &amp; data saver</string>
 
     <string name="settings_appearance">Appearance</string>
     <string name="settings_appearance_value">ORCA Monochrome Dark Cinema</string>
@@ -263,11 +268,81 @@
     <string name="about_label_target">Target Android</string>
     <string name="about_value_app">ORCA</string>
     <string name="about_value_developer">Malek Hassan Ashour</string>
-    <string name="about_value_version">v1.0.0</string>
+    <string name="about_value_version">v1.1.0</string>
     <string name="about_value_license">GNU General Public License v3.0 (GPL-3.0)</string>
     <string name="about_value_target">Android 7.0 – Android 17</string>
     <string name="about_copyright_notice">Copyright © 2026 Malek Hassan Ashour. All Rights Reserved.</string>
     <string name="about_notices_title">Codebase &amp; Open-Source Notices</string>
     <string name="about_notices_body">• Original ORCA Contributions: Authored by Malek Hassan Ashour and distributed under GNU GPL v3.0 (LICENSE).\n• Adapted Upstream Base: Based on notPipe, originally licensed under WTFPL v2 (LICENSE-NOTPIPE).\n• Bundled Third-Party Library: NNJSON (cc.nnproject.json) by Arman Jussupgaliyev under the MIT License (LICENSE-NNJSON).</string>
     <string name="about_view_full_notices">View Full Open-Source Notices</string>
+
+    <!-- Regional Discovery & Explore -->
+    <string name="trending_in_country">Trending in %s</string>
+    <string name="global_trending">Global Trending</string>
+    <string name="region_badge_format">%1$s (%2$s)</string>
+    <string name="explore_title">Explore</string>
+    <string name="explore_refresh">Refresh</string>
+    <string name="explore_empty">No videos found for this region or category right now.</string>
+    <string name="explore_error">Couldn\'t load discovery feed. Check your connection or backend instances.</string>
+    <string name="explore_retry">Retry</string>
+    <string name="cat_trending_local">Local Trending</string>
+    <string name="cat_trending_global">Global</string>
+    <string name="cat_movies">Movies</string>
+    <string name="sort_trending">Trending</string>
+    <string name="sort_newest">Newest</string>
+    <string name="sort_most_viewed">Most Viewed</string>
+    <string name="explore_source_regional">Regional feed via Invidious / Piped</string>
+    <string name="explore_source_global_fallback">Global trending fallback active</string>
+    <string name="country_picker_title">Select Country</string>
+    <string name="country_search_hint">Search country or ISO code…</string>
+
+    <!-- Region Settings -->
+    <string name="region_current_country">Current Country</string>
+    <string name="region_detection_source">Detection Source</string>
+    <string name="region_source_auto_ip">Auto-detected via IP geolocation</string>
+    <string name="region_source_manual">Selected manually</string>
+    <string name="region_source_default">Default fallback</string>
+    <string name="region_auto_detect">Auto-detect country via IP</string>
+    <string name="region_auto_detect_desc">Uses HTTPS IP geolocation without GPS or location permissions. Manual selections are never overwritten.</string>
+    <string name="region_change_country">Change Country</string>
+    <string name="region_enable_regional">Enable Regional Discovery</string>
+    <string name="region_enable_regional_desc">Prioritize trending feeds for your active country on supported instances.</string>
+    <string name="region_enable_global">Enable Global Discovery Fallback</string>
+    <string name="region_enable_global_desc">Blend and fall back to global trending feeds when regional results are unavailable.</string>
+    <string name="region_clear_cache">Clear Regional Video Cache</string>
+    <string name="region_cache_cleared">Cleared %d cached items</string>
+    <string name="region_retry_detect">Retry Country Detection</string>
+    <string name="region_detecting">Detecting country via IP…</string>
+    <string name="region_detect_success">Detected region: %1$s (%2$s)</string>
+    <string name="region_detect_failed">Couldn\'t detect country; keeping %s</string>
+    <string name="region_manual_saved">Active country set to %1$s (%2$s)</string>
+
+    <!-- ORCA Shorts -->
+    <string name="tab_shorts">Shorts</string>
+    <string name="shorts_title">Shorts</string>
+    <string name="shorts_disabled_title">ORCA Shorts is turned off</string>
+    <string name="shorts_disabled_desc">Enable ORCA Shorts in Settings to watch short vertical videos.</string>
+    <string name="shorts_open_settings">Open Shorts Settings</string>
+    <string name="shorts_empty">No verified short videos available right now.</string>
+    <string name="shorts_error_load">Couldn\'t load Shorts feed.</string>
+    <string name="shorts_error_stream">Couldn\'t play this Short. Try another instance or swipe to the next video.</string>
+    <string name="shorts_retry">Retry</string>
+    <string name="shorts_like_saved_local">Liked (saved locally on device)</string>
+    <string name="shorts_like_removed_local">Like removed locally</string>
+    <string name="shorts_open_full_player">Open in Full Player</string>
+    <string name="shorts_select_instance">Switch Playback Instance</string>
+    <string name="shorts_data_saver_active">Data Saver</string>
+    <string name="shorts_more">More</string>
+    <string name="shorts_next">Next Short</string>
+    <string name="shorts_previous">Previous Short</string>
+
+    <!-- Shorts Settings -->
+    <string name="shorts_enable">Enable ORCA Shorts</string>
+    <string name="shorts_enable_desc">Allow browsing and playing verified vertical short videos.</string>
+    <string name="shorts_autoplay">Autoplay Shorts</string>
+    <string name="shorts_autoplay_desc">Start playing the current Short automatically after loading.</string>
+    <string name="shorts_preload_next">Preload Next Short</string>
+    <string name="shorts_preload_next_desc">Resolve the next Short\'s stream URL in the background for faster swiping.</string>
+    <string name="shorts_data_saver">Shorts Data Saver</string>
+    <string name="shorts_data_saver_desc">Disables background stream preloading and prefers lighter 360p playback.</string>
 </resources>

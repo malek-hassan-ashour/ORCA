@@ -14,15 +14,17 @@ import cc.nnproject.json.JSONObject;
 import io.github.gohoski.orca.Utils;
 import io.github.gohoski.orca.data.Channel;
 import io.github.gohoski.orca.data.Comment;
+import io.github.gohoski.orca.data.ShortVideoItem;
 import io.github.gohoski.orca.data.Video;
 import io.github.gohoski.orca.data.VideoInfo;
+import io.github.gohoski.orca.discovery.ShortsDetector;
 import io.github.gohoski.orca.http.HttpClient;
 import io.github.gohoski.orca.http.HttpRequest;
 
 /**
  * Created by Gleb on 05.06.2026.
  */
-class Piped implements Metadata, VideoStream {
+class Piped implements Metadata, VideoStream, RegionalMetadata {
     private String baseUrl, proxyUrl;
     Piped(String baseUrl, String proxyUrl) {
         this.baseUrl = baseUrl;
@@ -249,5 +251,134 @@ class Piped implements Metadata, VideoStream {
         }
         sb.append(src, prev, src.length());
         return sb.toString();
+    }
+
+    @Override
+    public List<VideoInfo> getRegionalTrending(String regionCode, String category) throws IOException {
+        if (CATEGORY_MUSIC.equals(category) || CATEGORY_GAMING.equals(category) || CATEGORY_MOVIES.equals(category)) {
+            return searchSorted(category, SORT_TRENDING, regionCode);
+        }
+        HttpRequest.Builder builder = new HttpRequest.Builder(baseUrl, "/trending");
+        if (regionCode != null && regionCode.trim().length() == 2) {
+            builder.addParam("region", regionCode.trim().toUpperCase(java.util.Locale.US));
+        }
+        JSONArray arr = JSON.getArray(HttpClient.executeToString(builder.build()));
+        List<VideoInfo> videos = new ArrayList<VideoInfo>();
+        for (int i = 0; i < arr.size(); i++) {
+            VideoInfo info = parsePipedItem(arr.getObject(i));
+            if (info != null) {
+                videos.add(info);
+            }
+        }
+        return videos;
+    }
+
+    @Override
+    public List<VideoInfo> searchSorted(String query, String sortBy, String regionCode) throws IOException {
+        List<VideoInfo> list = search(query != null ? query : "");
+        if (SORT_NEWEST.equals(sortBy)) {
+            java.util.Collections.sort(list, new java.util.Comparator<VideoInfo>() {
+                @Override
+                public int compare(VideoInfo a, VideoInfo b) {
+                    long ta = a.publishedAt != null ? a.publishedAt.getTime() : 0L;
+                    long tb = b.publishedAt != null ? b.publishedAt.getTime() : 0L;
+                    return Long.compare(tb, ta);
+                }
+            });
+        } else if (SORT_MOST_VIEWED.equals(sortBy)) {
+            java.util.Collections.sort(list, new java.util.Comparator<VideoInfo>() {
+                @Override
+                public int compare(VideoInfo a, VideoInfo b) {
+                    return Long.compare(b.views, a.views);
+                }
+            });
+        }
+        return list;
+    }
+
+    @Override
+    public List<ShortVideoItem> getShortsCandidates(String regionCode, int page) throws IOException {
+        List<ShortVideoItem> candidates = new ArrayList<ShortVideoItem>();
+        if (page <= 1) {
+            try {
+                HttpRequest.Builder trendBuilder = new HttpRequest.Builder(baseUrl, "/trending");
+                if (regionCode != null && regionCode.trim().length() == 2) {
+                    trendBuilder.addParam("region", regionCode.trim().toUpperCase(java.util.Locale.US));
+                }
+                JSONArray arr = JSON.getArray(HttpClient.executeToString(trendBuilder.build()));
+                for (int i = 0; i < arr.size(); i++) {
+                    JSONObject j = arr.getObject(i);
+                    VideoInfo info = parsePipedItem(j);
+                    boolean explicitFlag = j.getBoolean("isShort", false);
+                    String url = j.getString("url", "");
+                    ShortVideoItem verified = ShortsDetector.verifyCandidate(
+                            info, explicitFlag, url, false, regionCode, getName());
+                    if (verified != null) {
+                        candidates.add(verified);
+                    }
+                }
+            } catch (Exception ignored) {}
+        }
+
+        HttpRequest searchReq = new HttpRequest.Builder(baseUrl, "/search")
+                .addParam("q", page > 1 ? "#youtubeshorts" : "#shorts")
+                .addParam("filter", "videos")
+                .build();
+        JSONArray items = JSON.getObject(HttpClient.executeToString(searchReq)).getArray("items");
+        for (int i = 0; i < items.size(); i++) {
+            JSONObject j = items.getObject(i);
+            VideoInfo info = parsePipedItem(j);
+            boolean explicitFlag = j.getBoolean("isShort", false);
+            String url = j.getString("url", "");
+            ShortVideoItem verified = ShortsDetector.verifyCandidate(
+                    info, explicitFlag, url, true, regionCode, getName());
+            if (verified != null) {
+                candidates.add(verified);
+            }
+        }
+        return ShortsDetector.deduplicate(candidates);
+    }
+
+    private VideoInfo parsePipedItem(JSONObject j) {
+        if (j == null) return null;
+        String url = j.getString("url", "");
+        String videoId = extractVideoIdFromPipedUrl(url);
+        if (videoId.length() == 0) return null;
+
+        String uploaderUrl = j.getString("uploaderUrl", "");
+        String uploaderId = uploaderUrl.length() > 9 ? uploaderUrl.substring(9) : uploaderUrl;
+        String avatar = j.getString("uploaderAvatar", "");
+        String avatarParsed = "";
+        if (avatar.length() > 0) {
+            avatarParsed = Utils.parseUrl(proxyUrl, replaceAll(avatar, "-no-rw?host=", "-no-rj?host=") + "&rewrite=false");
+        }
+        long uploaded = j.getLong("uploaded", 0L);
+        return new VideoInfo(
+                videoId,
+                j.getString("title", ""),
+                getThumbnail(videoId),
+                j.getString("uploaderName", ""),
+                avatarParsed,
+                uploaderId,
+                Utils.formatDuration(j.getInt("duration", 0)),
+                j.getLong("views", -1L),
+                uploaded > 0 ? new Date(uploaded) : null
+        );
+    }
+
+    private static String extractVideoIdFromPipedUrl(String url) {
+        if (url == null) return "";
+        int idx = url.indexOf("v=");
+        if (idx >= 0) {
+            int amp = url.indexOf('&', idx + 2);
+            return amp >= 0 ? url.substring(idx + 2, amp) : url.substring(idx + 2);
+        }
+        int shortsIdx = url.indexOf("/shorts/");
+        if (shortsIdx >= 0) {
+            String rest = url.substring(shortsIdx + 8);
+            int q = rest.indexOf('?');
+            return q >= 0 ? rest.substring(0, q) : rest;
+        }
+        return url.length() > 9 ? url.substring(9) : "";
     }
 }

@@ -115,6 +115,100 @@
                         android:src="@drawable/ic_orca_chevron" />
                 </LinearLayout>
 
+                <!-- Region & Discovery -->
+                <LinearLayout
+                    android:id="@+id/cat_region"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="10dp"
+                    android:background="@drawable/bg_orca_card"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:foreground="?android:attr/selectableItemBackground"
+                    android:gravity="center_vertical"
+                    android:minHeight="72dp"
+                    android:orientation="horizontal"
+                    android:paddingStart="18dp"
+                    android:paddingTop="14dp"
+                    android:paddingEnd="14dp"
+                    android:paddingBottom="14dp">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="@string/settings_cat_region"
+                            android:textColor="@color/orca_text_primary"
+                            android:textSize="16sp"
+                            android:textStyle="bold" />
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="3dp"
+                            android:text="@string/settings_cat_region_sub"
+                            android:textColor="@color/orca_text_secondary"
+                            android:textSize="13sp" />
+                    </LinearLayout>
+
+                    <ImageView
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:layout_marginStart="12dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_orca_chevron" />
+                </LinearLayout>
+
+                <!-- ORCA Shorts -->
+                <LinearLayout
+                    android:id="@+id/cat_shorts"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="10dp"
+                    android:background="@drawable/bg_orca_card"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:foreground="?android:attr/selectableItemBackground"
+                    android:gravity="center_vertical"
+                    android:minHeight="72dp"
+                    android:orientation="horizontal"
+                    android:paddingStart="18dp"
+                    android:paddingTop="14dp"
+                    android:paddingEnd="14dp"
+                    android:paddingBottom="14dp">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="@string/settings_cat_shorts"
+                            android:textColor="@color/orca_text_primary"
+                            android:textSize="16sp"
+                            android:textStyle="bold" />
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="3dp"
+                            android:text="@string/settings_cat_shorts_sub"
+                            android:textColor="@color/orca_text_secondary"
+                            android:textSize="13sp" />
+                    </LinearLayout>
+
+                    <ImageView
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:layout_marginStart="12dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_orca_chevron" />
+                </LinearLayout>
+
                 <!-- 2. Playback -->
                 <LinearLayout
                     android:id="@+id/cat_playback"
@@ -1447,6 +1541,297 @@
                         android:layout_height="44dp"
                         android:layout_marginTop="14dp"
                         android:text="@string/about_view_full_notices" />
+                </LinearLayout>
+            </LinearLayout>
+        </ScrollView>
+
+        <!-- 8: REGION & DISCOVERY -->
+        <ScrollView
+            android:id="@+id/page_region"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:fillViewport="true">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <!-- Region Status & Selection Card -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_orca_card"
+                    android:orientation="vertical"
+                    android:padding="18dp">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/region_current_country"
+                        android:textColor="@color/orca_text_secondary"
+                        android:textSize="13sp" />
+
+                    <TextView
+                        android:id="@+id/region_current_country_value"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:textColor="@color/orca_text_primary"
+                        android:textSize="18sp"
+                        android:textStyle="bold"
+                        tools:text="Egypt (EG)" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:text="@string/region_detection_source"
+                        android:textColor="@color/orca_text_secondary"
+                        android:textSize="13sp" />
+
+                    <TextView
+                        android:id="@+id/region_detection_source_value"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:textColor="@color/orca_text_primary"
+                        android:textSize="14sp"
+                        tools:text="Auto-detected via IP geolocation" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="16dp"
+                        android:orientation="horizontal">
+
+                        <Button
+                            android:id="@+id/btn_region_change_country"
+                            style="@style/OrcaPillButtonWhite"
+                            android:layout_width="wrap_content"
+                            android:layout_height="44dp"
+                            android:text="@string/region_change_country" />
+
+                        <Button
+                            android:id="@+id/btn_region_retry_detect"
+                            style="@style/OrcaPillButtonOutlined"
+                            android:layout_width="wrap_content"
+                            android:layout_height="44dp"
+                            android:layout_marginStart="10dp"
+                            android:text="@string/region_retry_detect" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <!-- Region Discovery Toggles Card -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:background="@drawable/bg_orca_card"
+                    android:orientation="vertical"
+                    android:padding="18dp">
+
+                    <CheckBox
+                        android:id="@+id/region_auto_detect_chk"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:minHeight="48dp"
+                        android:text="@string/region_auto_detect"
+                        android:textColor="@color/orca_text_primary"
+                        android:textSize="15sp" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:lineSpacingExtra="2dp"
+                        android:text="@string/region_auto_detect_desc"
+                        android:textColor="@color/orca_text_secondary"
+                        android:textSize="13sp" />
+
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:layout_marginTop="14dp"
+                        android:layout_marginBottom="12dp"
+                        android:background="@color/orca_divider" />
+
+                    <CheckBox
+                        android:id="@+id/region_enable_regional_chk"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:minHeight="48dp"
+                        android:text="@string/region_enable_regional"
+                        android:textColor="@color/orca_text_primary"
+                        android:textSize="15sp" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:lineSpacingExtra="2dp"
+                        android:text="@string/region_enable_regional_desc"
+                        android:textColor="@color/orca_text_secondary"
+                        android:textSize="13sp" />
+
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:layout_marginTop="14dp"
+                        android:layout_marginBottom="12dp"
+                        android:background="@color/orca_divider" />
+
+                    <CheckBox
+                        android:id="@+id/region_enable_global_chk"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:minHeight="48dp"
+                        android:text="@string/region_enable_global"
+                        android:textColor="@color/orca_text_primary"
+                        android:textSize="15sp" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:lineSpacingExtra="2dp"
+                        android:text="@string/region_enable_global_desc"
+                        android:textColor="@color/orca_text_secondary"
+                        android:textSize="13sp" />
+                </LinearLayout>
+
+                <!-- Regional Cache Card -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:background="@drawable/bg_orca_card"
+                    android:orientation="vertical"
+                    android:padding="18dp">
+
+                    <Button
+                        android:id="@+id/btn_region_clear_cache"
+                        style="@style/OrcaPillButtonElevated"
+                        android:layout_width="wrap_content"
+                        android:layout_height="44dp"
+                        android:text="@string/region_clear_cache" />
+                </LinearLayout>
+            </LinearLayout>
+        </ScrollView>
+
+        <!-- 9: ORCA SHORTS -->
+        <ScrollView
+            android:id="@+id/page_shorts"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:fillViewport="true">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_orca_card"
+                    android:orientation="vertical"
+                    android:padding="18dp">
+
+                    <CheckBox
+                        android:id="@+id/shorts_enable_chk"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:minHeight="48dp"
+                        android:text="@string/shorts_enable"
+                        android:textColor="@color/orca_text_primary"
+                        android:textSize="15sp" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:lineSpacingExtra="2dp"
+                        android:text="@string/shorts_enable_desc"
+                        android:textColor="@color/orca_text_secondary"
+                        android:textSize="13sp" />
+
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:layout_marginTop="14dp"
+                        android:layout_marginBottom="12dp"
+                        android:background="@color/orca_divider" />
+
+                    <CheckBox
+                        android:id="@+id/shorts_autoplay_chk"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:minHeight="48dp"
+                        android:text="@string/shorts_autoplay"
+                        android:textColor="@color/orca_text_primary"
+                        android:textSize="15sp" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:lineSpacingExtra="2dp"
+                        android:text="@string/shorts_autoplay_desc"
+                        android:textColor="@color/orca_text_secondary"
+                        android:textSize="13sp" />
+
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:layout_marginTop="14dp"
+                        android:layout_marginBottom="12dp"
+                        android:background="@color/orca_divider" />
+
+                    <CheckBox
+                        android:id="@+id/shorts_preload_chk"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:minHeight="48dp"
+                        android:text="@string/shorts_preload_next"
+                        android:textColor="@color/orca_text_primary"
+                        android:textSize="15sp" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:lineSpacingExtra="2dp"
+                        android:text="@string/shorts_preload_next_desc"
+                        android:textColor="@color/orca_text_secondary"
+                        android:textSize="13sp" />
+
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:layout_marginTop="14dp"
+                        android:layout_marginBottom="12dp"
+                        android:background="@color/orca_divider" />
+
+                    <CheckBox
+                        android:id="@+id/shorts_data_saver_chk"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:minHeight="48dp"
+                        android:text="@string/shorts_data_saver"
+                        android:textColor="@color/orca_text_primary"
+                        android:textSize="15sp" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:lineSpacingExtra="2dp"
+                        android:text="@string/shorts_data_saver_desc"
+                        android:textColor="@color/orca_text_secondary"
+                        android:textSize="13sp" />
                 </LinearLayout>
             </LinearLayout>
         </ScrollView>

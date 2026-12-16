@@ -63,6 +63,7 @@ import io.github.gohoski.orca.data.Account;
 import io.github.gohoski.orca.data.Comment;
 import io.github.gohoski.orca.data.Video;
 import io.github.gohoski.orca.data.VideoInfo;
+import io.github.gohoski.orca.db.OrcaDatabaseManager;
 import io.github.gohoski.orca.http.HttpClient;
 import io.github.gohoski.orca.ui.AdapterLinearLayout;
 import io.github.gohoski.orca.ui.AspectRatioVideoView;
@@ -724,6 +725,20 @@ public class VideoActivity extends Activity {
         }
     }
 
+    private void recordLocalWatchHistory(int positionMs, int durationMs) {
+        if (!OrcaDatabaseManager.isInitialized() || videoId == null || videoId.length() == 0) {
+            return;
+        }
+        long watchedSeconds = Math.max(1L, positionMs / 1000L);
+        float completionPct = durationMs > 0
+                ? Math.min(100f, Math.max(0f, (positionMs * 100f) / durationMs))
+                : 0f;
+        String title = video != null && video.title != null ? video.title : "";
+        String channel = video != null && video.channel != null ? video.channel : "";
+        OrcaDatabaseManager.getInstance().recordWatchProgressAsync(
+                videoId, title, channel, "", watchedSeconds, completionPct);
+    }
+
     /**
      * Returns true if a user is currently authorized via AuthManager.
      */
@@ -926,9 +941,11 @@ public class VideoActivity extends Activity {
                         videoPosition = finalPos;
                         lastWatchtimePosition = finalPos;
                         updateWatchtime(finalPos, true);
+                        recordLocalWatchHistory(finalPos, finalPos);
                     } else if (videoPosition > 0) {
                         lastWatchtimePosition = videoPosition;
                         updateWatchtime(videoPosition, true);
+                        recordLocalWatchHistory(videoPosition, videoPosition);
                     }
                 } catch (Exception ignored) {}
                 videoPosition = 0;
@@ -1185,6 +1202,11 @@ public class VideoActivity extends Activity {
         if (videoPrepared && videoPosition > 0 && videoPosition != lastWatchtimePosition) {
             lastWatchtimePosition = videoPosition;
             updateWatchtime(videoPosition, true);
+            int totalMs = 0;
+            try {
+                if (videoView != null) totalMs = videoView.getDuration();
+            } catch (Exception ignored) {}
+            recordLocalWatchHistory(videoPosition, totalMs);
         }
     }
 
@@ -2277,6 +2299,11 @@ public class VideoActivity extends Activity {
 
     private void shareVideoIntent() {
         try {
+            if (OrcaDatabaseManager.isInitialized() && videoId != null && videoId.length() > 0) {
+                String ch = video != null && video.channel != null ? video.channel : "";
+                OrcaDatabaseManager.getInstance().recordInteractionAsync(
+                        videoId, OrcaDatabaseManager.INTERACTION_SHARE, ch, "");
+            }
             startActivity(Intent.createChooser(
                     new Intent(Intent.ACTION_SEND)
                             .setType("text/plain")
@@ -3509,6 +3536,25 @@ public class VideoActivity extends Activity {
                 }
                 updateLikeDislikeUI();
                 updateLikeCountUI();
+                if (OrcaDatabaseManager.isInitialized() && videoId != null && videoId.length() > 0) {
+                    String ch = video != null && video.channel != null ? video.channel : "";
+                    if (targetRating == 1) {
+                        OrcaDatabaseManager.getInstance().recordInteractionAsync(
+                                videoId, OrcaDatabaseManager.INTERACTION_LIKE, ch, "");
+                        OrcaDatabaseManager.getInstance().removeInteractionAsync(
+                                videoId, OrcaDatabaseManager.INTERACTION_DISLIKE);
+                    } else if (targetRating == -1) {
+                        OrcaDatabaseManager.getInstance().recordInteractionAsync(
+                                videoId, OrcaDatabaseManager.INTERACTION_DISLIKE, ch, "");
+                        OrcaDatabaseManager.getInstance().removeInteractionAsync(
+                                videoId, OrcaDatabaseManager.INTERACTION_LIKE);
+                    } else {
+                        OrcaDatabaseManager.getInstance().removeInteractionAsync(
+                                videoId, OrcaDatabaseManager.INTERACTION_LIKE);
+                        OrcaDatabaseManager.getInstance().removeInteractionAsync(
+                                videoId, OrcaDatabaseManager.INTERACTION_DISLIKE);
+                    }
+                }
             } else if (success != null) {
                 Toast.makeText(context, R.string.rating_failed, Toast.LENGTH_SHORT).show();
             }
@@ -3593,6 +3639,16 @@ public class VideoActivity extends Activity {
             if (success != null && success) {
                 isSubscribedState = targetSubscribe;
                 updateSubscribeUI();
+                if (OrcaDatabaseManager.isInitialized() && videoId != null && videoId.length() > 0) {
+                    String ch = video != null && video.channel != null ? video.channel : "";
+                    if (targetSubscribe) {
+                        OrcaDatabaseManager.getInstance().recordInteractionAsync(
+                                videoId, OrcaDatabaseManager.INTERACTION_SUBSCRIBE, ch, "");
+                    } else {
+                        OrcaDatabaseManager.getInstance().removeInteractionAsync(
+                                videoId, OrcaDatabaseManager.INTERACTION_SUBSCRIBE);
+                    }
+                }
             } else if (success != null) {
                 Toast.makeText(context, R.string.subscription_failed, Toast.LENGTH_SHORT).show();
             }

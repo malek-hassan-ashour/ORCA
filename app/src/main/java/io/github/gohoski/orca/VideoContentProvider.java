@@ -16,7 +16,7 @@ import java.io.FileNotFoundException;
  * descriptor, so the cache does not need world-readable permissions.
  */
 public class VideoContentProvider extends ContentProvider {
-    public static final String AUTHORITY = "io.github.gohoski.orca.videos";
+    public static final String AUTHORITY = BuildConfig.APPLICATION_ID + ".videos";
     private static final String MIME_TYPE = "video/mp4";
 
     @Override

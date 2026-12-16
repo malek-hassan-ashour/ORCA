@@ -22,7 +22,7 @@
 
         <provider
             android:name=".VideoContentProvider"
-            android:authorities="io.github.gohoski.orca.videos"
+            android:authorities="${applicationId}.videos"
             android:exported="false"
             android:grantUriPermissions="true" />
 
@@ -78,5 +78,18 @@
             android:configChanges="keyboardHidden|orientation"
             android:exported="false"
             android:label="@string/login" />
+
+        <activity
+            android:name=".ExploreActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:exported="false"
+            android:label="@string/tab_explore" />
+
+        <activity
+            android:name=".ShortsActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout"
+            android:exported="false"
+            android:label="@string/tab_shorts"
+            android:screenOrientation="portrait" />
     </application>
 </manifest>

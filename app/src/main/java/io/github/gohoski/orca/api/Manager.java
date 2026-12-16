@@ -22,6 +22,9 @@ import io.github.gohoski.orca.OrcaApp;
 import io.github.gohoski.orca.R;
 import io.github.gohoski.orca.config.Config;
 import io.github.gohoski.orca.config.ConfigManager;
+import io.github.gohoski.orca.data.ShortVideoItem;
+import io.github.gohoski.orca.data.VideoInfo;
+import io.github.gohoski.orca.discovery.ShortsDetector;
 import io.github.gohoski.orca.http.HttpClient;
 import io.github.gohoski.orca.http.VideoTooLongException;
 
@@ -38,6 +41,7 @@ public class Manager {
     private List<VideoStream> hqInstances; //high-quality instances (480p+)
     private List<Conversion> conversionInstances; // Tracks instances capable of conversion
     private List<ChannelApi> channelApiInstances; // Tracks instances capable of ChannelApi
+    private List<RegionalMetadata> regionalInstances; // Invidious & Piped only
 
     private Manager() {
         random = new Random();
@@ -64,12 +68,14 @@ public class Manager {
             hqInstances = new ArrayList<VideoStream>();
             conversionInstances = new ArrayList<Conversion>();
             channelApiInstances = new ArrayList<ChannelApi>();
+            regionalInstances = new ArrayList<RegionalMetadata>();
         } else {
             metadataInstances.clear();
             videoInstances.clear();
             hqInstances.clear();
             conversionInstances.clear();
             channelApiInstances.clear();
+            regionalInstances.clear();
         }
 
         if (configManager == null) {
@@ -83,6 +89,7 @@ public class Manager {
             Invidious inv = new Invidious(invInstances.get(i));
             metadataInstances.add(inv);
             videoInstances.add(inv);
+            regionalInstances.add(inv);
         }
 
         List<String> yt2009List = config.getYt2009Instances();
@@ -102,6 +109,7 @@ public class Manager {
             Piped piped = new Piped(baseUrl, proxyUrl);
             metadataInstances.add(piped);
             videoInstances.add(piped);
+            regionalInstances.add(piped);
         }
 
         List<String> typeTypeList = config.getTypeTypeInstances();
@@ -180,6 +188,137 @@ public class Manager {
         }
 
         return createStatefulFallbackProxy(Metadata.class, ytApiList);
+    }
+
+    public boolean hasRegionalInstances() {
+        return regionalInstances != null && !regionalInstances.isEmpty();
+    }
+
+    /**
+     * Fetches regional trending from Invidious or Piped instances with failover.
+     * Returns empty list if no regional instances are configured or all fail.
+     */
+    public List<VideoInfo> fetchRegionalTrending(String regionCode, String category, String[] usedSourceOut) {
+        if (regionalInstances == null || regionalInstances.isEmpty()) {
+            return new ArrayList<VideoInfo>();
+        }
+        List<RegionalMetadata> pool = new ArrayList<RegionalMetadata>(regionalInstances);
+        java.util.Collections.shuffle(pool, random);
+        for (int i = 0; i < pool.size(); i++) {
+            RegionalMetadata instance = pool.get(i);
+            try {
+                List<VideoInfo> list = instance.getRegionalTrending(regionCode, category);
+                if (list != null && !list.isEmpty()) {
+                    if (usedSourceOut != null && usedSourceOut.length > 0) {
+                        usedSourceOut[0] = instance.getName() + ":" + instance.getHost();
+                    }
+                    return list;
+                }
+            } catch (Exception e) {
+                if (isDeadInstanceError(e)) {
+                    removeDeadInstance(instance);
+                }
+            }
+        }
+        return new ArrayList<VideoInfo>();
+    }
+
+    /**
+     * Executes a search with backend sorting on RegionalMetadata instances,
+     * falling back to standard Metadata search with in-memory sort if needed.
+     */
+    public List<VideoInfo> searchWithSort(String query, String sortBy, String regionCode) throws IOException {
+        if (regionalInstances != null && !regionalInstances.isEmpty()) {
+            List<RegionalMetadata> pool = new ArrayList<RegionalMetadata>(regionalInstances);
+            java.util.Collections.shuffle(pool, random);
+            for (int i = 0; i < pool.size(); i++) {
+                RegionalMetadata instance = pool.get(i);
+                try {
+                    List<VideoInfo> list = instance.searchSorted(query, sortBy, regionCode);
+                    if (list != null && !list.isEmpty()) {
+                        return list;
+                    }
+                } catch (Exception e) {
+                    if (isDeadInstanceError(e)) {
+                        removeDeadInstance(instance);
+                    }
+                }
+            }
+        }
+        List<VideoInfo> fallback = getMetadata().search(query);
+        if (RegionalMetadata.SORT_NEWEST.equals(sortBy)) {
+            java.util.Collections.sort(fallback, new java.util.Comparator<VideoInfo>() {
+                @Override
+                public int compare(VideoInfo a, VideoInfo b) {
+                    long ta = a.publishedAt != null ? a.publishedAt.getTime() : 0L;
+                    long tb = b.publishedAt != null ? b.publishedAt.getTime() : 0L;
+                    return Long.compare(tb, ta);
+                }
+            });
+        } else if (RegionalMetadata.SORT_MOST_VIEWED.equals(sortBy)) {
+            java.util.Collections.sort(fallback, new java.util.Comparator<VideoInfo>() {
+                @Override
+                public int compare(VideoInfo a, VideoInfo b) {
+                    return Long.compare(b.views, a.views);
+                }
+            });
+        }
+        return fallback;
+    }
+
+    /**
+     * Fetches verified ShortVideoItem candidates via Invidious/Piped first, then
+     * falls back to YtApiLegacy/general #shorts search with strict duration verification.
+     */
+    public List<ShortVideoItem> fetchShortsCandidates(String regionCode, int page) throws IOException {
+        List<ShortVideoItem> combined = new ArrayList<ShortVideoItem>();
+        if (regionalInstances != null && !regionalInstances.isEmpty()) {
+            List<RegionalMetadata> pool = new ArrayList<RegionalMetadata>(regionalInstances);
+            java.util.Collections.shuffle(pool, random);
+            for (int i = 0; i < pool.size(); i++) {
+                RegionalMetadata instance = pool.get(i);
+                try {
+                    List<ShortVideoItem> list = instance.getShortsCandidates(regionCode, page);
+                    if (list != null && !list.isEmpty()) {
+                        combined.addAll(list);
+                        break;
+                    }
+                } catch (Exception e) {
+                    if (isDeadInstanceError(e)) {
+                        removeDeadInstance(instance);
+                    }
+                }
+            }
+        }
+
+        if (combined.isEmpty() && metadataInstances != null) {
+            for (int i = 0; i < metadataInstances.size(); i++) {
+                Metadata m = metadataInstances.get(i);
+                if (m instanceof YtApiLegacy) {
+                    try {
+                        List<ShortVideoItem> legacy = ((YtApiLegacy) m).searchShortsFallback(page);
+                        if (legacy != null && !legacy.isEmpty()) {
+                            combined.addAll(legacy);
+                            break;
+                        }
+                    } catch (Exception ignored) {}
+                }
+            }
+        }
+
+        if (combined.isEmpty() && metadataInstances != null && !metadataInstances.isEmpty()) {
+            String query = page > 1 ? "#youtubeshorts" : "#shorts";
+            List<VideoInfo> fallbackSearch = getMetadata().search(query);
+            for (int i = 0; i < fallbackSearch.size(); i++) {
+                ShortVideoItem verified = ShortsDetector.verifyCandidate(
+                        fallbackSearch.get(i), false, "", true, "GLOBAL", "Metadata");
+                if (verified != null) {
+                    combined.add(verified);
+                }
+            }
+        }
+
+        return ShortsDetector.deduplicate(combined);
     }
 
     public VideoStream getVideoStream() {
@@ -404,6 +543,7 @@ public class Manager {
         removeByHost(hqInstances, host);
         removeByHost(conversionInstances, host);
         removeByHost(channelApiInstances, host);
+        removeByHost(regionalInstances, host);
     }
 
     private void removeByHost(List list, String host) {

@@ -36,6 +36,10 @@ public class Config {
     private boolean autoClearCache;
     private long lastCacheClear;
     private String language;
+    private boolean shortsEnabled;
+    private boolean shortsAutoplay;
+    private boolean shortsPreloadNext;
+    private boolean shortsDataSaver;
 
     public Config() {
         invidiousInstances = new ArrayList<String>();
@@ -46,6 +50,10 @@ public class Config {
         fullscreenRotateLandscape = true;
         downloadFolder = DEFAULT_DOWNLOAD_FOLDER;
         language = LANG_SYSTEM;
+        shortsEnabled = true;
+        shortsAutoplay = true;
+        shortsPreloadNext = true;
+        shortsDataSaver = false;
 //        hideShortsRecommendations = true;
 //        hideShortsSubscriptions = true;
 //        shortLengthSeconds = 90;
@@ -78,6 +86,10 @@ public class Config {
         autoClearCache = other.autoClearCache;
         lastCacheClear = other.lastCacheClear;
         language = other.language != null ? other.language : LANG_SYSTEM;
+        shortsEnabled = other.shortsEnabled;
+        shortsAutoplay = other.shortsAutoplay;
+        shortsPreloadNext = other.shortsPreloadNext;
+        shortsDataSaver = other.shortsDataSaver;
     }
 
     public List<String> getInvidiousInstances() {
@@ -262,6 +274,38 @@ public class Config {
 
     public void setLanguage(String language) {
         this.language = language != null ? language : LANG_SYSTEM;
+    }
+
+    public boolean isShortsEnabled() {
+        return shortsEnabled;
+    }
+
+    public void setShortsEnabled(boolean shortsEnabled) {
+        this.shortsEnabled = shortsEnabled;
+    }
+
+    public boolean isShortsAutoplay() {
+        return shortsAutoplay;
+    }
+
+    public void setShortsAutoplay(boolean shortsAutoplay) {
+        this.shortsAutoplay = shortsAutoplay;
+    }
+
+    public boolean isShortsPreloadNext() {
+        return shortsPreloadNext;
+    }
+
+    public void setShortsPreloadNext(boolean shortsPreloadNext) {
+        this.shortsPreloadNext = shortsPreloadNext;
+    }
+
+    public boolean isShortsDataSaver() {
+        return shortsDataSaver;
+    }
+
+    public void setShortsDataSaver(boolean shortsDataSaver) {
+        this.shortsDataSaver = shortsDataSaver;
     }
 
     /**

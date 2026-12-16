@@ -152,13 +152,75 @@
                         android:clipToPadding="false"
                         android:paddingStart="24dp"
                         android:paddingEnd="24dp"
-                        android:layout_marginBottom="10dp">
+                        android:layout_marginBottom="8dp">
                         <LinearLayout
                             android:id="@+id/category_chips_container"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:orientation="horizontal" />
                     </HorizontalScrollView>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingStart="24dp"
+                        android:paddingEnd="24dp"
+                        android:paddingBottom="6dp">
+
+                        <TextView
+                            android:id="@+id/home_section_title"
+                            style="@style/OrcaSectionHeader"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:ellipsize="end"
+                            android:maxLines="1"
+                            android:text="@string/trending_now" />
+
+                        <LinearLayout
+                            android:id="@+id/home_region_chip"
+                            android:layout_width="wrap_content"
+                            android:layout_height="48dp"
+                            android:clickable="true"
+                            android:contentDescription="@string/explore_title"
+                            android:focusable="true"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal"
+                            android:paddingStart="8dp">
+
+                            <LinearLayout
+                                android:layout_width="wrap_content"
+                                android:layout_height="32dp"
+                                android:background="@drawable/bg_pill_outlined"
+                                android:gravity="center_vertical"
+                                android:orientation="horizontal"
+                                android:paddingStart="10dp"
+                                android:paddingEnd="10dp">
+
+                                <ImageView
+                                    android:layout_width="14dp"
+                                    android:layout_height="14dp"
+                                    android:layout_marginEnd="5dp"
+                                    android:contentDescription="@null"
+                                    android:src="@drawable/ic_orca_location"
+                                    android:tint="@color/orca_text_primary" />
+
+                                <TextView
+                                    android:id="@+id/home_region_text"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:ellipsize="end"
+                                    android:maxLines="1"
+                                    android:maxWidth="140dp"
+                                    android:textColor="@color/orca_text_primary"
+                                    android:textSize="11sp"
+                                    android:textStyle="bold"
+                                    tools:text="US" />
+                            </LinearLayout>
+                        </LinearLayout>
+                    </LinearLayout>
 
                     <FrameLayout
                         android:layout_width="match_parent"
@@ -541,7 +603,7 @@
         <!-- Centered Floating Pill Bottom Nav on Tablets -->
         <LinearLayout
             android:id="@+id/orca_bottom_nav"
-            android:layout_width="440dp"
+            android:layout_width="520dp"
             android:layout_height="60dp"
             android:layout_gravity="bottom|center_horizontal"
             android:layout_marginBottom="18dp"
@@ -576,6 +638,31 @@
                     android:textColor="@color/orca_text_primary"
                     android:textSize="10sp"
                     android:textStyle="bold" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/nav_shorts"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:clickable="true">
+                <ImageView
+                    android:id="@+id/nav_shorts_icon"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:src="@drawable/ic_orca_shorts"
+                    android:tint="@color/orca_text_muted"
+                    android:contentDescription="@string/tab_shorts" />
+                <TextView
+                    android:id="@+id/nav_shorts_label"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:text="@string/tab_shorts"
+                    android:textColor="@color/orca_text_muted"
+                    android:textSize="10sp" />
             </LinearLayout>
 
             <LinearLayout

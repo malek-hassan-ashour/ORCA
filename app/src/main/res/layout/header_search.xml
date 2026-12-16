@@ -119,14 +119,66 @@
         </LinearLayout>
     </FrameLayout>
 
-    <!-- Feed Section Header -->
-    <TextView
-        android:id="@+id/home_section_title"
-        style="@style/OrcaSectionHeader"
+    <!-- Feed Section Header & Active Region Badge -->
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
         android:paddingStart="16dp"
         android:paddingEnd="16dp"
-        android:paddingBottom="4dp"
-        android:text="@string/trending_now" />
+        android:paddingBottom="4dp">
+
+        <TextView
+            android:id="@+id/home_section_title"
+            style="@style/OrcaSectionHeader"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="@string/trending_now" />
+
+        <LinearLayout
+            android:id="@+id/home_region_chip"
+            android:layout_width="wrap_content"
+            android:layout_height="48dp"
+            android:clickable="true"
+            android:contentDescription="@string/explore_title"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="8dp">
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="32dp"
+                android:background="@drawable/bg_pill_outlined"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="10dp"
+                android:paddingEnd="10dp">
+
+                <ImageView
+                    android:layout_width="14dp"
+                    android:layout_height="14dp"
+                    android:layout_marginEnd="5dp"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_orca_location"
+                    android:tint="@color/orca_text_primary" />
+
+                <TextView
+                    android:id="@+id/home_region_text"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:maxWidth="130dp"
+                    android:textColor="@color/orca_text_primary"
+                    android:textSize="11sp"
+                    android:textStyle="bold"
+                    tools:text="US" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
 </LinearLayout>

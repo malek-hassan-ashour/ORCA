@@ -39,6 +39,10 @@ public class ConfigManager {
     private static final String KEY_AUTO_CLEAR_CACHE = "auto_clear_cache";
     private static final String KEY_LAST_CACHE_CLEAR = "last_cache_clear";
     private static final String KEY_LANGUAGE = "app_language";
+    private static final String KEY_SHORTS_ENABLED = "shorts_enabled";
+    private static final String KEY_SHORTS_AUTOPLAY = "shorts_autoplay";
+    private static final String KEY_SHORTS_PRELOAD_NEXT = "shorts_preload_next";
+    private static final String KEY_SHORTS_DATA_SAVER = "shorts_data_saver";
 
     private static final String SEPARATOR = ";";
 
@@ -109,6 +113,10 @@ public class ConfigManager {
         }
         editor.putString(KEY_DOWNLOAD_FOLDER, downloadFolder);
         editor.putString(KEY_LANGUAGE, config.getLanguage());
+        editor.putBoolean(KEY_SHORTS_ENABLED, config.isShortsEnabled());
+        editor.putBoolean(KEY_SHORTS_AUTOPLAY, config.isShortsAutoplay());
+        editor.putBoolean(KEY_SHORTS_PRELOAD_NEXT, config.isShortsPreloadNext());
+        editor.putBoolean(KEY_SHORTS_DATA_SAVER, config.isShortsDataSaver());
         editor.commit();
     }
 
@@ -162,6 +170,10 @@ public class ConfigManager {
             config.setDownloadFolder(downloadFolder.trim());
         }
         config.setLanguage(prefs.getString(KEY_LANGUAGE, Config.LANG_SYSTEM));
+        config.setShortsEnabled(prefs.getBoolean(KEY_SHORTS_ENABLED, true));
+        config.setShortsAutoplay(prefs.getBoolean(KEY_SHORTS_AUTOPLAY, true));
+        config.setShortsPreloadNext(prefs.getBoolean(KEY_SHORTS_PRELOAD_NEXT, true));
+        config.setShortsDataSaver(prefs.getBoolean(KEY_SHORTS_DATA_SAVER, false));
 
         if (prefs.contains(KEY_CONVERT_VIDEOS)) {
             config.setStreamPlayback(prefs.getBoolean(KEY_STREAM_PLAYBACK, true));

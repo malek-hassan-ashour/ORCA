@@ -41,26 +41,34 @@ import io.github.gohoski.orca.auth.AuthManager;
 import io.github.gohoski.orca.config.Config;
 import io.github.gohoski.orca.config.ConfigManager;
 import io.github.gohoski.orca.data.Account;
+import io.github.gohoski.orca.data.RegionalPreferences;
+import io.github.gohoski.orca.db.OrcaDatabaseManager;
+import io.github.gohoski.orca.region.RegionDetector;
+import io.github.gohoski.orca.ui.CountryPickerDialog;
 import io.github.gohoski.orca.ui.InstanceSection;
+import io.github.gohoski.orca.util.CountryUtils;
 import io.github.gohoski.orca.util.InstancesUpdater;
 import io.github.gohoski.orca.util.LegacyTask;
 import io.github.gohoski.orca.util.LocaleHelper;
 
 /**
  * Categorized Settings hub and detail pages for ORCA.
- * Organizes General, Playback, Downloads, Network & Services,
- * Privacy & Security, Storage, and About ORCA into dedicated views
+ * Organizes General, Region & Discovery, ORCA Shorts, Playback, Downloads,
+ * Network & Services, Privacy & Security, Storage, and About ORCA into dedicated views
  * while preserving all Config / ConfigManager preference keys.
  */
 public class SettingsActivity extends Activity implements InstancesUpdater.OnInstancesUpdatedListener {
-    private static final int PAGE_HUB = 0;
-    private static final int PAGE_GENERAL = 1;
-    private static final int PAGE_PLAYBACK = 2;
-    private static final int PAGE_DOWNLOADS = 3;
-    private static final int PAGE_NETWORK = 4;
-    private static final int PAGE_PRIVACY = 5;
-    private static final int PAGE_STORAGE = 6;
-    private static final int PAGE_ABOUT = 7;
+    public static final String EXTRA_START_PAGE = "start_page";
+    public static final int PAGE_HUB = 0;
+    public static final int PAGE_GENERAL = 1;
+    public static final int PAGE_PLAYBACK = 2;
+    public static final int PAGE_DOWNLOADS = 3;
+    public static final int PAGE_NETWORK = 4;
+    public static final int PAGE_PRIVACY = 5;
+    public static final int PAGE_STORAGE = 6;
+    public static final int PAGE_ABOUT = 7;
+    public static final int PAGE_REGION = 8;
+    public static final int PAGE_SHORTS = 9;
 
     private static final String STATE_PAGE = "settings_current_page";
     private static final String STATE_INITIAL_LANG = "settings_initial_language";
@@ -116,6 +124,22 @@ public class SettingsActivity extends Activity implements InstancesUpdater.OnIns
     // About
     private Button aboutFullNoticesBtn;
 
+    // Region & Discovery
+    private TextView regionCurrentCountryValue;
+    private TextView regionDetectionSourceValue;
+    private Button regionChangeCountryBtn;
+    private Button regionRetryDetectBtn;
+    private CheckBox regionAutoDetectChk;
+    private CheckBox regionEnableRegionalChk;
+    private CheckBox regionEnableGlobalChk;
+    private Button regionClearCacheBtn;
+
+    // ORCA Shorts
+    private CheckBox shortsEnableChk;
+    private CheckBox shortsAutoplayChk;
+    private CheckBox shortsPreloadChk;
+    private CheckBox shortsDataSaverChk;
+
     private ConfigManager configManager;
     private Config config;
     private Context context;
@@ -141,6 +165,8 @@ public class SettingsActivity extends Activity implements InstancesUpdater.OnIns
         if (savedInstanceState != null) {
             currentPage = savedInstanceState.getInt(STATE_PAGE, PAGE_HUB);
             initialLanguage = savedInstanceState.getString(STATE_INITIAL_LANG);
+        } else if (getIntent() != null && getIntent().hasExtra(EXTRA_START_PAGE)) {
+            currentPage = getIntent().getIntExtra(EXTRA_START_PAGE, PAGE_HUB);
         }
         if (initialLanguage == null) {
             initialLanguage = LocaleHelper.normalizeLanguage(config.getLanguage());
@@ -152,6 +178,7 @@ public class SettingsActivity extends Activity implements InstancesUpdater.OnIns
         bindControlListeners();
         refreshStorageStats();
         refreshPrivacyStatus();
+        refreshRegionStatus();
         showPage(currentPage, false);
     }
 
@@ -160,6 +187,7 @@ public class SettingsActivity extends Activity implements InstancesUpdater.OnIns
         super.onResume();
         refreshStorageStats();
         refreshPrivacyStatus();
+        refreshRegionStatus();
     }
 
     @Override
@@ -235,10 +263,28 @@ public class SettingsActivity extends Activity implements InstancesUpdater.OnIns
 
         // About
         aboutFullNoticesBtn = (Button) findViewById(R.id.btn_about_full_notices);
+
+        // Region & Discovery
+        regionCurrentCountryValue = (TextView) findViewById(R.id.region_current_country_value);
+        regionDetectionSourceValue = (TextView) findViewById(R.id.region_detection_source_value);
+        regionChangeCountryBtn = (Button) findViewById(R.id.btn_region_change_country);
+        regionRetryDetectBtn = (Button) findViewById(R.id.btn_region_retry_detect);
+        regionAutoDetectChk = (CheckBox) findViewById(R.id.region_auto_detect_chk);
+        regionEnableRegionalChk = (CheckBox) findViewById(R.id.region_enable_regional_chk);
+        regionEnableGlobalChk = (CheckBox) findViewById(R.id.region_enable_global_chk);
+        regionClearCacheBtn = (Button) findViewById(R.id.btn_region_clear_cache);
+
+        // ORCA Shorts
+        shortsEnableChk = (CheckBox) findViewById(R.id.shorts_enable_chk);
+        shortsAutoplayChk = (CheckBox) findViewById(R.id.shorts_autoplay_chk);
+        shortsPreloadChk = (CheckBox) findViewById(R.id.shorts_preload_chk);
+        shortsDataSaverChk = (CheckBox) findViewById(R.id.shorts_data_saver_chk);
     }
 
     private void bindHubNavigation() {
         setCategoryClick(R.id.cat_general, PAGE_GENERAL);
+        setCategoryClick(R.id.cat_region, PAGE_REGION);
+        setCategoryClick(R.id.cat_shorts, PAGE_SHORTS);
         setCategoryClick(R.id.cat_playback, PAGE_PLAYBACK);
         setCategoryClick(R.id.cat_downloads, PAGE_DOWNLOADS);
         setCategoryClick(R.id.cat_network, PAGE_NETWORK);
@@ -260,7 +306,7 @@ public class SettingsActivity extends Activity implements InstancesUpdater.OnIns
     }
 
     private void showPage(int page, boolean animate) {
-        if (page < PAGE_HUB || page > PAGE_ABOUT) {
+        if (page < PAGE_HUB || page > PAGE_SHORTS) {
             page = PAGE_HUB;
         }
         currentPage = page;
@@ -285,6 +331,8 @@ public class SettingsActivity extends Activity implements InstancesUpdater.OnIns
             refreshStorageStats();
         } else if (page == PAGE_PRIVACY) {
             refreshPrivacyStatus();
+        } else if (page == PAGE_REGION) {
+            refreshRegionStatus();
         }
     }
 
@@ -292,6 +340,10 @@ public class SettingsActivity extends Activity implements InstancesUpdater.OnIns
         switch (page) {
             case PAGE_GENERAL:
                 return R.string.settings_cat_general;
+            case PAGE_REGION:
+                return R.string.settings_cat_region;
+            case PAGE_SHORTS:
+                return R.string.settings_cat_shorts;
             case PAGE_PLAYBACK:
                 return R.string.settings_cat_playback;
             case PAGE_DOWNLOADS:
@@ -385,6 +437,19 @@ public class SettingsActivity extends Activity implements InstancesUpdater.OnIns
             apiInstancesContainer.addView(pipedSection);
             apiInstancesContainer.addView(typetypeSection);
             apiInstancesContainer.addView(ytApiLegacySection);
+
+            if (shortsEnableChk != null) {
+                shortsEnableChk.setChecked(config.isShortsEnabled());
+            }
+            if (shortsAutoplayChk != null) {
+                shortsAutoplayChk.setChecked(config.isShortsAutoplay());
+            }
+            if (shortsPreloadChk != null) {
+                shortsPreloadChk.setChecked(config.isShortsPreloadNext());
+            }
+            if (shortsDataSaverChk != null) {
+                shortsDataSaverChk.setChecked(config.isShortsDataSaver());
+            }
         } finally {
             initializingUi = false;
         }
@@ -494,6 +559,124 @@ public class SettingsActivity extends Activity implements InstancesUpdater.OnIns
                 showFullNoticesDialog();
             }
         });
+
+        if (regionChangeCountryBtn != null) {
+            regionChangeCountryBtn.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    RegionalPreferences current = RegionDetector.getActivePreferences();
+                    CountryPickerDialog.show(context, current.userCountry,
+                            new CountryPickerDialog.OnCountrySelectedListener() {
+                                @Override
+                                public void onCountrySelected(CountryUtils.CountryItem item) {
+                                    RegionalPreferences updated = RegionDetector.setManualCountry(item.code);
+                                    refreshRegionStatus();
+                                    Toast.makeText(
+                                            context,
+                                            getString(R.string.region_manual_saved, updated.countryName, updated.userCountry),
+                                            Toast.LENGTH_SHORT
+                                    ).show();
+                                }
+                            });
+                }
+            });
+        }
+
+        if (regionRetryDetectBtn != null) {
+            regionRetryDetectBtn.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    Toast.makeText(context, R.string.region_detecting, Toast.LENGTH_SHORT).show();
+                    regionRetryDetectBtn.setEnabled(false);
+                    RegionDetector.retryDetection(context, new RegionDetector.DetectionCallback() {
+                        @Override
+                        public void onResult(final RegionalPreferences preferences, final boolean detectedFromNetwork) {
+                            runOnUiThread(new Runnable() {
+                                @Override
+                                public void run() {
+                                    if (isFinishing()) return;
+                                    regionRetryDetectBtn.setEnabled(true);
+                                    refreshRegionStatus();
+                                    String name = CountryUtils.getLocalizedCountryName(preferences.userCountry);
+                                    if (detectedFromNetwork) {
+                                        Toast.makeText(
+                                                context,
+                                                getString(R.string.region_detect_success, name, preferences.userCountry),
+                                                Toast.LENGTH_SHORT
+                                        ).show();
+                                    } else {
+                                        Toast.makeText(
+                                                context,
+                                                getString(R.string.region_detect_failed, name),
+                                                Toast.LENGTH_SHORT
+                                        ).show();
+                                    }
+                                }
+                            });
+                        }
+                    });
+                }
+            });
+        }
+
+        CompoundButton.OnCheckedChangeListener regionToggleListener = new CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
+                if (initializingUi) return;
+                if (OrcaDatabaseManager.isInitialized()) {
+                    RegionDetector.updateToggles(
+                            regionAutoDetectChk == null || regionAutoDetectChk.isChecked(),
+                            regionEnableRegionalChk == null || regionEnableRegionalChk.isChecked(),
+                            regionEnableGlobalChk == null || regionEnableGlobalChk.isChecked());
+                }
+            }
+        };
+        if (regionAutoDetectChk != null) regionAutoDetectChk.setOnCheckedChangeListener(regionToggleListener);
+        if (regionEnableRegionalChk != null) regionEnableRegionalChk.setOnCheckedChangeListener(regionToggleListener);
+        if (regionEnableGlobalChk != null) regionEnableGlobalChk.setOnCheckedChangeListener(regionToggleListener);
+
+        if (regionClearCacheBtn != null) {
+            regionClearCacheBtn.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    if (!OrcaDatabaseManager.isInitialized()) return;
+                    int cleared = OrcaDatabaseManager.getInstance().clearVideoCache();
+                    Toast.makeText(
+                            context,
+                            getString(R.string.region_cache_cleared, cleared),
+                            Toast.LENGTH_SHORT
+                    ).show();
+                }
+            });
+        }
+    }
+
+    private void refreshRegionStatus() {
+        RegionalPreferences prefs = RegionDetector.getActivePreferences();
+        if (regionCurrentCountryValue != null) {
+            String localizedName = CountryUtils.getLocalizedCountryName(prefs.userCountry);
+            regionCurrentCountryValue.setText(getString(R.string.region_badge_format, localizedName, prefs.userCountry));
+        }
+        if (regionDetectionSourceValue != null) {
+            int sourceRes;
+            if (RegionalPreferences.SOURCE_MANUAL.equals(prefs.detectionSource)) {
+                sourceRes = R.string.region_source_manual;
+            } else if (RegionalPreferences.SOURCE_AUTO_IP.equals(prefs.detectionSource)) {
+                sourceRes = R.string.region_source_auto_ip;
+            } else {
+                sourceRes = R.string.region_source_default;
+            }
+            regionDetectionSourceValue.setText(sourceRes);
+        }
+        boolean wasInit = initializingUi;
+        initializingUi = true;
+        try {
+            if (regionAutoDetectChk != null) regionAutoDetectChk.setChecked(prefs.autoDetect);
+            if (regionEnableRegionalChk != null) regionEnableRegionalChk.setChecked(prefs.regionalEnabled);
+            if (regionEnableGlobalChk != null) regionEnableGlobalChk.setChecked(prefs.globalEnabled);
+        } finally {
+            initializingUi = wasInit;
+        }
     }
 
     private void handlePrivacyAccountAction() {
@@ -770,6 +953,11 @@ public class SettingsActivity extends Activity implements InstancesUpdater.OnIns
         config.setPipedInstances(pipedSection.getInstances());
         config.setTypeTypeInstances(typetypeSection.getInstances());
         config.setYtApiLegacyInstances(ytApiLegacySection.getInstances());
+
+        if (shortsEnableChk != null) config.setShortsEnabled(shortsEnableChk.isChecked());
+        if (shortsAutoplayChk != null) config.setShortsAutoplay(shortsAutoplayChk.isChecked());
+        if (shortsPreloadChk != null) config.setShortsPreloadNext(shortsPreloadChk.isChecked());
+        if (shortsDataSaverChk != null) config.setShortsDataSaver(shortsDataSaverChk.isChecked());
 
         configManager.saveConfig(config);
         Manager.getInstance().reloadInstances();

@@ -629,6 +629,33 @@
             </LinearLayout>
 
             <LinearLayout
+                android:id="@+id/nav_shorts"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:clickable="true"
+                android:contentDescription="@string/tab_shorts">
+                <ImageView
+                    android:id="@+id/nav_shorts_icon"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:src="@drawable/ic_orca_shorts"
+                    android:tint="@color/orca_text_muted"
+                    android:contentDescription="@null" />
+                <TextView
+                    android:id="@+id/nav_shorts_label"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:text="@string/tab_shorts"
+                    android:textColor="@color/orca_text_muted"
+                    android:textSize="10sp"
+                    android:singleLine="true" />
+            </LinearLayout>
+
+            <LinearLayout
                 android:id="@+id/nav_explore"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"

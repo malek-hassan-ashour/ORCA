@@ -67,6 +67,7 @@
     <string name="related">التالي</string>
     <string name="comments">التعليقات</string>
     <string name="like">إعجاب</string>
+    <string name="liked">أُعجبت به</string>
     <string name="dislike">عدم إعجاب</string>
     <string name="share">مشاركة</string>
     <string name="views">%s مشاهدة</string>
@@ -103,9 +104,9 @@
     <string name="conversion_">يساعد التحويل إذا كان جهازك لا يدعم H.264. متاح فقط مع خوادم yt2009 و YtAPILegacy.</string>
     <string name="convert_videos">تحويل الفيديوهات</string>
     <string name="video_codec">ترميز الفيديو</string>
-    <string name="setting_footer">ORCA v1.0.0 · GNU GPL v3.0\nCopyright © 2026 Malek Hassan Ashour. All Rights Reserved.\nمبني على notPipe (WTFPL v2) و NNJSON (MIT).</string>
+    <string name="setting_footer">ORCA v1.1.0 · GNU GPL v3.0\nCopyright © 2026 Malek Hassan Ashour. All Rights Reserved.\nمبني على notPipe (WTFPL v2) و NNJSON (MIT).</string>
     <string name="loading">جارٍ التحميل</string>
-    <string name="about_">التطبيق: ORCA\nالمطوّر: Malek Hassan Ashour\nالإصدار: v1.0.0\nالرخصة: GNU General Public License v3.0 (GPL-3.0)\nالأنظمة المدعومة: Android 7.0 – Android 17\n\nCopyright © 2026 Malek Hassan Ashour.\nAll Rights Reserved.\n\nإقرارات الشيفرة والمصادر المفتوحة:\n• مساهمات ORCA الأصلية: مرخّصة تحت رخصة GNU GPL v3.0 (ملف LICENSE).\n• الأساس المُقتبس: مبني على مشروع notPipe المرخّص برخصة WTFPL v2 (ملف LICENSE-NOTPIPE).\n• مكتبة الطرف الثالث: مكتبة NNJSON للمطوّر Arman Jussupgaliyev تحت رخصة MIT (ملف LICENSE-NNJSON والنص أدناه).</string>
+    <string name="about_">التطبيق: ORCA\nالمطوّر: Malek Hassan Ashour\nالإصدار: v1.1.0\nالرخصة: GNU General Public License v3.0 (GPL-3.0)\nالأنظمة المدعومة: Android 7.0 – Android 17\n\nCopyright © 2026 Malek Hassan Ashour.\nAll Rights Reserved.\n\nإقرارات الشيفرة والمصادر المفتوحة:\n• مساهمات ORCA الأصلية: مرخّصة تحت رخصة GNU GPL v3.0 (ملف LICENSE).\n• الأساس المُقتبس: مبني على مشروع notPipe المرخّص برخصة WTFPL v2 (ملف LICENSE-NOTPIPE).\n• مكتبة الطرف الثالث: مكتبة NNJSON للمطوّر Arman Jussupgaliyev تحت رخصة MIT (ملف LICENSE-NNJSON والنص أدناه).</string>
     <string name="dead_instance">الخادم %s غير مستجيب، جارٍ التبديل</string>
     <string name="select_ins">اختر الخادم</string>
     <string name="desc">الوصف</string>
@@ -227,8 +228,8 @@
     <string name="downloads_subtitle">الفيديوهات المحفوظة على جهازك</string>
     <string name="no_downloads">لا توجد فيديوهات منزّلة في ORCA بعد.</string>
     <string name="about_orca">حول ORCA</string>
-    <string name="about_subtitle">v1.0.0 · رخصة GNU GPL v3.0 والحقوق</string>
-    <string name="settings_subtitle">عام، التشغيل، التنزيلات، الشبكة والمزيد</string>
+    <string name="about_subtitle">v1.1.0 · رخصة GNU GPL v3.0 والحقوق</string>
+    <string name="settings_subtitle">عام، المنطقة، القصيرة، التشغيل، التنزيلات والمزيد</string>
     <string name="back">رجوع</string>
     <string name="cat_all">الكل</string>
     <string name="cat_cinema">سينما</string>
@@ -263,7 +264,11 @@
     <string name="settings_cat_storage">التخزين</string>
     <string name="settings_cat_storage_sub">حجم ذاكرة الفيديو المؤقتة والتنظيف</string>
     <string name="settings_cat_about">حول ORCA</string>
-    <string name="settings_cat_about_sub">v1.0.0 · Malek Hassan Ashour · GNU GPL v3.0</string>
+    <string name="settings_cat_about_sub">v1.1.0 · Malek Hassan Ashour · GNU GPL v3.0</string>
+    <string name="settings_cat_region">المنطقة والاكتشاف</string>
+    <string name="settings_cat_region_sub">تحديد الدولة، المحتوى الإقليمي وذاكرة الاستكشاف</string>
+    <string name="settings_cat_shorts">فيديوهات ORCA القصيرة</string>
+    <string name="settings_cat_shorts_sub">المشغّل العمودي، التشغيل التلقائي وتوفير البيانات</string>
 
     <string name="settings_appearance">المظهر</string>
     <string name="settings_appearance_value">ORCA السينمائي الداكن الأحادي</string>
@@ -292,11 +297,81 @@
     <string name="about_label_target">أنظمة أندرويد</string>
     <string name="about_value_app">ORCA</string>
     <string name="about_value_developer">Malek Hassan Ashour</string>
-    <string name="about_value_version">v1.0.0</string>
+    <string name="about_value_version">v1.1.0</string>
     <string name="about_value_license">GNU General Public License v3.0 (GPL-3.0)</string>
     <string name="about_value_target">Android 7.0 – Android 17</string>
     <string name="about_copyright_notice">Copyright © 2026 Malek Hassan Ashour. All Rights Reserved.</string>
     <string name="about_notices_title">إقرارات الشيفرة والمصادر المفتوحة</string>
     <string name="about_notices_body">• مساهمات ORCA الأصلية: تطوير Malek Hassan Ashour ومرخّصة تحت GNU GPL v3.0 (ملف LICENSE).\n• الأساس المُقتبس: مبني على notPipe المرخّص برخصة WTFPL v2 (ملف LICENSE-NOTPIPE).\n• مكتبة الطرف الثالث: NNJSON (cc.nnproject.json) للمطوّر Arman Jussupgaliyev تحت رخصة MIT (ملف LICENSE-NNJSON).</string>
     <string name="about_view_full_notices">عرض نص التراخيص الكامل</string>
+
+    <!-- الاكتشاف الإقليمي والاستكشاف -->
+    <string name="trending_in_country">الرائج في %s</string>
+    <string name="global_trending">الرائج عالمياً</string>
+    <string name="region_badge_format">%1$s (%2$s)</string>
+    <string name="explore_title">استكشاف</string>
+    <string name="explore_refresh">تحديث</string>
+    <string name="explore_empty">لا توجد فيديوهات متاحة لهذه المنطقة أو التصنيف حالياً.</string>
+    <string name="explore_error">تعذّر تحميل محتوى الاستكشاف. تحقق من الاتصال أو الخوادم.</string>
+    <string name="explore_retry">إعادة المحاولة</string>
+    <string name="cat_trending_local">الرائج محلياً</string>
+    <string name="cat_trending_global">عالمي</string>
+    <string name="cat_movies">أفلام</string>
+    <string name="sort_trending">الرائج</string>
+    <string name="sort_newest">الأحدث</string>
+    <string name="sort_most_viewed">الأكثر مشاهدة</string>
+    <string name="explore_source_regional">مصدر إقليمي عبر Invidious / Piped</string>
+    <string name="explore_source_global_fallback">الاعتماد على الرائج العالمي</string>
+    <string name="country_picker_title">اختر الدولة</string>
+    <string name="country_search_hint">ابحث باسم الدولة أو الرمز…</string>
+
+    <!-- إعدادات المنطقة -->
+    <string name="region_current_country">الدولة الحالية</string>
+    <string name="region_detection_source">مصدر التحديد</string>
+    <string name="region_source_auto_ip">تحديد تلقائي عبر عنوان IP</string>
+    <string name="region_source_manual">اختيار يدوي</string>
+    <string name="region_source_default">الدولة الافتراضية</string>
+    <string name="region_auto_detect">تحديد الدولة تلقائياً عبر IP</string>
+    <string name="region_auto_detect_desc">يستخدم HTTPS IP Geolocation دون أذونات GPS أو الموقع. لا يتم استبدال اختيارك اليدوي أبداً.</string>
+    <string name="region_change_country">تغيير الدولة</string>
+    <string name="region_enable_regional">تفعيل الاكتشاف الإقليمي</string>
+    <string name="region_enable_regional_desc">إعطاء الأولوية للفيديوهات الرائجة في دولتك من الخوادم الداعمة.</string>
+    <string name="region_enable_global">تفعيل المحتوى العالمي الاحتياطي</string>
+    <string name="region_enable_global_desc">دمج الرائج العالمي أو الرجوع إليه عند عدم توفر نتائج إقليمية.</string>
+    <string name="region_clear_cache">مسح ذاكرة الاكتشاف الإقليمي</string>
+    <string name="region_cache_cleared">تم مسح %d عنصر محفوظ</string>
+    <string name="region_retry_detect">إعادة تحديد الدولة</string>
+    <string name="region_detecting">جارٍ تحديد الدولة عبر IP…</string>
+    <string name="region_detect_success">تم تحديد المنطقة: %1$s (%2$s)</string>
+    <string name="region_detect_failed">تعذّر تحديد الدولة؛ الإبقاء على %s</string>
+    <string name="region_manual_saved">تم تعيين الدولة إلى %1$s (%2$s)</string>
+
+    <!-- فيديوهات ORCA القصيرة -->
+    <string name="tab_shorts">القصيرة</string>
+    <string name="shorts_title">القصيرة</string>
+    <string name="shorts_disabled_title">فيديوهات ORCA القصيرة متوقفة</string>
+    <string name="shorts_disabled_desc">فعّل ORCA Shorts من الإعدادات لمشاهدة الفيديوهات القصيرة العمودية.</string>
+    <string name="shorts_open_settings">فتح إعدادات القصيرة</string>
+    <string name="shorts_empty">لا توجد فيديوهات قصيرة مؤكدة متاحة حالياً.</string>
+    <string name="shorts_error_load">تعذّر تحميل قائمة الفيديوهات القصيرة.</string>
+    <string name="shorts_error_stream">تعذّر تشغيل هذا الفيديو القصير. جرّب خادماً آخر أو مرّر للتالي.</string>
+    <string name="shorts_retry">إعادة المحاولة</string>
+    <string name="shorts_like_saved_local">تم الإعجاب (محفوظ محلياً على الجهاز)</string>
+    <string name="shorts_like_removed_local">تمت إزالة الإعجاب محلياً</string>
+    <string name="shorts_open_full_player">فتح في المشغّل الكامل</string>
+    <string name="shorts_select_instance">تبديل خادم التشغيل</string>
+    <string name="shorts_data_saver_active">توفير البيانات</string>
+    <string name="shorts_more">المزيد</string>
+    <string name="shorts_next">الفيديو القصير التالي</string>
+    <string name="shorts_previous">الفيديو القصير السابق</string>
+
+    <!-- إعدادات القصيرة -->
+    <string name="shorts_enable">تفعيل فيديوهات ORCA القصيرة</string>
+    <string name="shorts_enable_desc">السماح بتصفح وتشغيل الفيديوهات القصيرة العمودية المؤكدة.</string>
+    <string name="shorts_autoplay">التشغيل التلقائي للقصيرة</string>
+    <string name="shorts_autoplay_desc">تشغيل الفيديو القصير الحالي تلقائياً فور جاهزيته.</string>
+    <string name="shorts_preload_next">التحميل المسبق للفيديو التالي</string>
+    <string name="shorts_preload_next_desc">جلب رابط بث الفيديو التالي بالخلفية لتنقل أسرع.</string>
+    <string name="shorts_data_saver">وضع توفير البيانات للقصيرة</string>
+    <string name="shorts_data_saver_desc">يعطّل التحميل المسبق بالخلفية ويفضّل جودة 360p الأخف.</string>
 </resources>

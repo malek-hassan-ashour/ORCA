@@ -81,14 +81,14 @@ public class ExampleUnitTest {
     public void videoStorage_sanitizesFileNamesAndDetectsLocalUris() {
         assertEquals("abc_123-X.mp4", VideoStorage.getFileName("abc/123-X"));
         assertEquals("video.mp4", VideoStorage.getFileName(""));
-        assertTrue(VideoStorage.isLocal("content://io.github.gohoski.orca.videos/test"));
+        assertTrue(VideoStorage.isLocal("content://com.malekhassan.orca.videos/test"));
         assertTrue(VideoStorage.isLocal("file:///tmp/test.mp4"));
         assertFalse(VideoStorage.isLocal("https://example.com/v.mp4"));
     }
 
     @Test
     public void videoContentProvider_authorityUsesOrcaPackage() {
-        assertEquals("io.github.gohoski.orca.videos", VideoContentProvider.AUTHORITY);
+        assertEquals("com.malekhassan.orca.videos", VideoContentProvider.AUTHORITY);
     }
 
     @Test
@@ -99,6 +99,10 @@ public class ExampleUnitTest {
         assertTrue(config.isStreamPlayback());
         assertFalse(config.getYtApiLegacyInstances().isEmpty());
         assertEquals(Config.LANG_SYSTEM, config.getLanguage());
+        assertTrue(config.isShortsEnabled());
+        assertTrue(config.isShortsAutoplay());
+        assertTrue(config.isShortsPreloadNext());
+        assertFalse(config.isShortsDataSaver());
     }
 
     @Test

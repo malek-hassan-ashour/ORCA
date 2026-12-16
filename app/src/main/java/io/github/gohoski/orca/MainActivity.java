@@ -46,10 +46,15 @@ import io.github.gohoski.orca.config.Config;
 import io.github.gohoski.orca.config.ConfigManager;
 import io.github.gohoski.orca.data.Account;
 import io.github.gohoski.orca.data.ChannelInfo;
+import io.github.gohoski.orca.data.RegionalPreferences;
 import io.github.gohoski.orca.data.VideoInfo;
+import io.github.gohoski.orca.db.OrcaDatabaseManager;
+import io.github.gohoski.orca.discovery.DiscoveryRepository;
+import io.github.gohoski.orca.region.RegionDetector;
 import io.github.gohoski.orca.ui.AutoCompleteAdapter;
 import io.github.gohoski.orca.ui.VideoAdapter;
 import io.github.gohoski.orca.util.ChannelIconResolver;
+import io.github.gohoski.orca.util.CountryUtils;
 import io.github.gohoski.orca.util.ImageLoader;
 import io.github.gohoski.orca.util.InstancesUpdater;
 import io.github.gohoski.orca.util.LegacyTask;
@@ -100,9 +105,16 @@ public class MainActivity extends Activity implements InstancesUpdater.OnInstanc
     private View heroPlayBtn;
     private View heroInfoBtn;
     private TextView homeSectionTitle;
+    private View homeRegionChip;
+    private TextView homeRegionText;
     private LinearLayout categoryChipsContainer;
     private int selectedCategoryIndex = 0;
-    private int activeNavIndex = 0;
+    private int activeNavViewId = R.id.nav_home;
+    private boolean homeUsedRegional = false;
+    private String homeCountryCode;
+    private String homeCountryName;
+    private String lastLoadedCountryCode;
+    private boolean popularTaskRunning = false;
 
     private ChannelInfo authChannel;
     private boolean authChannelLoaded = false;
@@ -232,6 +244,28 @@ public class MainActivity extends Activity implements InstancesUpdater.OnInstanc
             bindHomeHeaderViews(findViewById(R.id.home));
         }
         ensureHomeAdapter();
+        updateHomeRegionBadge(RegionDetector.getActivePreferences());
+        RegionDetector.detectOnStartupIfNeeded(this, new RegionDetector.DetectionCallback() {
+            @Override
+            public void onResult(final RegionalPreferences preferences, final boolean detectedFromNetwork) {
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (isDestroyedFlag || preferences == null) return;
+                        updateHomeRegionBadge(preferences);
+                        if (detectedFromNetwork
+                                && !isSearchMode
+                                && !isRecommendations
+                                && !popularTaskRunning
+                                && preferences.regionalEnabled
+                                && lastLoadedCountryCode != null
+                                && !lastLoadedCountryCode.equalsIgnoreCase(preferences.userCountry)) {
+                            new PopularTask().execute();
+                        }
+                    }
+                });
+            }
+        });
 
         try {
             metadata = Manager.getInstance().getMetadata();
@@ -340,7 +374,7 @@ public class MainActivity extends Activity implements InstancesUpdater.OnInstanc
                 if (th != null) th.setCurrentTab(0);
                 selectedCategoryIndex = 0;
                 updateCategoryChipStyles();
-                updateBottomNavHighlight(1);
+                updateBottomNavHighlight(R.id.nav_home);
                 searchQuery.dismissDropDown();
                 searchQuery.clearFocus();
                 autoCompleteAdapter.setSearchActive(true);
@@ -351,6 +385,9 @@ public class MainActivity extends Activity implements InstancesUpdater.OnInstanc
                 if (emptyView != null) emptyView.setVisibility(View.GONE);
                 if (listView != null) listView.setSelection(0);
                 hideKeyboard();
+                if (OrcaDatabaseManager.isInitialized()) {
+                    OrcaDatabaseManager.getInstance().recordSearchQueryAsync(query);
+                }
                 new SearchTask().execute(query);
             }
         });
@@ -692,6 +729,24 @@ public class MainActivity extends Activity implements InstancesUpdater.OnInstanc
             }
         }
         updateSubscriptionsUI();
+        RegionalPreferences currentPrefs = RegionDetector.getActivePreferences();
+        updateHomeRegionBadge(currentPrefs);
+        if (!isSearchMode && !isRecommendations && !popularTaskRunning
+                && lastLoadedCountryCode != null
+                && !lastLoadedCountryCode.equalsIgnoreCase(currentPrefs.userCountry)) {
+            View loadingView = findViewById(R.id.loading);
+            if (loadingView != null && (videos == null || videos.isEmpty())) {
+                loadingView.setVisibility(View.VISIBLE);
+            }
+            new PopularTask().execute();
+        }
+        TabHost th = (TabHost) findViewById(R.id.tabHost);
+        if (th != null) {
+            int currentTab = th.getCurrentTab();
+            if (currentTab == 1) updateBottomNavHighlight(R.id.nav_subscriptions);
+            else if (currentTab == 2) updateBottomNavHighlight(R.id.nav_library);
+            else updateBottomNavHighlight(R.id.nav_home);
+        }
         channelsStripHandler.removeCallbacks(channelsStripCheckRunnable);
         channelsStripHandler.post(channelsStripCheckRunnable);
         autoClearVideoCacheIfDue();
@@ -1461,7 +1516,26 @@ public class MainActivity extends Activity implements InstancesUpdater.OnInstanc
         heroPlayBtn = root.findViewById(R.id.hero_play_btn);
         heroInfoBtn = root.findViewById(R.id.hero_info_btn);
         homeSectionTitle = (TextView) root.findViewById(R.id.home_section_title);
+        homeRegionChip = root.findViewById(R.id.home_region_chip);
+        homeRegionText = (TextView) root.findViewById(R.id.home_region_text);
+        if (homeRegionChip != null) {
+            homeRegionChip.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    startActivity(new Intent(MainActivity.this, ExploreActivity.class));
+                }
+            });
+        }
         categoryChipsContainer = (LinearLayout) root.findViewById(R.id.category_chips_container);
+    }
+
+    private void updateHomeRegionBadge(RegionalPreferences prefs) {
+        if (prefs == null) return;
+        homeCountryCode = prefs.userCountry;
+        homeCountryName = CountryUtils.getLocalizedCountryName(prefs.userCountry);
+        if (homeRegionText != null) {
+            homeRegionText.setText(getString(R.string.region_badge_format, homeCountryName, homeCountryCode));
+        }
     }
 
     private void setupOrcaChrome(final TabHost tabHost) {
@@ -1471,7 +1545,7 @@ public class MainActivity extends Activity implements InstancesUpdater.OnInstanc
                 @Override
                 public void onClick(View v) {
                     if (tabHost != null) tabHost.setCurrentTab(0);
-                    updateBottomNavHighlight(1);
+                    updateBottomNavHighlight(R.id.nav_home);
                     if (searchQuery != null) {
                         searchQuery.post(new Runnable() {
                             @Override
@@ -1511,6 +1585,7 @@ public class MainActivity extends Activity implements InstancesUpdater.OnInstanc
 
         // Floating pill bottom navigation bar
         View navHome = findViewById(R.id.nav_home);
+        View navShorts = findViewById(R.id.nav_shorts);
         View navExplore = findViewById(R.id.nav_explore);
         View navSubs = findViewById(R.id.nav_subscriptions);
         View navLibrary = findViewById(R.id.nav_library);
@@ -1520,7 +1595,7 @@ public class MainActivity extends Activity implements InstancesUpdater.OnInstanc
                 @Override
                 public void onClick(View v) {
                     if (tabHost != null) tabHost.setCurrentTab(0);
-                    updateBottomNavHighlight(0);
+                    updateBottomNavHighlight(R.id.nav_home);
                     if (isSearchMode) {
                         isSearchMode = false;
                         selectedCategoryIndex = 0;
@@ -1535,23 +1610,19 @@ public class MainActivity extends Activity implements InstancesUpdater.OnInstanc
                 }
             });
         }
+        if (navShorts != null) {
+            navShorts.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    startActivity(new Intent(MainActivity.this, ShortsActivity.class));
+                }
+            });
+        }
         if (navExplore != null) {
             navExplore.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
-                    if (tabHost != null) tabHost.setCurrentTab(0);
-                    updateBottomNavHighlight(1);
-                    if (listView != null) listView.setSelection(0);
-                    if (searchQuery != null) {
-                        searchQuery.post(new Runnable() {
-                            @Override
-                            public void run() {
-                                if (!isDestroyedFlag && searchQuery != null) {
-                                    searchQuery.requestFocus();
-                                }
-                            }
-                        });
-                    }
+                    startActivity(new Intent(MainActivity.this, ExploreActivity.class));
                 }
             });
         }
@@ -1560,7 +1631,7 @@ public class MainActivity extends Activity implements InstancesUpdater.OnInstanc
                 @Override
                 public void onClick(View v) {
                     if (tabHost != null) tabHost.setCurrentTab(1);
-                    updateBottomNavHighlight(2);
+                    updateBottomNavHighlight(R.id.nav_subscriptions);
                 }
             });
         }
@@ -1569,7 +1640,7 @@ public class MainActivity extends Activity implements InstancesUpdater.OnInstanc
                 @Override
                 public void onClick(View v) {
                     if (tabHost != null) tabHost.setCurrentTab(2);
-                    updateBottomNavHighlight(3);
+                    updateBottomNavHighlight(R.id.nav_library);
                 }
             });
         }
@@ -1604,25 +1675,29 @@ public class MainActivity extends Activity implements InstancesUpdater.OnInstanc
             });
         }
 
-        updateBottomNavHighlight(activeNavIndex);
+        updateBottomNavHighlight(activeNavViewId);
     }
 
-    private void updateBottomNavHighlight(int index) {
-        activeNavIndex = index;
+    private void updateBottomNavHighlight(int navViewId) {
+        activeNavViewId = navViewId;
         int activeColor = getResources().getColor(R.color.orca_text_primary);
         int mutedColor = getResources().getColor(R.color.orca_text_muted);
 
+        int[] navIds = new int[] {
+                R.id.nav_home, R.id.nav_shorts, R.id.nav_explore,
+                R.id.nav_subscriptions, R.id.nav_library
+        };
         int[] iconIds = new int[] {
-                R.id.nav_home_icon, R.id.nav_explore_icon,
+                R.id.nav_home_icon, R.id.nav_shorts_icon, R.id.nav_explore_icon,
                 R.id.nav_subscriptions_icon, R.id.nav_library_icon
         };
         int[] labelIds = new int[] {
-                R.id.nav_home_label, R.id.nav_explore_label,
+                R.id.nav_home_label, R.id.nav_shorts_label, R.id.nav_explore_label,
                 R.id.nav_subscriptions_label, R.id.nav_library_label
         };
 
-        for (int i = 0; i < iconIds.length; i++) {
-            boolean active = (i == index);
+        for (int i = 0; i < navIds.length; i++) {
+            boolean active = (navIds[i] == navViewId);
             ImageView iv = (ImageView) findViewById(iconIds[i]);
             if (iv != null) {
                 iv.setColorFilter(active ? activeColor : mutedColor);
@@ -1678,11 +1753,11 @@ public class MainActivity extends Activity implements InstancesUpdater.OnInstanc
                     if (idx == 0) {
                         isSearchMode = false;
                         if (searchQuery != null) searchQuery.setText("");
-                        updateBottomNavHighlight(0);
+                        updateBottomNavHighlight(R.id.nav_home);
                         new PopularTask().execute();
                     } else {
                         isSearchMode = true;
-                        updateBottomNavHighlight(1);
+                        updateBottomNavHighlight(R.id.nav_home);
                         new SearchTask().execute(queries[idx]);
                     }
                 }
@@ -1710,7 +1785,15 @@ public class MainActivity extends Activity implements InstancesUpdater.OnInstanc
 
     private void updateFeaturedHero() {
         if (homeSectionTitle != null) {
-            homeSectionTitle.setText(isSearchMode ? R.string.search_results : R.string.trending_now);
+            if (isSearchMode) {
+                homeSectionTitle.setText(R.string.search_results);
+            } else if (homeUsedRegional && homeCountryName != null && homeCountryName.length() > 0) {
+                homeSectionTitle.setText(getString(R.string.trending_in_country, homeCountryName));
+            } else if (!isRecommendations) {
+                homeSectionTitle.setText(R.string.global_trending);
+            } else {
+                homeSectionTitle.setText(R.string.trending_now);
+            }
         }
         if (heroCard == null) return;
         if (isSearchMode || videos == null || videos.isEmpty()) {
@@ -1956,6 +2039,11 @@ public class MainActivity extends Activity implements InstancesUpdater.OnInstanc
 
     private class PopularTask extends LegacyTask<Void, Void, PopularResult> {
         @Override
+        protected void onPreExecute() {
+            popularTaskRunning = true;
+        }
+
+        @Override
         protected PopularResult doInBackground(Void... params) {
             PopularResult result = new PopularResult();
             try {
@@ -1967,7 +2055,7 @@ public class MainActivity extends Activity implements InstancesUpdater.OnInstanc
                             try {
                                 List<VideoInfo> rec = auth.getRecommendations(account);
                                 if (rec != null && !rec.isEmpty()) {
-                                    result.videos = rec;
+                                    result.videos = DiscoveryRepository.applyLocalRanking(rec, "trending");
                                     result.isRecommendations = true;
                                     return result;
                                 }
@@ -1978,18 +2066,19 @@ public class MainActivity extends Activity implements InstancesUpdater.OnInstanc
                     }
                 } catch (IllegalStateException ignored) {}
 
-                Metadata popularApi = null;
                 try {
-                    popularApi = Manager.getInstance().getPopularMetadata();
-                } catch (Exception ignored) {}
-                if (popularApi != null) {
-                    try {
-                        result.videos = popularApi.getPopularVideos();
-                        return result;
-                    } catch (Exception e) {
-                        e.printStackTrace();
+                    DiscoveryRepository.DiscoveryFeedResult discovery = DiscoveryRepository.loadHomeDiscovery(metadata);
+                    result.videos = discovery.videos;
+                    result.usedRegional = discovery.usedRegionalFeed;
+                    if (discovery.preferences != null) {
+                        result.countryCode = discovery.preferences.userCountry;
+                        result.countryName = CountryUtils.getLocalizedCountryName(discovery.preferences.userCountry);
                     }
+                    return result;
+                } catch (Exception e) {
+                    e.printStackTrace();
                 }
+
                 if (metadata != null) {
                     result.videos = metadata.getPopularVideos();
                 } else {
@@ -2004,6 +2093,7 @@ public class MainActivity extends Activity implements InstancesUpdater.OnInstanc
 
         @Override
         protected void onPostExecute(PopularResult result) {
+            popularTaskRunning = false;
             if (isDestroyedFlag || isSearchMode) return;
             View loadingView = findViewById(R.id.loading);
             if (loadingView != null) loadingView.setVisibility(View.GONE);
@@ -2015,18 +2105,27 @@ public class MainActivity extends Activity implements InstancesUpdater.OnInstanc
                 result.error.printStackTrace();
             } else {
                 result.videos = filterShorts(result.videos, config.isHideShortsRecommendations());
-                if (metadata == null || result.videos == null || result.videos.size() == 0) {
+                if (result.videos == null || result.videos.size() == 0) {
                     if (noPopularView != null) noPopularView.setVisibility(View.VISIBLE);
                 } else {
                     if (noPopularView != null) noPopularView.setVisibility(View.GONE);
                     videos = result.videos;
                     isRecommendations = result.isRecommendations;
+                    homeUsedRegional = result.usedRegional;
+                    if (result.countryCode != null) {
+                        homeCountryCode = result.countryCode;
+                        homeCountryName = result.countryName;
+                        lastLoadedCountryCode = result.countryCode;
+                    }
                     int layout = result.isRecommendations ? R.layout.item_video : R.layout.item_video_noicon;
                     adapter = new VideoAdapter(context, layout, videos);
                     if (listView != null) {
                         setAdapterForView(listView, adapter);
                     }
                     updateFeaturedHero();
+                    if (homeRegionText != null && homeCountryCode != null && homeCountryName != null) {
+                        homeRegionText.setText(getString(R.string.region_badge_format, homeCountryName, homeCountryCode));
+                    }
                 }
             }
         }
@@ -2035,6 +2134,9 @@ public class MainActivity extends Activity implements InstancesUpdater.OnInstanc
     private class PopularResult {
         List<VideoInfo> videos;
         boolean isRecommendations;
+        boolean usedRegional;
+        String countryCode;
+        String countryName;
         Exception error;
     }
 

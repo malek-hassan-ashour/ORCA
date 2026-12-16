@@ -15,8 +15,10 @@ import cc.nnproject.json.JSONException;
 import cc.nnproject.json.JSONObject;
 import io.github.gohoski.orca.data.Channel;
 import io.github.gohoski.orca.data.Comment;
+import io.github.gohoski.orca.data.ShortVideoItem;
 import io.github.gohoski.orca.data.Video;
 import io.github.gohoski.orca.data.VideoInfo;
+import io.github.gohoski.orca.discovery.ShortsDetector;
 import io.github.gohoski.orca.http.HttpClient;
 import io.github.gohoski.orca.http.HttpRequest;
 import io.github.gohoski.orca.Utils;
@@ -26,7 +28,7 @@ import io.github.gohoski.orca.Utils;
  * Implementation of Invidious API (https://docs.invidious.io/api/)
  */
 
-class Invidious implements Metadata, VideoStream {
+class Invidious implements Metadata, VideoStream, RegionalMetadata {
     private String baseUrl;
     private static final int VIDEO_THUMB = 4;
     private static final int AUTHOR_THUMB = 2;
@@ -265,5 +267,161 @@ class Invidious implements Metadata, VideoStream {
             } catch(Exception e) { e.printStackTrace(); }
         }
         return videos;
+    }
+
+    @Override
+    public List<VideoInfo> getRegionalTrending(String regionCode, String category) throws IOException {
+        HttpRequest.Builder builder = new HttpRequest.Builder(baseUrl, "/api/v1/trending");
+        if (regionCode != null && regionCode.trim().length() == 2) {
+            builder.addParam("region", regionCode.trim().toUpperCase(java.util.Locale.US));
+        }
+        String typeParam = mapCategoryToInvidiousType(category);
+        if (typeParam != null) {
+            builder.addParam("type", typeParam);
+        }
+        JSONArray json = JSON.getArray(HttpClient.executeToString(builder.build()));
+        List<VideoInfo> videos = new ArrayList<VideoInfo>();
+        for (int i = 0; i < json.size(); i++) {
+            VideoInfo info = parseInvidiousVideoObject(json.getObject(i));
+            if (info != null) {
+                videos.add(info);
+            }
+        }
+        return videos;
+    }
+
+    @Override
+    public List<VideoInfo> searchSorted(String query, String sortBy, String regionCode) throws IOException {
+        HttpRequest.Builder builder = new HttpRequest.Builder(baseUrl, "/api/v1/search")
+                .addParam("q", query != null ? query : "")
+                .addParam("type", "video");
+        if (SORT_NEWEST.equals(sortBy)) {
+            builder.addParam("sort_by", "upload_date");
+        } else if (SORT_MOST_VIEWED.equals(sortBy)) {
+            builder.addParam("sort_by", "view_count");
+        } else {
+            builder.addParam("sort_by", "relevance");
+        }
+        if (regionCode != null && regionCode.trim().length() == 2) {
+            builder.addParam("region", regionCode.trim().toUpperCase(java.util.Locale.US));
+        }
+        JSONArray json = JSON.getArray(HttpClient.executeToString(builder.build()));
+        List<VideoInfo> videos = new ArrayList<VideoInfo>();
+        for (int i = 0; i < json.size(); i++) {
+            VideoInfo info = parseInvidiousVideoObject(json.getObject(i));
+            if (info != null) {
+                videos.add(info);
+            }
+        }
+        return videos;
+    }
+
+    @Override
+    public List<ShortVideoItem> getShortsCandidates(String regionCode, int page) throws IOException {
+        List<ShortVideoItem> candidates = new ArrayList<ShortVideoItem>();
+        if (page <= 1) {
+            try {
+                HttpRequest.Builder trendBuilder = new HttpRequest.Builder(baseUrl, "/api/v1/trending");
+                if (regionCode != null && regionCode.trim().length() == 2) {
+                    trendBuilder.addParam("region", regionCode.trim().toUpperCase(java.util.Locale.US));
+                }
+                JSONArray trendJson = JSON.getArray(HttpClient.executeToString(trendBuilder.build()));
+                for (int i = 0; i < trendJson.size(); i++) {
+                    JSONObject j = trendJson.getObject(i);
+                    VideoInfo info = parseInvidiousVideoObject(j);
+                    boolean explicitFlag = j.getBoolean("isShort", false);
+                    String itemUrl = j.getString("url", "");
+                    ShortVideoItem verified = ShortsDetector.verifyCandidate(
+                            info, explicitFlag, itemUrl, false, regionCode, getName());
+                    if (verified != null) {
+                        candidates.add(verified);
+                    }
+                }
+            } catch (Exception ignored) {}
+        }
+
+        HttpRequest.Builder searchBuilder = new HttpRequest.Builder(baseUrl, "/api/v1/search")
+                .addParam("q", page > 1 ? "#youtubeshorts" : "#shorts")
+                .addParam("type", "video")
+                .addParam("page", String.valueOf(Math.max(1, page)));
+        if (regionCode != null && regionCode.trim().length() == 2) {
+            searchBuilder.addParam("region", regionCode.trim().toUpperCase(java.util.Locale.US));
+        }
+        JSONArray searchJson = JSON.getArray(HttpClient.executeToString(searchBuilder.build()));
+        for (int i = 0; i < searchJson.size(); i++) {
+            JSONObject j = searchJson.getObject(i);
+            VideoInfo info = parseInvidiousVideoObject(j);
+            boolean explicitFlag = j.getBoolean("isShort", false);
+            String itemUrl = j.getString("url", "");
+            ShortVideoItem verified = ShortsDetector.verifyCandidate(
+                    info, explicitFlag, itemUrl, true, regionCode, getName());
+            if (verified != null) {
+                candidates.add(verified);
+            }
+        }
+        return ShortsDetector.deduplicate(candidates);
+    }
+
+    private String mapCategoryToInvidiousType(String category) {
+        if (CATEGORY_MUSIC.equals(category)) return "Music";
+        if (CATEGORY_GAMING.equals(category)) return "Gaming";
+        if (CATEGORY_MOVIES.equals(category)) return "Movies";
+        return "Default";
+    }
+
+    private VideoInfo parseInvidiousVideoObject(JSONObject j) {
+        if (j == null) return null;
+        String type = j.getString("type", "video");
+        if (!"video".equals(type) && !"shortVideo".equals(type) && type.length() > 0) {
+            return null;
+        }
+        String videoId = j.getString("videoId", "");
+        if (videoId.length() == 0) return null;
+
+        String thumbUrl = getThumbnail(videoId);
+        try {
+            JSONArray thumbs = j.getArray("videoThumbnails", null);
+            if (thumbs != null && !thumbs.isEmpty()) {
+                int idx = Math.min(VIDEO_THUMB, thumbs.size() - 1);
+                String rawThumb = thumbs.getObject(idx).getString("url", "");
+                if (rawThumb.length() > 0) {
+                    thumbUrl = Utils.parseUrl(baseUrl, rawThumb);
+                }
+            }
+        } catch (Exception ignored) {}
+
+        String authorThumb = "";
+        try {
+            JSONArray aThumbs = j.getArray("authorThumbnails", null);
+            if (aThumbs != null && !aThumbs.isEmpty()) {
+                int idx = Math.min(AUTHOR_THUMB, aThumbs.size() - 1);
+                String rawAuthor = aThumbs.getObject(idx).getString("url", "");
+                if (rawAuthor.length() > 0) {
+                    authorThumb = Utils.parseUrl(baseUrl + "/ggpht", rawAuthor);
+                }
+            }
+        } catch (Exception ignored) {}
+
+        long publishedSec = j.getLong("published", 0L);
+        Date published = publishedSec > 0 ? new Date(publishedSec * 1000L) : null;
+        long views = j.getLong("viewCount", -1L);
+        if (views < 0) {
+            String viewText = j.getString("viewCountText", "");
+            if (viewText.length() > 0) {
+                views = Utils.parseTextCount(viewText);
+            }
+        }
+        int lengthSec = j.getInt("lengthSeconds", 0);
+        return new VideoInfo(
+                videoId,
+                j.getString("title", ""),
+                thumbUrl,
+                j.getString("author", ""),
+                authorThumb,
+                j.getString("authorId", ""),
+                Utils.formatDuration(lengthSec),
+                views,
+                published
+        );
     }
 }
