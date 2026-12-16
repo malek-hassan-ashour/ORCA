@@ -3,12 +3,9 @@ package io.github.gohoski.orca.util;
 import android.content.Context;
 import android.widget.Toast;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.nio.charset.StandardCharsets;
+import java.security.PublicKey;
 
-import cc.nnproject.json.JSON;
-import cc.nnproject.json.JSONArray;
-import cc.nnproject.json.JSONObject;
 import io.github.gohoski.orca.R;
 import io.github.gohoski.orca.api.Manager;
 import io.github.gohoski.orca.config.Config;
@@ -20,6 +17,7 @@ import io.github.gohoski.orca.ui.Loading;
 /**
  * Created by Qwen on 2026.
  * Utility class for updating API instances from a remote URL.
+ * Requires HTTPS and detached ECDSA P-256 signature verification before applying changes.
  */
 public class InstancesUpdater {
 
@@ -42,10 +40,36 @@ public class InstancesUpdater {
     }
 
     /**
+     * Applies a cryptographically verified remote payload to the given Config atomically.
+     */
+    public static InstancesVerifier.VerifiedInstancesPayload verifyAndApply(
+            byte[] jsonBytes,
+            String signatureBase64,
+            PublicKey publicKey,
+            Config targetConfig) throws InstancesVerifier.VerificationException {
+        InstancesVerifier.VerifiedInstancesPayload verified = InstancesVerifier.parseAndVerifyPayload(
+                jsonBytes,
+                signatureBase64,
+                publicKey,
+                targetConfig.getInstancesVersion());
+
+        targetConfig.setInvidiousInstances(verified.invidious);
+        targetConfig.setYt2009Instances(verified.yt2009);
+        targetConfig.setPipedInstances(verified.piped);
+        targetConfig.setTypeTypeInstances(verified.typetype);
+        targetConfig.setYtApiLegacyInstances(verified.ytapilegacy);
+        targetConfig.setInstancesVersion(verified.version);
+        targetConfig.setLastUpdate(System.currentTimeMillis());
+        return verified;
+    }
+
+    /**
      * Callback interface for when instances have been updated.
      */
     public interface OnInstancesUpdatedListener {
         void onInstancesUpdated();
+
+        default void onInstancesUpdateFailed(Exception error) {}
     }
 
     private class UpdateInstancesTask extends LegacyTask<Void, Void, Boolean> {
@@ -60,48 +84,17 @@ public class InstancesUpdater {
         @Override
         protected Boolean doInBackground(Void... params) {
             try {
-                JSONObject obj = JSON.getObject(HttpClient.executeToString(
-                        new HttpRequest(config.getInstancesUpdateUrl())));
-                JSONArray inv = obj.getArray("invidious"),
-                        yt2009 = obj.getArray("yt2009"),
-                        piped = obj.getArray("piped"),
-                        typetype = obj.getNullableArray("typetype");
-                List<String> instances = new ArrayList<String>();
-                for (int i = 0; i < inv.size(); i++) {
-                    instances.add(inv.getString(i));
-                }
-                config.setInvidiousInstances(instances);
+                String jsonUrl = InstancesVerifier.validateUpdaterUrl(config.getInstancesUpdateUrl());
+                String sigUrl = InstancesVerifier.buildSignatureUrl(jsonUrl);
 
-                instances = new ArrayList<String>();
-                for (int i = 0; i < yt2009.size(); i++) {
-                    instances.add(yt2009.getString(i));
-                }
-                config.setYt2009Instances(instances);
+                byte[] jsonBytes = HttpClient.executeToBytes(new HttpRequest(jsonUrl));
+                byte[] sigBytes = HttpClient.executeToBytes(new HttpRequest(sigUrl));
+                String sigText = new String(sigBytes, StandardCharsets.UTF_8).trim();
 
-                instances = new ArrayList<String>();
-                for (int i = 0; i < piped.size(); i++) {
-                    instances.add(piped.getString(i));
-                }
-                config.setPipedInstances(instances);
+                PublicKey publicKey = InstancesVerifier.decodeDefaultPublicKey();
+                verifyAndApply(jsonBytes, sigText, publicKey, config);
 
-                if (typetype != null) {
-                    instances = new ArrayList<String>();
-                    for (int i = 0; i < typetype.size(); i++) {
-                        instances.add(typetype.getString(i));
-                    }
-                    config.setTypeTypeInstances(instances);
-                }
-
-                JSONArray ytApiLegacy = obj.getArray("ytapilegacy");
-                instances = new ArrayList<String>();
-                for (int i = 0; i < ytApiLegacy.size(); i++) {
-                    instances.add(ytApiLegacy.getString(i));
-                }
-                config.setYtApiLegacyInstances(instances);
-
-                config.setLastUpdate(System.currentTimeMillis());
                 ConfigManager.getInstance().saveConfig(config);
-
                 Manager.getInstance().reloadInstances();
                 return true;
             } catch (Exception e) {
@@ -115,11 +108,18 @@ public class InstancesUpdater {
             if (load != null) {
                 load.dismiss();
             }
-            if (!success) {
-                Toast.makeText(context, context.getString(R.string.update_failed, error.getMessage()), Toast.LENGTH_LONG).show();
+            if (Boolean.TRUE.equals(success)) {
+                if (listener != null) {
+                    listener.onInstancesUpdated();
+                }
+                return;
             }
+            String errMsg = (error != null && error.getMessage() != null && error.getMessage().length() > 0)
+                    ? error.getMessage()
+                    : "Verification failed";
+            Toast.makeText(context, context.getString(R.string.update_failed, errMsg), Toast.LENGTH_LONG).show();
             if (listener != null) {
-                listener.onInstancesUpdated();
+                listener.onInstancesUpdateFailed(error);
             }
         }
     }

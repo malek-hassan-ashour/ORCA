@@ -47,6 +47,25 @@ public class Manager {
         random = new Random();
     }
 
+    static Manager createForTest(
+            List<Metadata> metadataInstances,
+            List<VideoStream> videoInstances,
+            List<VideoStream> hqInstances,
+            List<Conversion> conversionInstances,
+            List<ChannelApi> channelApiInstances,
+            List<RegionalMetadata> regionalInstances,
+            Random random) {
+        Manager m = new Manager();
+        m.random = random != null ? random : new Random(0L);
+        m.metadataInstances = metadataInstances != null ? new ArrayList<Metadata>(metadataInstances) : new ArrayList<Metadata>();
+        m.videoInstances = videoInstances != null ? new ArrayList<VideoStream>(videoInstances) : new ArrayList<VideoStream>();
+        m.hqInstances = hqInstances != null ? new ArrayList<VideoStream>(hqInstances) : new ArrayList<VideoStream>();
+        m.conversionInstances = conversionInstances != null ? new ArrayList<Conversion>(conversionInstances) : new ArrayList<Conversion>();
+        m.channelApiInstances = channelApiInstances != null ? new ArrayList<ChannelApi>(channelApiInstances) : new ArrayList<ChannelApi>();
+        m.regionalInstances = regionalInstances != null ? new ArrayList<RegionalMetadata>(regionalInstances) : new ArrayList<RegionalMetadata>();
+        return m;
+    }
+
     public static void init() {
         if (instance == null) {
             instance = new Manager();
@@ -79,7 +98,11 @@ public class Manager {
         }
 
         if (configManager == null) {
-            configManager = ConfigManager.getInstance();
+            try {
+                configManager = ConfigManager.getInstance();
+            } catch (IllegalStateException ignored) {
+                return;
+            }
         }
 
         Config config = configManager.getConfig();
@@ -560,34 +583,39 @@ public class Manager {
     }
 
     private void notifyDeadInstance(final String name) {
-        new Handler(Looper.getMainLooper()).post(new Runnable() {
-            @Override
-            public void run() {
-                try {
-                    Context context = OrcaApp.getAppContext();
-                    if (context != null) {
+        final Context context = OrcaApp.getAppContext();
+        if (context == null) return;
+        try {
+            new Handler(Looper.getMainLooper()).post(new Runnable() {
+                @Override
+                public void run() {
+                    try {
                         Toast.makeText(context,
                                 context.getString(R.string.dead_instance, name),
                                 Toast.LENGTH_SHORT).show();
+                    } catch (Exception e) {
+                        e.printStackTrace();
                     }
-                } catch (Exception e) {
-                    e.printStackTrace();
                 }
-            }
-        });
+            });
+        } catch (Throwable ignored) {}
     }
 
     private void showConnectionErrorToast() {
-        new Handler(Looper.getMainLooper()).post(new Runnable() {
-            @Override
-            public void run() {
-                try {
-                    Toast.makeText(OrcaApp.getAppContext(),
-                            "check your internet connection",
-                            Toast.LENGTH_SHORT).show();
-                } catch (Exception ignored) {}
-            }
-        });
+        final Context context = OrcaApp.getAppContext();
+        if (context == null) return;
+        try {
+            new Handler(Looper.getMainLooper()).post(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        Toast.makeText(context,
+                                "check your internet connection",
+                                Toast.LENGTH_SHORT).show();
+                    } catch (Exception ignored) {}
+                }
+            });
+        } catch (Throwable ignored) {}
     }
 
     private boolean isDeadInstanceError(Throwable t) {

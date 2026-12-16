@@ -144,12 +144,27 @@ public class AuthManager {
     }
 
     /**
-     * Validates that a URL looks like a http(s) URL.
+     * Validates that a URL is a well-formed http(s) URL with a non-empty host.
      */
     public static boolean isValidInstanceUrl(String url) {
         if (url == null) return false;
         String t = url.trim();
-        return t.startsWith("http://") || t.startsWith("https://");
+        if (t.length() == 0 || t.length() > 512) return false;
+        for (int i = 0; i < t.length(); i++) {
+            char c = t.charAt(i);
+            if (c <= 0x20 || c == 0x7F) return false;
+        }
+        String lower = t.toLowerCase(java.util.Locale.US);
+        if (!lower.startsWith("http://") && !lower.startsWith("https://")) {
+            return false;
+        }
+        try {
+            java.net.URI uri = java.net.URI.create(t);
+            String host = uri.getHost();
+            return host != null && host.trim().length() > 0;
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     private static boolean isSameAccount(Account a, Account b) {

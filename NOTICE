@@ -1,20 +1,23 @@
-ORCA — Independent Android Video Client
-=======================================
+ORCA — Android Video Client
+===========================
 
-Copyright © 2026 Malek Hassan Ashour.
-All Rights Reserved.
+Copyright © 2026 Malek Hassan Ashour. Licensed under GPL-3.0-only.
 Developer: Malek Hassan Ashour
-Project: ORCA
-Version: v1.0.0
+Application ID: com.malekhassan.orca
+Java Namespace: io.github.gohoski.orca
+Version: v1.1.0 (versionCode 3)
 License: GNU General Public License v3.0 (GPL-3.0-only)
-Target Android: Android 7.0 – Android 17
+Target Android: Android 7.0 – Android 17 (minSdk 24, compileSdk/targetSdk 36)
 
-Original ORCA contributions (including the ORCA monochrome dark UI,
-redesigned categorized Settings interface, Arabic/RTL localization &
-LocaleHelper, Scoped Storage & MediaStore.Downloads integration,
-adaptive launcher iconography, modern Gradle/AGP build configuration,
-and JVM unit tests) are copyright © 2026 Malek Hassan Ashour and
-licensed under the GNU General Public License v3.0 (see LICENSE).
+ORCA modifications and additions (including the monochrome dark UI,
+categorized Settings screens, Arabic/RTL localization, Scoped Storage &
+MediaStore.Downloads integration, SQLite local cache and ranking layer,
+Regional Discovery & ORCA Shorts features, signed HTTPS instance-list
+verification, adaptive launcher iconography, Gradle/AGP build migration,
+and JVM/Robolectric tests) are licensed under the GNU General Public License
+v3.0 (see LICENSE). Because parts of the codebase were adapted or created
+by multiple contributors, per-file authorship is preserved in individual
+source file headers.
 
 ------------------------------------------------------------------------
 UPSTREAM & THIRD-PARTY OPEN-SOURCE NOTICES
@@ -23,10 +26,10 @@ UPSTREAM & THIRD-PARTY OPEN-SOURCE NOTICES
 1. notPipe (Adapted Upstream Base Code)
    License: Do What The Fuck You Want To Public License, Version 2 (WTFPL v2)
    Full license text: see LICENSE-NOTPIPE in the repository root.
-   Original architecture, multi-instance API layer (Invidious, yt2009,
-   Piped, TypeType, YtAPILegacy), and base playback/download/channel/auth
-   logic were adapted from notPipe. WTFPL v2 is GPL-3.0 compatible;
-   original upstream author attributions are preserved in source headers.
+   Core multi-instance API layer (Invidious, yt2009, Piped, TypeType,
+   YtAPILegacy) and base playback/download/channel/auth logic were adapted
+   from notPipe. WTFPL v2 is GPL-3.0 compatible; original upstream author
+   headers (Gleb, Qwen, opencode) are preserved verbatim.
 
 2. NNJSON (cc.nnproject.json)
    Copyright (c) 2021-2025 Arman Jussupgaliyev
@@ -42,8 +45,20 @@ UPSTREAM & THIRD-PARTY OPEN-SOURCE NOTICES
    Used strictly for local JVM unit testing during development/CI and
    is NOT compiled into or distributed inside the ORCA Android APK.
 
-4. Community API Backends
+4. Robolectric (Test Dependency Only)
+   Coordinate: org.robolectric:robolectric:4.16.1 (`testImplementation`)
+   License: MIT License
+   Used strictly for local JVM Android framework testing (SQLite,
+   ConfigManager migration) and is NOT compiled into or distributed inside
+   the ORCA Android APK.
+
+5. Community API Backends & Instance List Updates
    ORCA communicates with user-configurable public/self-hosted instances
-   of Invidious, yt2009, Piped, TypeType, and YtAPILegacy. By default,
-   the remote instance directory URL remains `http://144.31.189.129/notPipe.json`
-   so automated community instance updates continue functioning reliably.
+   of Invidious, yt2009, Piped, TypeType, and YtAPILegacy.
+   By default, remote instance list updates fetch over HTTPS from
+   `https://raw.githubusercontent.com/malek-hassan-ashour/ORCA/main/instances.json`
+   with detached ECDSA P-256 (`SHA256withECDSA`) verification against a
+   `.sig` file and a bundled local fallback (`res/raw/default_instances.json`).
+   Cleartext HTTP remains permitted in `network_security_config.xml`
+   because several community backends operate over HTTP; `LoginActivity`
+   warns users explicitly before sending credentials to any `http://` host.

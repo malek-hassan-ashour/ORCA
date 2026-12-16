@@ -1,6 +1,6 @@
 /*
- * ORCA — Independent Android Video Client
- * Copyright © 2026 Malek Hassan Ashour. All Rights Reserved.
+ * ORCA — Android Video Client (based on notPipe)
+ * Copyright © 2026 Malek Hassan Ashour. Licensed under GPL-3.0-only.
  * SPDX-License-Identifier: GPL-3.0-only
  *
  * Categorized Settings architecture by ORCA; preserves notPipe backend configuration model.
@@ -981,5 +981,10 @@ public class SettingsActivity extends Activity implements InstancesUpdater.OnIns
         typetypeSection.setInstances(config.getTypeTypeInstances());
         ytApiLegacySection.setInstances(config.getYtApiLegacyInstances());
         Toast.makeText(this, R.string.ins_upd, Toast.LENGTH_SHORT).show();
+    }
+
+    @Override
+    public void onInstancesUpdateFailed(Exception error) {
+        // Error toast already displayed by InstancesUpdater; keep existing instances intact.
     }
 }

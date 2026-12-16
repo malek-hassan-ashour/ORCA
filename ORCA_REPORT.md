@@ -1,84 +1,85 @@
-# ORCA v1.0.0 — Engineering, Migration & Verification Report
+# ORCA v1.1.0 — Engineering, Migration & Verification Report
 
-**Project**: ORCA  
+**Project**: ORCA (based on `notPipe`, WTFPL v2)  
 **Developer**: Malek Hassan Ashour  
-**Copyright**: Copyright © 2026 Malek Hassan Ashour. All Rights Reserved.  
+**Copyright**: Copyright © 2026 Malek Hassan Ashour. Licensed under GPL-3.0-only.  
 **License**: GNU General Public License v3.0 (`GPL-3.0-only`)  
-**Application ID / Namespace**: `io.github.gohoski.orca`  
-**Version**: `v1.0.0` (`versionCode = 1`)  
-**Target Android**: Android 7.0 – Android 17 (`minSdk = 24`, `compileSdk = 36`, `targetSdk = 36`)
+**Application ID**: `com.malekhassan.orca`  
+**Java Namespace**: `io.github.gohoski.orca`  
+**Version**: `v1.1.0` (`versionCode = 3`)  
+**Target Android**: Android 7.0 – Android 16+ (`minSdk = 24`, `compileSdk = 36`, `targetSdk = 36`)
 
-> **Note on Android 17 (API 37)**: The build environment currently ships Android SDK Platform `36` (`android-36`, `android-36.1`) and Build Tools `36.0.0`. API 37 is not installed in the container or GA SDK distribution yet; therefore `compileSdk` and `targetSdk` are pinned to the highest installed stable SDK (`36`). Once API 37 is released and installed, updating `compileSdk` and `targetSdk` to `37` in `app/build.gradle` requires no structural rewrite.
+> **Note on Android 17 (API 37)**: The build environment ships Android SDK Platform `36` and Build Tools `36.0.0`. `compileSdk` and `targetSdk` remain pinned to `36` until API 37 is available in the SDK toolchain.
 
 ---
 
-## 1. Pre-Change Audit (Upstream `notPipe`)
+## 1. Pre-Change Audit & Security Hardening Summary
 
-| Area | Original State (`notPipe`) | Risk / Limitation | ORCA Remediation |
+| Area | Earlier State | Risk / Limitation | ORCA Remediation |
 |---|---|---|---|
-| Build System | Gradle 3.3, AGP 2.3.2, `AndResGuard`, `jcenter` mirror | Incompatible with JDK 17/21 and modern Android SDKs | Upgraded to Gradle 9.3.1, AGP 9.1.1, JDK 21, `google()` + `mavenCentral()` |
-| SDK & Manifest | `minSdk 1`, `targetSdk 25`, `compileSdk 29`, missing `android:exported`, legacy `STORAGE` permission | Fails install on Android 12+ (`exported`) and Play/Android 14+ target requirements | `minSdk 24`, `targetSdk 36`, `compileSdk 36`, explicit `android:exported`, `WRITE_EXTERNAL_STORAGE` capped at `maxSdkVersion="28"` |
-| Security / TLS | `SSLDisabler` disabled all SSL certificate & hostname verification | Severe MITM vulnerability; rejected on modern Android security reviews | Deleted `SSLDisabler`; added `network_security_config.xml` trusting system CAs while permitting cleartext HTTP for community instances |
-| Storage & Sharing | Direct `/sdcard/notPipe` paths & `file://` URIs | Triggers `FileUriExposedException` on Android 7+ and EACCES on Android 10+ Scoped Storage | App-specific cache/downloads dirs, `MediaStore.Downloads` on API 29+, runtime permission request on API 24–28, `content://io.github.gohoski.orca.videos/` URIs |
-| Visual Design & Settings | Android 1.5–4.0 Holo XML chrome, single compressed scrolling settings layout | Outdated UX, crowded settings hierarchy, no Arabic RTL layout | Monochrome luxury dark cinematic UI (`#0A0A0A` / `#151515` / `#202020` / `#FFFFFF`), 7-category Settings Hub (`SettingsActivity`), vector icons, full `values-ar` RTL support |
-| Launcher Icon | Legacy single `main_icon.png` | No adaptive icon or Android 13+ monochrome layer | Adaptive icon (`ic_launcher_orca_fg.png` centered over `#FCFCF7` → `#ECEFE5` radial gradient), deep forest-black Orca (`#101B15`), Android 13+ monochrome layer (`ic_launcher_monochrome_fg.png`), 5 legacy densities + updated `main_icon.png` / `ic_actionbar.png` / `img/logo.png` |
-| CI / Release | Debug-only workflow targeting JDK 8 & SDK 25 | No tests, no signed release build, no signature verification | Modern JDK 21 / SDK 36 workflow with JUnit tests, secret-backed Release signing, `apksigner` SHA-256 verification, and `v*` GitHub Releases |
+| Build System | Gradle 3.3, AGP 2.3.2, `AndResGuard`, `jcenter` | Incompatible with JDK 17/21 and modern Android SDKs | Upgraded to Gradle 9.3.1, AGP 9.1.1, JDK 21, `google()` + `mavenCentral()` |
+| SDK & Manifest | `minSdk 1`, `targetSdk 25`, `android:allowBackup="true"` | Fails Android 12+ `exported` & Play target SDK rules; backups risked including `orca_auth` | `minSdk 24`, `targetSdk 36`, explicit `android:exported`, `android:allowBackup="false"`, `WRITE_EXTERNAL_STORAGE` capped at `maxSdkVersion="28"` |
+| Security / TLS | Legacy `SSLDisabler` + unsigned HTTP `http://144.31.189.129/notPipe.json` instance updates | MITM vulnerability on HTTPS and unauthenticated instance injection | Removed `SSLDisabler`; system CA TLS via `network_security_config.xml`; HTTPS-only `InstancesUpdater` with detached ECDSA P-256 `.sig` verification, rollback check, URL validation, bundled fallback (`res/raw/default_instances.json`), and `LoginActivity` HTTP warning |
+| Storage & Provider | Direct `/sdcard/notPipe` paths, `file://` URIs, fixed provider authority | `FileUriExposedException` on Android 7+, Scoped Storage failures on API 29+, cross-flavor authority conflict | App-specific cache/downloads dirs, `MediaStore.Downloads` (`Downloads/ORCA`) on API 29+, `${applicationId}.videos` (`com.malekhassan.orca.videos`) |
+| Discovery & Shorts | Upstream popular/search lists only | No regional personalization or dedicated portrait Shorts experience | Added `RegionDetector` (HTTPS IP geolocation + manual override), SQLite cache/history/ranking (`OrcaDatabaseHelper` v2), `DiscoveryRepository`, and `ShortsActivity` |
+| Docs & Attribution | Stale `notPipe` files (`AGENTS.md`, `README.ru.md`), `All Rights Reserved` beside GPL-3.0, mismatched IDs/test counts | Contradicted `app/build.gradle` and actual license terms | Aligned docs/headers to `com.malekhassan.orca`, `v1.1.0`, `GPL-3.0-only`, and actual tested counts |
 
 ---
 
-## 2. Preserved Features & Engine Inventory
+## 2. Preserved & Added Component Inventory
 
-| Feature | Implementation Class(es) | Status |
+| Feature | Implementation Class(es) | Status in Code |
 |---|---|---|
-| Multi-API Random Instance Failover | `api.Manager`, `Invidious`, `Yt2009`, `Piped`, `TypeType`, `YtApiLegacy` | Preserved & intact |
-| Remote Instance Auto-Updater | `util.InstancesUpdater`, `config.Config` (`notPipe.json` URL preserved) | Preserved & intact |
-| Search & Autocomplete Suggestions | `MainActivity`, `ui.AutoCompleteAdapter`, `util.SearchKeyboard` | Preserved + Explore category chips added |
-| Popular & Recommendations Feed | `MainActivity.PopularTask`, `ui.VideoAdapter` | Preserved + Featured Hero Card added |
-| Video Playback (360p–1080p, Internal/External, Conversion) | `VideoActivity`, `VideoCache`, `VideoContentProvider`, `ui.AspectRatioVideoView` | Preserved + Dark Player Top Bar & Action Tiles |
-| Related Videos ("Up Next") & Comments | `VideoActivity`, `ui.CommentAdapter` | Preserved & restyled |
-| Video Downloader | `VideoActivity.UserDownloadTask`, `VideoStorage` | Preserved + Modernized for Scoped Storage (`MediaStore.Downloads`) & Library Downloads viewer |
-| Channels (For You & Videos + Sorting) | `ChannelActivity` | Preserved & restyled |
-| yt2009 Login, Subscriptions, History, Likes/Dislikes | `LoginActivity`, `auth.AuthManager`, `auth.SubscriptionCache`, `MainActivity`, `VideoActivity` | Preserved & restyled |
-| Settings & Cache Management | `SettingsActivity`, `config.ConfigManager`, `ui.InstanceSection` | Reorganized into 7-category Hub & sub-pages; all preference keys preserved |
+| Multi-API Random Instance Failover | `api.Manager`, `Invidious`, `Yt2009`, `Piped`, `TypeType`, `YtApiLegacy` | Active (unit-tested in `ManagerFailoverTest`) |
+| Signed Remote Instance Updater | `util.InstancesUpdater`, `util.InstancesVerifier`, `res/raw/default_instances.json` | Active (unit-tested in `InstancesVerifierTest`; owner must provision offline ECDSA keypair before hosting updates) |
+| Regional Discovery & Ranking | `region.RegionDetector`, `discovery.DiscoveryRepository`, `discovery.RecommendationRanker`, `db.OrcaDatabaseManager` | Active (tested in `OrcaDatabaseTest`, `RegionalDiscoveryTest`, `ShortsAndRankingTest`) |
+| ORCA Shorts | `ShortsActivity`, `discovery.ShortsDetector` | Implemented (logic unit-tested; device playback `NOT TESTED`) |
+| Search, Channels & Video Playback | `MainActivity`, `VideoActivity`, `ChannelActivity` | Active (device runtime `NOT TESTED`) |
+| Video Downloader & Sharing | `VideoStorage`, `VideoContentProvider` (`com.malekhassan.orca.videos`) | Active (filename/authority unit-tested; on-device `MediaStore` `NOT TESTED`) |
+| Account Auth & Subscriptions Cache | `LoginActivity`, `auth.AuthManager` (`orca_auth`), `auth.SubscriptionCache` (`orca_subs`) | Active (`LoginActivity` warns before `http://` auth; backups disabled via `allowBackup="false"`) |
+| Categorized Settings & Arabic RTL | `SettingsActivity`, `util.LocaleHelper`, `res/values-ar/strings.xml` | Active (`LocaleHelper` tested; device RTL QA `NOT TESTED`) |
 
 ---
 
-## 3. Dependencies & Licenses Compatibility Audit
+## 3. Dependencies & Licenses Audit
 
-| Component | Source / Coordinate | License | GPL-3.0 Compatibility & Attribution |
+| Component | Source / Coordinate | License | Compatibility Notes |
 |---|---|---|---|
-| **ORCA Original Contributions** | `io.github.gohoski.orca` additions, UI, RTL, `LocaleHelper`, `VideoStorage`, `SettingsActivity` | **GNU GPL v3.0** (`GPL-3.0-only`) | Primary distribution license (`LICENSE`), `Copyright © 2026 Malek Hassan Ashour. All Rights Reserved.` |
-| **Android Framework SDK** | Platform API 36 | Apache 2.0 (platform system library) | System library exception under GPL-3.0; zero bloated runtime dependencies |
-| **notPipe Upstream Base** | Upstream codebase | **WTFPL v2** | **Compatible** with GPL-3.0; original license preserved verbatim in `LICENSE-NOTPIPE` and attributed in `NOTICE` & About screen |
-| **NNJSON (`cc.nnproject.json`)** | Bundled source | **MIT License** | **Compatible** with GPL-3.0; unmodified; notice preserved in `LICENSE-NNJSON`, `NOTICE`, and About dialog |
-| **JUnit 4** | `junit:junit:4.13.2` (`testImplementation`) | **EPL 1.0** | Local JVM unit tests only (`testImplementation`); NOT compiled or distributed in the Android APK, avoiding any binary distribution conflict |
-
-**Audit Conclusion**: Zero license incompatibilities exist for distributing the ORCA Android application under `GPL-3.0-only` while preserving `LICENSE-NOTPIPE` (WTFPL v2) and `LICENSE-NNJSON` (MIT).
-
----
-
-## 4. Residual `notPipe` Reference Audit
-
-Every remaining occurrence of `notPipe` in the repository was audited and verified to be intentional:
-1. **`http://144.31.189.129/notPipe.json`** (`Config.java`, `ConfigManager.java`, `do_not_translate.xml`, `ExampleUnitTest.java`): Preserved intentionally as the live remote server endpoint for automatic community instance updates.
-2. **Upstream Attribution & Licenses** (`LICENSE-NOTPIPE`, `NOTICE`, `README.md`, `CHANGELOG.md`, `ORCA_REPORT.md`, `OrcaApp.java` / `VideoStorage.java` / `SettingsActivity.java` headers, `strings.xml` `about_` and `about_notices_body`): Preserved intentionally to honor upstream open-source attribution.
-3. **Legacy Documentation / Upstream Files** (`AGENTS.md`, `README.ru.md`, `img/*`): Retained untouched from original repository unless modified by project owner.
-
-Zero package names, Application IDs, SharedPreferences keys, `ContentProvider` authorities, `User-Agent` headers, or user-facing brand titles reference `notPipe`.
+| **ORCA Modifications** | `io.github.gohoski.orca` additions & edits | **GNU GPL v3.0** (`GPL-3.0-only`) | Primary project license (`LICENSE`); per-file authorship preserved in source headers |
+| **Android Framework SDK** | Platform API 36 | Apache 2.0 (system library) | System library exception under GPL-3.0; zero extra third-party runtime libraries |
+| **notPipe Upstream Base** | Adapted upstream base | **WTFPL v2** | GPL-3.0-compatible permissive license; preserved in `LICENSE-NOTPIPE` and `NOTICE` |
+| **NNJSON (`cc.nnproject.json`)** | Bundled unmodified source | **MIT License** | GPL-3.0-compatible permissive license; preserved in `LICENSE-NNJSON` and `NOTICE` |
+| **JUnit 4** | `junit:junit:4.13.2` (`testImplementation`) | **EPL 1.0** | Build-time test runner only; not packaged into APK |
+| **Robolectric** | `org.robolectric:robolectric:4.16.1` (`testImplementation`) | **MIT License** | Build-time local Android framework tests only; not packaged into APK |
 
 ---
 
-## 5. Test & Compatibility Matrix
+## 4. Residual `notPipe` & Legacy Endpoint Audit
 
-> **Honesty Commitment**: Only checks actually executed in this build environment are marked `PASS`. No Android Emulator, physical device, ADB daemon, or live GitHub Secrets exist in this build container; therefore all runtime device tests and GitHub Release publication steps are explicitly recorded as `NOT TESTED`.
+1. **`Config.LEGACY_INSTANCES_UPDATE_URL` (`http://144.31.189.129/notPipe.json`)**: No longer used as the default updater URL (`Config.DEFAULT_INSTANCES_UPDATE_URL` points to `https://raw.githubusercontent.com/malek-hassan-ashour/ORCA/main/instances.json`). Retained solely as a migration constant in `ConfigManager.loadConfig()` so upgrading users automatically switch away from the legacy endpoint without losing existing preferences.
+2. **Upstream Attribution & Licenses**: `LICENSE-NOTPIPE`, `NOTICE`, `CHANGELOG.md`, `ORCA_REPORT.md`, and upstream source headers (`Gleb`, `Qwen`, `opencode`) remain intact to preserve proper attribution.
+3. **Package Namespace**: `namespace "io.github.gohoski.orca"` remains the internal Java R/package namespace, while Android `applicationId` and `VideoContentProvider` authority are `com.malekhassan.orca` and `com.malekhassan.orca.videos`.
+
+---
+
+## 5. Known Limitations
+
+- **Cleartext HTTP Community Instances**: `res/xml/network_security_config.xml` and `AndroidManifest.xml` still permit cleartext traffic globally because several community `yt2009` / `YtAPILegacy` servers operate over `http://` only. `LoginActivity` warns before authenticating to `http://` hosts, and `InstancesUpdater` rejects non-HTTPS updater URLs, but video/API traffic to `http://` backends is unencrypted.
+- **Placeholder Instance-Signing Public Key**: `InstancesVerifier.DEFAULT_PUBLIC_KEY_BASE64` ships with a placeholder P-256 public key (no private key committed). Remote signed updates will fail signature verification until the owner generates an offline keypair via `tools/sign_instances.sh`, embeds their own public key, and hosts signed `instances.json` + `instances.json.sig`. Meanwhile, the bundled `res/raw/default_instances.json` fallback keeps first-run startup working.
+- **Third-Party Backend Reliability & ToS**: Public Invidious, Piped, yt2009, TypeType, and YtAPILegacy instances frequently experience rate limits, IP blocks, or downtime, and interacting with unofficial YouTube frontends carries platform ToS considerations.
+- **No Device / Emulator Execution**: This environment has no Android Emulator, physical hardware, or ADB connection. All UI, video playback, MediaStore downloads, and RTL rendering require manual verification using `docs/MANUAL_QA.md`.
+
+---
+
+## 6. Test & Verification Matrix
+
+> **Truthfulness Commitment**: Only commands actually run in this environment are marked `PASS`. No Android Emulator, physical device, ADB daemon, or GitHub release secrets exist in this container; all device runtime checks are explicitly marked `NOT TESTED`.
 
 | Check / Scenario | Environment | Status | Evidence / Notes |
 |---|---|---|---|
-| Gradle 9.3.1 + AGP 9.1.1 + SDK 36 Debug APK Build | Linux container, JDK 21 | **PASS** | `compile_applet` (`assembleDebug`) succeeded cleanly with 0 errors |
-| JVM Unit Tests (`io.github.gohoski.orca.ExampleUnitTest`) | Linux container, JDK 21 | **PASS** | `./gradlew :app:testDebugUnitTest --no-daemon` passed all 9 unit tests (identity, URL preservation, `VideoStorage`, `Utils`, `NNJSON`, `Config`) |
-| Adaptive Icon + Monochrome + 5 Legacy Mipmap Densities | Resource compilation & ImageMagick generation | **PASS** | `mergeDebugResources` & `processDebugResources` linked all drawables and `mipmap-*` assets cleanly |
+| Gradle 9.3.1 + AGP 9.1.1 + SDK 36 Debug APK Build | Linux container, JDK 21 | **PASS** | `./gradlew :app:assembleDebug --no-daemon` succeeded (`BUILD SUCCESSFUL`) |
+| JVM & Robolectric Unit Tests (37 `@Test` methods across 7 suites) | Linux container, JDK 21 | **PASS** | `./gradlew :app:testDebugUnitTest --no-daemon` passed 37/37 (`ExampleUnitTest`: 10, `InstancesVerifierTest`: 8, `OrcaDatabaseTest`: 6, `RegionalDiscoveryTest`: 2, `ShortsAndRankingTest`: 4, `ManagerFailoverTest`: 4, `ConfigMigrationTest`: 3; 0 skipped, 0 failed) |
 | Android 7.0–9.0 Runtime Permissions & Playback | Physical device / Emulator (API 24–28) | **NOT TESTED** | No Android Emulator or ADB available in build container |
-| Android 10–16 Scoped Storage & `MediaStore.Downloads` | Physical device / Emulator (API 29–36) | **NOT TESTED** | No Android Emulator or ADB available in build container |
-| Android 17 (API 37) Compatibility | Physical device / Emulator (API 37) | **NOT APPLICABLE** | Android SDK API 37 is not installed/released in this build environment (`targetSdk = 36`) |
-| Dark UI Visual & Arabic RTL Verification on Device | Physical device / Emulator | **NOT TESTED** | Verified via XML compilation & resource linking; on-device visual QA requires streaming emulator or hardware device |
-| GitHub Actions Signed Release APK & GitHub Release | GitHub Actions Runner with Repository Secrets | **NOT TESTED** | Workflow updated & validated syntactically; execution requires user's GitHub Secrets (`ORCA_KEYSTORE_BASE64`, `ORCA_STORE_PASSWORD`, `ORCA_KEY_ALIAS`, `ORCA_KEY_PASSWORD`) |
+| Android 10–16 Scoped Storage, `MediaStore.Downloads` & `VideoContentProvider` | Physical device / Emulator (API 29–36) | **NOT TESTED** | No Android Emulator or ADB available in build container |
+| Live Signed `instances.json` Update, Playback & Arabic RTL on Device | Physical device / Emulator | **NOT TESTED** | Requires owner signing keypair + real device testing (`docs/MANUAL_QA.md`) |
+| GitHub Actions Signed Release APK & GitHub Release | GitHub Actions Runner with Repository Secrets | **NOT TESTED** | Executed only in GitHub Actions with `ORCA_KEYSTORE_BASE64` and signing secrets |

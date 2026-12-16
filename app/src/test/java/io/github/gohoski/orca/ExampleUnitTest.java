@@ -1,7 +1,6 @@
 /*
- * ORCA — Independent Android Video Client
- * Copyright © 2026 Malek Hassan Ashour. All Rights Reserved.
- * SPDX-License-Identifier: GPL-3.0-only
+ * ORCA — Android Video Client
+ * Copyright © 2026 Malek Hassan Ashour. Licensed under GPL-3.0-only.
  */
 package io.github.gohoski.orca;
 
@@ -22,7 +21,7 @@ import static org.junit.Assert.assertTrue;
 /**
  * Local JVM unit tests verifying core ORCA engine utilities, configuration defaults,
  * URL parsing, HTML decoding, and storage filename sanitization.
- * Copyright © 2026 Malek Hassan Ashour. All Rights Reserved.
+ * Copyright © 2026 Malek Hassan Ashour. Licensed under GPL-3.0-only.
  */
 public class ExampleUnitTest {
 
@@ -71,9 +70,19 @@ public class ExampleUnitTest {
     @Test
     public void authManager_normalizesAndValidatesUrls() {
         assertEquals("https://instance.example", AuthManager.normalizeUrl("  https://instance.example/// "));
+        assertEquals("http://localhost:3000", AuthManager.normalizeUrl("http://localhost:3000/"));
+        assertNull(AuthManager.normalizeUrl(null));
+
         assertTrue(AuthManager.isValidInstanceUrl("https://instance.example"));
+        assertTrue(AuthManager.isValidInstanceUrl("HTTPS://INSTANCE.EXAMPLE/path"));
         assertTrue(AuthManager.isValidInstanceUrl("http://127.0.0.1:3000"));
+        assertFalse(AuthManager.isValidInstanceUrl("http://"));
+        assertFalse(AuthManager.isValidInstanceUrl("https://"));
+        assertFalse(AuthManager.isValidInstanceUrl("https://bad host.example"));
+        assertFalse(AuthManager.isValidInstanceUrl("https://bad\nhost.example"));
+        assertFalse(AuthManager.isValidInstanceUrl("javascript:alert(1)"));
         assertFalse(AuthManager.isValidInstanceUrl("ftp://invalid"));
+        assertFalse(AuthManager.isValidInstanceUrl(""));
         assertFalse(AuthManager.isValidInstanceUrl(null));
     }
 
@@ -95,7 +104,8 @@ public class ExampleUnitTest {
     public void configDefaults_preserveRemoteInstancesFeed() {
         Config config = new Config(new Config() {{ applyDefaults(); }});
         assertTrue(config.isUpdateInstancesFromUrl());
-        assertEquals("http://144.31.189.129/notPipe.json", config.getInstancesUpdateUrl());
+        assertEquals(Config.DEFAULT_INSTANCES_UPDATE_URL, config.getInstancesUpdateUrl());
+        assertEquals(1L, config.getInstancesVersion());
         assertTrue(config.isStreamPlayback());
         assertFalse(config.getYtApiLegacyInstances().isEmpty());
         assertEquals(Config.LANG_SYSTEM, config.getLanguage());

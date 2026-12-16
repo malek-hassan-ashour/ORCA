@@ -10,6 +10,9 @@ import java.util.List;
  */
 public class Config {
     public static final String DEFAULT_DOWNLOAD_FOLDER = "/sdcard/Download";
+    public static final String DEFAULT_INSTANCES_UPDATE_URL =
+            "https://raw.githubusercontent.com/malek-hassan-ashour/ORCA/main/instances.json";
+    public static final String LEGACY_INSTANCES_UPDATE_URL = "http://144.31.189.129/notPipe.json";
     public static final String LANG_SYSTEM = "system";
     public static final String LANG_ENGLISH = "en";
     public static final String LANG_ARABIC = "ar";
@@ -40,6 +43,7 @@ public class Config {
     private boolean shortsAutoplay;
     private boolean shortsPreloadNext;
     private boolean shortsDataSaver;
+    private long instancesVersion;
 
     public Config() {
         invidiousInstances = new ArrayList<String>();
@@ -54,6 +58,7 @@ public class Config {
         shortsAutoplay = true;
         shortsPreloadNext = true;
         shortsDataSaver = false;
+        instancesVersion = 1L;
 //        hideShortsRecommendations = true;
 //        hideShortsSubscriptions = true;
 //        shortLengthSeconds = 90;
@@ -90,6 +95,7 @@ public class Config {
         shortsAutoplay = other.shortsAutoplay;
         shortsPreloadNext = other.shortsPreloadNext;
         shortsDataSaver = other.shortsDataSaver;
+        instancesVersion = other.instancesVersion;
     }
 
     public List<String> getInvidiousInstances() {
@@ -308,15 +314,26 @@ public class Config {
         this.shortsDataSaver = shortsDataSaver;
     }
 
+    public long getInstancesVersion() {
+        return instancesVersion;
+    }
+
+    public void setInstancesVersion(long instancesVersion) {
+        this.instancesVersion = Math.max(0L, instancesVersion);
+    }
+
     /**
      * Add default instance. Called by ConfigManager.ensureInstancesConfigured()
      * when all instance lists are empty.
      */
     public void applyDefaults() {
-        ytApiLegacyInstances.add("http://45.132.96.44:2823");
+        if (ytApiLegacyInstances.isEmpty()) {
+            ytApiLegacyInstances.add("http://45.132.96.44:2823");
+        }
 
         updateInstancesFromUrl = true;
-        instancesUpdateUrl = "http://144.31.189.129/notPipe.json";
+        instancesUpdateUrl = DEFAULT_INSTANCES_UPDATE_URL;
+        instancesVersion = 1L;
         updateFrequency = 1;
         streamPlayback = true;
         fullscreenRotateLandscape = true;

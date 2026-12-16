@@ -74,9 +74,9 @@
     <string name="conversion_">Conversion may help if your device does not support H.264 and MX Player is slow or not available. Conversion is available only with yt2009 and YtAPILegacy instances. <b>Do not enable if videos are playing normally.</b></string>
     <string name="convert_videos">Convert videos</string>
     <string name="video_codec">Video codec</string>
-    <string name="setting_footer">ORCA v1.1.0 · GNU GPL v3.0\nCopyright © 2026 Malek Hassan Ashour. All Rights Reserved.\nAdapted from notPipe (WTFPL v2) · Uses NNJSON (MIT).</string>
+    <string name="setting_footer">ORCA v1.1.0 · GNU GPL v3.0\nCopyright © 2026 Malek Hassan Ashour. Licensed under GPL-3.0-only.\nBased on notPipe (WTFPL v2) · Uses NNJSON (MIT).</string>
     <string name="loading">Loading</string>
-    <string name="about_">Application: ORCA\nDeveloper: Malek Hassan Ashour\nVersion: v1.1.0\nLicense: GNU General Public License v3.0 (GPL-3.0)\nTarget Android: Android 7.0 – Android 17\n\nCopyright © 2026 Malek Hassan Ashour.\nAll Rights Reserved.\n\nCodebase &amp; Open-Source Notices:\n• Original ORCA contributions: Licensed under GNU GPL v3.0 (see LICENSE).\n• Adapted upstream base: Based on notPipe (WTFPL v2 — see LICENSE-NOTPIPE).\n• Third-party library: Bundled NNJSON by Arman Jussupgaliyev (MIT License — see LICENSE-NNJSON and text below).</string>
+    <string name="about_">Application: ORCA\nDeveloper: Malek Hassan Ashour\nVersion: v1.1.0\nLicense: GNU General Public License v3.0 (GPL-3.0)\nTarget Android: Android 7.0 – Android 17\n\nCopyright © 2026 Malek Hassan Ashour. Licensed under GPL-3.0-only.\n\nCodebase &amp; Open-Source Notices:\n• ORCA modifications: Authored by Malek Hassan Ashour under GNU GPL v3.0 (see LICENSE).\n• Upstream base: Based on notPipe (WTFPL v2 — see LICENSE-NOTPIPE); original author attributions are preserved in file headers.\n• Third-party library: Bundled NNJSON by Arman Jussupgaliyev (MIT License — see LICENSE-NNJSON and text below).</string>
     <string name="dead_instance">Dead instance %s, switching</string>
     <string name="select_ins">Select instance</string>
     <string name="desc">Description</string>
@@ -159,6 +159,9 @@
     <string name="subscription_failed">Failed to update subscription</string>
     <string name="subscriptions_empty">No recent uploads from your subscriptions</string>
     <string name="instance_warn">This instance may have full access to your account. Only use instances you trust!</string>
+    <string name="login_http_warning_title">Unencrypted HTTP Connection</string>
+    <string name="login_http_warning_message">The selected instance uses http:// instead of https://. Login codes and session tokens sent over HTTP are not encrypted in transit. Continue anyway?</string>
+    <string name="login_http_continue">Continue Anyway</string>
     <string name="not_logged_in">Sign in to view your YouTube profile</string>
     <string name="tab_home">Home</string>
     <string name="tab_subscriptions">Subscriptions</string>
@@ -251,13 +254,13 @@
     <string name="settings_browse_downloads">View Saved Downloads</string>
     <string name="settings_instances_list_title">Backend Instances</string>
     <string name="settings_instances_list_desc">Manage Invidious, yt2009, Piped, TypeType, and YtAPILegacy instance URLs.</string>
-    <string name="settings_privacy_tls_title">Transport Security (TLS)</string>
-    <string name="settings_privacy_tls_desc">HTTPS requests validate certificates against Android system Certificate Authorities. Legacy SSL bypasses have been removed.</string>
+    <string name="settings_privacy_tls_title">Transport &amp; Update Security</string>
+    <string name="settings_privacy_tls_desc">HTTPS connections validate certificates against Android system CAs, and remote instance list updates require HTTPS plus ECDSA P-256 signature verification. Cleartext HTTP remains permitted in network configuration only for legacy/community backends (e.g. yt2009 or YtAPILegacy) that do not serve HTTPS; signing in over http:// triggers an explicit warning.</string>
     <string name="settings_privacy_account_title">Account Session</string>
     <string name="settings_privacy_account_signed_in">Signed in via yt2009 instance</string>
     <string name="settings_privacy_account_guest">Not signed in — browsing without an account</string>
-    <string name="settings_privacy_permissions_title">Permissions &amp; Isolation</string>
-    <string name="settings_privacy_permissions_desc">Only Internet and Network State permissions are active on Android 10+. Legacy external storage write permission is capped at Android 9. Local playback URIs are isolated via VideoContentProvider.</string>
+    <string name="settings_privacy_permissions_title">Permissions, Backups &amp; Isolation</string>
+    <string name="settings_privacy_permissions_desc">Only Internet and Network State permissions are active on Android 10+. External storage write permission is capped at Android 9, Android automatic cloud/ADB backups are disabled (allowBackup=false) to protect local account tokens, and cached playback URIs are isolated via VideoContentProvider.</string>
     <string name="settings_storage_cache_usage">Video Cache Usage</string>
     <string name="settings_storage_downloads_usage">App Downloads Storage</string>
     <string name="settings_storage_empty">0 KB</string>
@@ -271,9 +274,9 @@
     <string name="about_value_version">v1.1.0</string>
     <string name="about_value_license">GNU General Public License v3.0 (GPL-3.0)</string>
     <string name="about_value_target">Android 7.0 – Android 17</string>
-    <string name="about_copyright_notice">Copyright © 2026 Malek Hassan Ashour. All Rights Reserved.</string>
+    <string name="about_copyright_notice">Copyright © 2026 Malek Hassan Ashour. Licensed under GPL-3.0-only.</string>
     <string name="about_notices_title">Codebase &amp; Open-Source Notices</string>
-    <string name="about_notices_body">• Original ORCA Contributions: Authored by Malek Hassan Ashour and distributed under GNU GPL v3.0 (LICENSE).\n• Adapted Upstream Base: Based on notPipe, originally licensed under WTFPL v2 (LICENSE-NOTPIPE).\n• Bundled Third-Party Library: NNJSON (cc.nnproject.json) by Arman Jussupgaliyev under the MIT License (LICENSE-NNJSON).</string>
+    <string name="about_notices_body">• ORCA Modifications: Authored by Malek Hassan Ashour and distributed under GNU GPL v3.0 (LICENSE).\n• Adapted Upstream Base: Based on notPipe, originally licensed under WTFPL v2 (LICENSE-NOTPIPE), with per-file authorship preserved in headers.\n• Bundled Third-Party Library: NNJSON (cc.nnproject.json) by Arman Jussupgaliyev under the MIT License (LICENSE-NNJSON).</string>
     <string name="about_view_full_notices">View Full Open-Source Notices</string>
 
     <!-- Regional Discovery & Explore -->

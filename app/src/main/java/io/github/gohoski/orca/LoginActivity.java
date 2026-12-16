@@ -1,7 +1,9 @@
 package io.github.gohoski.orca;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Context;
+import android.content.DialogInterface;
 import android.os.Bundle;
 import android.view.KeyEvent;
 import android.view.View;
@@ -16,6 +18,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import java.util.List;
+import java.util.Locale;
 
 import io.github.gohoski.orca.api.Auth;
 import io.github.gohoski.orca.auth.AuthManager;
@@ -161,9 +164,23 @@ public class LoginActivity extends Activity {
                     return;
                 }
 
-                currentInstanceUrl = url;
-                setLoading(true);
-                new StartAuthTask().execute(url);
+                final String targetUrl = url;
+                if (targetUrl.toLowerCase(Locale.US).startsWith("http://")) {
+                    new AlertDialog.Builder(LoginActivity.this)
+                            .setTitle(R.string.login_http_warning_title)
+                            .setMessage(R.string.login_http_warning_message)
+                            .setPositiveButton(R.string.login_http_continue, new DialogInterface.OnClickListener() {
+                                @Override
+                                public void onClick(DialogInterface dialog, int which) {
+                                    beginAuthFlow(targetUrl);
+                                }
+                            })
+                            .setNegativeButton(android.R.string.cancel, null)
+                            .show();
+                    return;
+                }
+
+                beginAuthFlow(targetUrl);
             }
         });
 
@@ -189,6 +206,12 @@ public class LoginActivity extends Activity {
                 showCodeStage(currentPrompt);
             }
         }
+    }
+
+    private void beginAuthFlow(String targetUrl) {
+        currentInstanceUrl = targetUrl;
+        setLoading(true);
+        new StartAuthTask().execute(targetUrl);
     }
 
     @Override

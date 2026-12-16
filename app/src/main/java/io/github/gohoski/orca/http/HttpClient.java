@@ -166,6 +166,32 @@ public class HttpClient {
     }
 
     /**
+     * Executes the API request and returns the exact unmodified response bytes.
+     * Required for cryptographic signature verification without trimming or re-encoding.
+     */
+    public static byte[] executeToBytes(HttpRequest request) throws IOException {
+        return executeToBytes(request, TIMEOUT);
+    }
+
+    public static byte[] executeToBytes(HttpRequest request, int timeout) throws IOException {
+        InputStream in = null;
+        try {
+            in = execute(request, timeout);
+            ByteArrayOutputStream baos = new ByteArrayOutputStream();
+            byte[] buf = new byte[4096];
+            int nRead;
+            while ((nRead = in.read(buf, 0, buf.length)) != -1) {
+                baos.write(buf, 0, nRead);
+            }
+            return baos.toByteArray();
+        } finally {
+            if (in != null) {
+                try { in.close(); } catch (IOException ignored) {}
+            }
+        }
+    }
+
+    /**
      * Makes a GET request and returns the redirect URL from the Location header.
      *
      * @param baseUrl The base URL

@@ -3,11 +3,16 @@ package io.github.gohoski.orca.config;
 import android.content.Context;
 import android.content.SharedPreferences;
 
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
 import io.github.gohoski.orca.OrcaApp;
+import io.github.gohoski.orca.R;
 import io.github.gohoski.orca.Utils;
+import io.github.gohoski.orca.util.InstancesVerifier;
 
 /**
  * Created by opencode on 15.02.2026.
@@ -43,15 +48,18 @@ public class ConfigManager {
     private static final String KEY_SHORTS_AUTOPLAY = "shorts_autoplay";
     private static final String KEY_SHORTS_PRELOAD_NEXT = "shorts_preload_next";
     private static final String KEY_SHORTS_DATA_SAVER = "shorts_data_saver";
+    private static final String KEY_INSTANCES_VERSION = "instances_version";
 
     private static final String SEPARATOR = ";";
 
     private static ConfigManager instance;
+    private final Context appContext;
     private Config config;
     private SharedPreferences prefs;
 
     private ConfigManager(Context context) {
-        prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        this.appContext = context.getApplicationContext();
+        prefs = this.appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         loadConfig();
     }
 
@@ -66,6 +74,10 @@ public class ConfigManager {
             throw new IllegalStateException("ConfigManager.init(Context) must be called first!");
         }
         return instance;
+    }
+
+    static void resetForTest() {
+        instance = null;
     }
 
     /**
@@ -117,6 +129,7 @@ public class ConfigManager {
         editor.putBoolean(KEY_SHORTS_AUTOPLAY, config.isShortsAutoplay());
         editor.putBoolean(KEY_SHORTS_PRELOAD_NEXT, config.isShortsPreloadNext());
         editor.putBoolean(KEY_SHORTS_DATA_SAVER, config.isShortsDataSaver());
+        editor.putLong(KEY_INSTANCES_VERSION, config.getInstancesVersion());
         editor.commit();
     }
 
@@ -153,8 +166,14 @@ public class ConfigManager {
 
         config.setPreferredQuality(prefs.getString(KEY_PREFERRED_QUALITY, "360"));
         config.setUpdateInstancesFromUrl(prefs.getBoolean(KEY_UPDATE_INSTANCES, false));
-        config.setInstancesUpdateUrl(prefs.getString(KEY_INSTANCES_URL, "http://144.31.189.129/notPipe.json"));
+        String storedUpdateUrl = prefs.getString(KEY_INSTANCES_URL, Config.DEFAULT_INSTANCES_UPDATE_URL);
+        if (storedUpdateUrl == null || storedUpdateUrl.trim().length() == 0
+                || Config.LEGACY_INSTANCES_UPDATE_URL.equalsIgnoreCase(storedUpdateUrl.trim())) {
+            storedUpdateUrl = Config.DEFAULT_INSTANCES_UPDATE_URL;
+        }
+        config.setInstancesUpdateUrl(storedUpdateUrl);
         config.setUpdateFrequency(prefs.getInt(KEY_UPDATE_FREQUENCY, 1));
+        config.setInstancesVersion(prefs.getLong(KEY_INSTANCES_VERSION, 1L));
         config.setUseExternalPlayer(prefs.getBoolean(KEY_EXTERNAL_PLAYER, false));
         config.setLastUpdate(prefs.getLong(KEY_LAST_UPDATE, 0L));
         config.setAsyncSetVideoUri(prefs.getBoolean(KEY_ASYNC_SET_VIDEO_URI, OrcaApp.SDK >= 14 && OrcaApp.SDK <= 18));
@@ -217,7 +236,36 @@ public class ConfigManager {
                 && config.getYtApiLegacyInstances().isEmpty()
                 && config.getTypeTypeInstances().isEmpty()) {
             config.applyDefaults();
+            loadBundledFallbackSnapshot(config);
             saveToPrefs();
+        }
+    }
+
+    private void loadBundledFallbackSnapshot(Config target) {
+        if (appContext == null) return;
+        InputStream in = null;
+        try {
+            in = appContext.getResources().openRawResource(R.raw.default_instances);
+            ByteArrayOutputStream baos = new ByteArrayOutputStream();
+            byte[] buf = new byte[2048];
+            int n;
+            while ((n = in.read(buf)) != -1) {
+                baos.write(buf, 0, n);
+            }
+            String json = new String(baos.toByteArray(), StandardCharsets.UTF_8);
+            InstancesVerifier.VerifiedInstancesPayload fallback = InstancesVerifier.parseBundledFallback(json);
+            target.setInvidiousInstances(fallback.invidious);
+            target.setYt2009Instances(fallback.yt2009);
+            target.setPipedInstances(fallback.piped);
+            target.setTypeTypeInstances(fallback.typetype);
+            target.setYtApiLegacyInstances(fallback.ytapilegacy);
+            target.setInstancesVersion(fallback.version);
+        } catch (Exception ignored) {
+            // Keep Config.applyDefaults() fallback if raw resource cannot be read
+        } finally {
+            if (in != null) {
+                try { in.close(); } catch (Exception ignored) {}
+            }
         }
     }
 

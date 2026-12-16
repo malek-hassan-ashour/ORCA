@@ -15,5 +15,8 @@ deploymentTargetDropDown.xml
 render.experimental.xml
 *.jks
 *.keystore
+*.pem
+*.key
+*.p8
 *.hprof
 opencode.json

@@ -1,108 +1,66 @@
-Coding agent instructions for the notPipe project—a YouTube client for legacy Android.
+Coding agent instructions for the **ORCA** Android project.
 
 ## Project Overview
 
-notPipe is a YouTube client for legacy Android. Its minimum SDK is Android 1.0 (API 1). It uses multiple APIs (Invidious, yt2009, Piped, YtAPILegacy) with random instance selection to combat YouTube blocks. The app uses Java 1.5 for compatibility with Android <=2.2.
+ORCA (`applicationId "com.malekhassan.orca"`, `namespace "io.github.gohoski.orca"`) is an Android video client based on `notPipe` (WTFPL v2) with ORCA modifications licensed under `GPL-3.0-only`. It queries multiple YouTube frontend backends (**Invidious**, **yt2009**, **Piped**, **TypeType**, **YtAPILegacy**) with randomized selection and failover (`Manager`), plus local **Regional Discovery** and **ORCA Shorts**.
 
-## Build & Test Commands
-Please **do not try to use build commands** as they will not work correctly. The user will build the project by themselves.
+## Build & Test Environment
 
-### Build Environment
-- Android Studio 2.3.2 (recommended for Android <2.2 development)
-- Gradle 3.3, Android Gradle Plugin 2.3.2, compileSdkVersion 29, targetSdkVersion 25, minSdkVersion 1
-- Build Tools 25.0.0
+- **Language & Bytecode**: Java 17 (`JDK 21` toolchain in CI/container)
+- **Gradle / AGP**: Gradle `9.3.1`, Android Gradle Plugin `9.1.1`
+- **SDK Targets**: `minSdk 24` (Android 7.0), `compileSdk 36`, `targetSdk 36`
+- **Runtime Dependencies**: Android Framework SDK only + bundled `cc.nnproject.json` (zero 3P runtime dependencies)
+- **Test Dependencies**: `junit:junit:4.13.2`, `org.robolectric:robolectric:4.16.1` (`testImplementation` only)
 
-## Code Style Guidelines
+### Verification Commands
 
-### Java Version
-- **Use Java 1.5 only** - no diamond operators, try-with-resources, or other Java 6+ features
-- Use `ArrayList<Type>()` not `ArrayList<>()`
-- Use `String.format()` for string formatting
+```bash
+# Run all JVM and Robolectric unit tests
+./gradlew :app:testDebugUnitTest --no-daemon
 
-### Naming Conventions
-- **Packages**: `io.github.gohoski.notpipe.*` (lowercase)
-- **Classes**: PascalCase (e.g., `VideoAdapter`, `HttpClient`)
-- **Methods/Variables**: camelCase (e.g., `getVideoUrl`, `videoInstances`)
-- **Constants**: UPPER_SNAKE_CASE (e.g., `USER_AGENT`, `TIMEOUT`)
-- **Interfaces**: PascalCase nouns (e.g., `Metadata`, `VideoStream`)
-
-### Imports
-- Android imports first (sorted alphabetically)
-- Followed by `java.*` imports
-- Followed by third-party imports (e.g., `cc.nnproject.json.*`)
-- Followed by project imports (`io.github.gohoski.notpipe.*`)
-- No wildcard imports
-
-### Formatting
-- Indent: 4 spaces (no tabs)
-- Line length: ~120 characters
-- Opening braces on same line
-- Blank line between methods and between import groups
-
-### Javadoc Comments
-- Classes should have a Javadoc header:
-  ```java
-  /**
-   * Created by [Name] on [Date].
-   * [Description of class purpose]
-   */
-  ```
-- Public methods should have Javadoc documenting parameters and return values
-- No inline comments in method bodies unless absolutely necessary
-
-### Error Handling
-- Use checked exceptions (`IOException`) for network/IO operations
-- Wrap background task exceptions in result objects (see `SearchResult`)
-- Log errors with `e.printStackTrace()` in background threads
-- Show user-friendly errors via `Toast.makeText()`
-- Use `IllegalStateException` for programming errors (e.g., Manager not initialized)
-
-### Memory Management
-- Clear image caches on `onDestroy()` and `onLowMemory()`
-- Call `System.gc()` before opening new activities when appropriate
-
-### API Architecture
-- All API implementations implement capability interfaces (`Metadata`, `VideoStream`)
-- The `Manager` singleton provides random instance selection via capability
-- Use the Manager to get API instances, never instantiate directly in activities
-
-### Network Operations
-- Always use `HttpClient` for HTTP requests
-- Use `HttpRequest.Builder` for building requests with parameters/bodies
-- Run network operations on background threads (see `LegacyTask`)
-- Timeout is defined in `HttpClient.TIMEOUT`
-
-### UI Conventions
-- Activities extend `Activity` (not AppCompatActivity for legacy support)
-- Use `findViewById()` with explicit casts: `(TextView) findViewById(R.id.view)`
-- Use `R.layout.*` for layouts, `R.id.*` for view IDs
-
-### JSON Handling
-- Use the bundled NNJSON library (`cc.nnproject.json.*`)
-- `JSON.getObject(String)` for parsing JSON objects
-- `JSON.getArray(String)` for parsing JSON arrays
-
-### ProGuard
-- Release builds use ProGuard with optimization
-- Configuration in `app/proguard-rules.pro`
-
-## Project Structure
-
-```
-app/src/main/java/io/github/gohoski/notpipe/
-├── api/           # API implementations (Invidious, Yt2009, YtApiLegacy)
-│   ├── Manager.java    # Singleton managing API instances
-│   ├── Metadata.java   # Interface for search/video/comments/popular videos
-│   └── VideoStream.java # Interface for video URL retrieval
-├── data/          # Data models (Video, VideoInfo, Comment)
-├── http/          # HTTP client and utilities
-├── ui/            # UI adapters and custom views
-└── util/          # Utility classes (ImageLoader)
+# Build Debug APK
+./gradlew :app:assembleDebug --no-daemon
 ```
 
-## Important Notes
+There is no Android Emulator or ADB daemon in automated build containers unless explicitly provisioned. Never claim on-device checks passed unless actually executed; mark unrun checks `NOT RUN` or `NOT TESTED`.
 
-- Never modify the `cc.nnproject.json` package - it's a bundled library
-- SSL certificate verification is disabled for compatibility (`SSLDisabler`)
-- The app uses HTTP for most requests to support older Android versions
-- Use `NotPipe.SDK` for getting the SDK version of the device (since SDK_INT doesn't exist on 1.5)
+## Truthfulness & Attribution Rules
+
+1. **Code is the source of truth** for `applicationId`, `versionName`, `versionCode`, `minSdk`, and test counts. Keep docs synchronized with code.
+2. **Truthfulness over polish**: Only report commands and checks actually executed with their observed results.
+3. **Never modify `app/src/main/java/cc/nnproject/json/**`** (bundled MIT library).
+4. **Preserve upstream headers & licenses**: Keep `LICENSE`, `LICENSE-NOTPIPE`, `LICENSE-NNJSON`, and existing author headers (`Gleb`, `Qwen`, `opencode`, `Malek Hassan Ashour`) intact; never use `"All Rights Reserved"` alongside `GPL-3.0`.
+5. **Never commit private keys**: Keep `*.pem`, `*.key`, `*.p8`, `*.jks`, and `*.keystore` untracked.
+
+## Architecture & Conventions
+
+```text
+app/src/main/java/io/github/gohoski/orca/
+├── OrcaApp.java                 # Application init (OrcaApp.SDK), ConfigManager, AuthManager, DB, Manager
+├── MainActivity.java            # Home/Explore feed, Regional Discovery, Search, Subscriptions, Library
+├── VideoActivity.java           # Playback, quality failover, ratings, comments, downloads
+├── ShortsActivity.java          # Vertical portrait Shorts pager & player
+├── ChannelActivity.java         # Channel metadata, For You & sortable Videos tabs
+├── SettingsActivity.java        # 7-category Settings Hub & detail pages
+├── LoginActivity.java           # yt2009 / YtFixer auth with explicit http:// cleartext warning
+├── VideoStorage.java            # App cache dirs, MediaStore.Downloads (API 29+), content:// helpers
+├── VideoContentProvider.java    # Isolated content:// sharing (${applicationId}.videos)
+├── api/                         # Manager failover + Invidious, Yt2009, Piped, TypeType, YtApiLegacy, YtFixer
+├── auth/                        # AuthManager (orca_auth), SubscriptionCache (orca_subs)
+├── config/                      # Config, ConfigManager (orca_config)
+├── data/                        # Video, VideoInfo, ShortVideoItem, Comment, Account, RegionalPreferences
+├── db/                          # OrcaDatabaseHelper, OrcaDatabaseManager (SQLite v2)
+├── discovery/                   # DiscoveryRepository, RecommendationRanker, ShortsDetector
+├── http/                        # HttpClient, HttpRequest, typed exceptions (system CA TLS for HTTPS)
+├── region/                      # RegionDetector (IP geolocation via HTTPS, manual ISO2 override)
+├── ui/                          # Adapters, CountryPickerDialog, custom views
+└── util/                        # InstancesUpdater, InstancesVerifier (ECDSA P-256), LocaleHelper, ImageLoader
+```
+
+### Network, Security & Persistence Guidelines
+
+- **HTTP Client**: Use `HttpClient` and `HttpRequest.Builder` on background threads (`LegacyTask` / executors). HTTPS uses standard system CAs via `res/xml/network_security_config.xml`. Never disable SSL/TLS certificate or hostname verification.
+- **Instance Updates**: Remote updates require HTTPS + detached ECDSA P-256 (`SHA256withECDSA`) verification (`InstancesVerifier`) before parsing or mutating `Config`; bundled `res/raw/default_instances.json` acts as fallback.
+- **Backups & Privacy**: `android:allowBackup="false"` protects `orca_auth` and `orca_subs`. Do not rename existing SharedPreferences keys without migration.
+- **JSON**: Use bundled `cc.nnproject.json` (`JSON.getObject`, `JSON.getArray`).
+- **SDK Checks**: `OrcaApp.SDK` wraps `Build.VERSION.SDK_INT`. Use `4-space` indentation and explicit `findViewById` / standard Java 17 compatible Android APIs (`minSdk 24`).

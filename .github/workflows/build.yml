@@ -200,5 +200,5 @@ jobs:
           else
             gh release create "$TAG" "$APK_FILE" "$SHA_FILE" \
               --title "ORCA ${TAG}" \
-              --notes "ORCA ${TAG} signed Android release built and verified automatically via GitHub Actions.\n\nCopyright © 2026 Malek Hassan Ashour. All Rights Reserved."
+              --notes "ORCA ${TAG} signed Android release built and verified automatically via GitHub Actions.\n\nCopyright © 2026 Malek Hassan Ashour. Licensed under GPL-3.0-only."
           fi

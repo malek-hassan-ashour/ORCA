@@ -104,9 +104,9 @@
     <string name="conversion_">يساعد التحويل إذا كان جهازك لا يدعم H.264. متاح فقط مع خوادم yt2009 و YtAPILegacy.</string>
     <string name="convert_videos">تحويل الفيديوهات</string>
     <string name="video_codec">ترميز الفيديو</string>
-    <string name="setting_footer">ORCA v1.1.0 · GNU GPL v3.0\nCopyright © 2026 Malek Hassan Ashour. All Rights Reserved.\nمبني على notPipe (WTFPL v2) و NNJSON (MIT).</string>
+    <string name="setting_footer">ORCA v1.1.0 · GNU GPL v3.0\nCopyright © 2026 Malek Hassan Ashour. Licensed under GPL-3.0-only.\nمبني على notPipe (WTFPL v2) و NNJSON (MIT).</string>
     <string name="loading">جارٍ التحميل</string>
-    <string name="about_">التطبيق: ORCA\nالمطوّر: Malek Hassan Ashour\nالإصدار: v1.1.0\nالرخصة: GNU General Public License v3.0 (GPL-3.0)\nالأنظمة المدعومة: Android 7.0 – Android 17\n\nCopyright © 2026 Malek Hassan Ashour.\nAll Rights Reserved.\n\nإقرارات الشيفرة والمصادر المفتوحة:\n• مساهمات ORCA الأصلية: مرخّصة تحت رخصة GNU GPL v3.0 (ملف LICENSE).\n• الأساس المُقتبس: مبني على مشروع notPipe المرخّص برخصة WTFPL v2 (ملف LICENSE-NOTPIPE).\n• مكتبة الطرف الثالث: مكتبة NNJSON للمطوّر Arman Jussupgaliyev تحت رخصة MIT (ملف LICENSE-NNJSON والنص أدناه).</string>
+    <string name="about_">التطبيق: ORCA\nالمطوّر: Malek Hassan Ashour\nالإصدار: v1.1.0\nالرخصة: GNU General Public License v3.0 (GPL-3.0)\nالأنظمة المدعومة: Android 7.0 – Android 17\n\nCopyright © 2026 Malek Hassan Ashour. Licensed under GPL-3.0-only.\n\nإقرارات الشيفرة والمصادر المفتوحة:\n• تعديلات ORCA: تطوير Malek Hassan Ashour ومرخّصة تحت رخصة GNU GPL v3.0 (ملف LICENSE).\n• الأساس المُقتبس: مبني على مشروع notPipe المرخّص برخصة WTFPL v2 (ملف LICENSE-NOTPIPE) مع حفظ نسب المؤلفين الأصليين في ترويسات الملفات.\n• مكتبة الطرف الثالث: مكتبة NNJSON للمطوّر Arman Jussupgaliyev تحت رخصة MIT (ملف LICENSE-NNJSON والنص أدناه).</string>
     <string name="dead_instance">الخادم %s غير مستجيب، جارٍ التبديل</string>
     <string name="select_ins">اختر الخادم</string>
     <string name="desc">الوصف</string>
@@ -189,6 +189,9 @@
     <string name="subscription_failed">تعذّر تحديث الاشتراك</string>
     <string name="subscriptions_empty">لا توجد فيديوهات حديثة من اشتراكاتك</string>
     <string name="instance_warn">قد يمتلك هذا الخادم صلاحية الوصول لحسابك. استخدم خوادم تثق بها فقط!</string>
+    <string name="login_http_warning_title">اتصال HTTP غير مشفّر</string>
+    <string name="login_http_warning_message">الخادم المحدد يستخدم http:// بدلاً من https://. قد تكون رموز تسجيل الدخول والجلسة غير مشفّرة أثناء النقل عبر الشبكة. هل تريد المتابعة على أي حال؟</string>
+    <string name="login_http_continue">المتابعة على أي حال</string>
     <string name="not_logged_in">سجّل الدخول لعرض حسابك وسجل المشاهدة</string>
     <string name="tab_home">الرئيسية</string>
     <string name="tab_explore">استكشاف</string>
@@ -280,13 +283,13 @@
     <string name="settings_browse_downloads">عرض التنزيلات المحفوظة</string>
     <string name="settings_instances_list_title">الخوادم الخلفية</string>
     <string name="settings_instances_list_desc">إدارة روابط خوادم Invidious و yt2009 و Piped و TypeType و YtAPILegacy.</string>
-    <string name="settings_privacy_tls_title">أمان النقل (TLS)</string>
-    <string name="settings_privacy_tls_desc">تتحقق اتصالات HTTPS من الشهادات عبر مرجع النظام القياسي دون تعطيل فحص SSL.</string>
+    <string name="settings_privacy_tls_title">أمان النقل والتحديثات</string>
+    <string name="settings_privacy_tls_desc">تتحقق اتصالات HTTPS من الشهادات عبر مرجع النظام القياسي، كما تتطلب تحديثات قائمة الخوادم رابط HTTPS وتوقيع ECDSA P-256. تظل اتصالات HTTP غير المشفّرة مسموحة فقط للخوادم المجتمعية القديمة (مثل yt2009 أو YtAPILegacy) التي لا توفر HTTPS، ويظهر تحذير صريح عند تسجيل الدخول عبر http://.</string>
     <string name="settings_privacy_account_title">جلسة الحساب</string>
     <string name="settings_privacy_account_signed_in">مسجّل الدخول عبر خادم yt2009</string>
     <string name="settings_privacy_account_guest">غير مسجّل الدخول — التصفح بدون حساب</string>
-    <string name="settings_privacy_permissions_title">الصلاحيات وعزل الملفات</string>
-    <string name="settings_privacy_permissions_desc">تقتصر الصلاحيات في أندرويد 10+ على الإنترنت وحالة الشبكة، مع تقييد صلاحية التخزين القديمة بأندرويد 9 وعزل الروابط عبر VideoContentProvider.</string>
+    <string name="settings_privacy_permissions_title">الصلاحيات والنسخ الاحتياطي وعزل الملفات</string>
+    <string name="settings_privacy_permissions_desc">تقتصر الصلاحيات في أندرويد 10+ على الإنترنت وحالة الشبكة، مع تقييد صلاحية التخزين القديمة بأندرويد 9، وتعطيل النسخ الاحتياطي التلقائي (allowBackup=false) لحماية رموز الحساب، وعزل روابط التشغيل عبر VideoContentProvider.</string>
     <string name="settings_storage_cache_usage">مساحة ذاكرة الفيديو المؤقتة</string>
     <string name="settings_storage_downloads_usage">مساحة التنزيلات داخل التطبيق</string>
     <string name="settings_storage_empty">0 ك.ب</string>
@@ -300,9 +303,9 @@
     <string name="about_value_version">v1.1.0</string>
     <string name="about_value_license">GNU General Public License v3.0 (GPL-3.0)</string>
     <string name="about_value_target">Android 7.0 – Android 17</string>
-    <string name="about_copyright_notice">Copyright © 2026 Malek Hassan Ashour. All Rights Reserved.</string>
+    <string name="about_copyright_notice">Copyright © 2026 Malek Hassan Ashour. Licensed under GPL-3.0-only.</string>
     <string name="about_notices_title">إقرارات الشيفرة والمصادر المفتوحة</string>
-    <string name="about_notices_body">• مساهمات ORCA الأصلية: تطوير Malek Hassan Ashour ومرخّصة تحت GNU GPL v3.0 (ملف LICENSE).\n• الأساس المُقتبس: مبني على notPipe المرخّص برخصة WTFPL v2 (ملف LICENSE-NOTPIPE).\n• مكتبة الطرف الثالث: NNJSON (cc.nnproject.json) للمطوّر Arman Jussupgaliyev تحت رخصة MIT (ملف LICENSE-NNJSON).</string>
+    <string name="about_notices_body">• تعديلات ORCA: تطوير Malek Hassan Ashour ومرخّصة تحت GNU GPL v3.0 (ملف LICENSE).\n• الأساس المُقتبس: مبني على notPipe المرخّص برخصة WTFPL v2 (ملف LICENSE-NOTPIPE) مع حفظ نسب المؤلفين الأصليين في ترويسات الملفات.\n• مكتبة الطرف الثالث: NNJSON (cc.nnproject.json) للمطوّر Arman Jussupgaliyev تحت رخصة MIT (ملف LICENSE-NNJSON).</string>
     <string name="about_view_full_notices">عرض نص التراخيص الكامل</string>
 
     <!-- الاكتشاف الإقليمي والاستكشاف -->

@@ -2,27 +2,42 @@
 
 All notable changes to **ORCA** are documented in this file.
 
+## [1.1.0] - 2026-12-16
+
+### Added
+- **ORCA Regional Discovery** (`RegionDetector`, `DiscoveryRepository`, `RecommendationRanker`, `CountryUtils`, `CountryPickerDialog`): automatic country detection on first launch via HTTPS IP geolocation (no GPS permission), manual ISO 3166-1 Alpha-2 selector in Settings that preserves user choice across restarts, category exploration chips, and blended local/regional/global discovery feed.
+- **ORCA Shorts** (`ShortsActivity`, `ShortsDetector`): dedicated vertical portrait Shorts pager (`SCALE_ASPECT_FIT`), strict candidate validation (explicit Shorts flags, `/shorts/` URLs, or targeted queries capped at `<= 180s`), autoplay, next-short preloading, data saver mode, and playback actions.
+- **Local SQLite Persistence (`OrcaDatabaseHelper` v2, `OrcaDatabaseManager`)**: local tables for regional preferences, TTL-bounded video cache, watch history, user interactions (likes/dislikes/shares), and search history, with non-destructive v1 → v2 schema migration.
+- **Signed Remote Instance Verification** (`InstancesVerifier`, `InstancesUpdater`, `res/raw/default_instances.json`, `tools/sign_instances.sh`, `docs/INSTANCE_SIGNING.md`): enforces HTTPS for remote instance-list updates, verifies detached ECDSA P-256 (`SHA256withECDSA`) `.sig` files over exact payload bytes before JSON parsing, enforces monotonic `version`/`timestamp` rollback protection, validates all backend URLs atomically, and bundles a fallback JSON snapshot.
+- **Cleartext Login Warning** (`LoginActivity`): displays an explicit confirmation dialog before transmitting login/polling traffic to any `http://` instance URL.
+- **Expanded Unit & Robolectric Tests (37 `@Test` methods)**: added `InstancesVerifierTest`, `ConfigMigrationTest`, `ManagerFailoverTest`, `OrcaDatabaseTest`, `RegionalDiscoveryTest`, and `ShortsAndRankingTest` alongside expanded `ExampleUnitTest` coverage, plus `docs/MANUAL_QA.md`.
+
+### Changed
+- **Default Remote Instance Feed**: replaced legacy upstream `http://144.31.189.129/notPipe.json` default with owner-hosted HTTPS `https://raw.githubusercontent.com/malek-hassan-ashour/ORCA/main/instances.json` (`Config.DEFAULT_INSTANCES_UPDATE_URL`) and added automatic one-way migration for stored configs pointing to the legacy URL (`ConfigManager`).
+- **Backup & Provider Isolation**: disabled Android backups (`android:allowBackup="false"`) so `orca_auth` tokens and `orca_subs` caches are not backed up; standardized `VideoContentProvider` authority across manifest, code, and tests to `${applicationId}.videos` (`com.malekhassan.orca.videos`).
+- **License & Documentation Alignment**: removed contradictory `"All Rights Reserved"` and `"Independent"` phrasing alongside `GPL-3.0-only`, synchronized `README.md`, `README.ru.md`, `NOTICE`, `AGENTS.md`, `ORCA_REPORT.md`, `.github/workflows/build.yml`, and localized strings with `applicationId "com.malekhassan.orca"` and `v1.1.0` (`versionCode 3`).
+
+## [1.0.1] - 2026-12-14
+
+### Changed
+- Updated Android `applicationId` to `com.malekhassan.orca` (`versionName = "1.0.1"`, `versionCode = 2`) while preserving Java package `namespace "io.github.gohoski.orca"`.
+- Added in-app Arabic / English / System language switching (`LocaleHelper`) and Search bar/autocomplete fixes.
+
 ## [1.0.0] - 2026-12-14
 
 ### Added
-- Independent **ORCA** app identity (`io.github.gohoski.orca`, `versionName = "1.0.0"`, `versionCode = 1`).
-- GNU General Public License v3.0 (`LICENSE`, `GPL-3.0-only`) with preserved upstream `notPipe` WTFPL v2 license (`LICENSE-NOTPIPE`), bundled `NNJSON` MIT license (`LICENSE-NNJSON`), and combined attribution notice (`NOTICE`).
-- Copyright & ownership documentation (`Copyright © 2026 Malek Hassan Ashour. All Rights Reserved.`) across `NOTICE`, `ORCA_REPORT.md`, `CHANGELOG.md`, `README.md`, ORCA-authored Java headers, and the About ORCA experience.
-- Custom **Adaptive Launcher Icon** (`ic_launcher_foreground.xml`, `ic_launcher_background.xml`, `ic_launcher_monochrome.xml`, `ic_launcher_orca.png`, `mipmap-anydpi-v26/*`, 5 legacy density PNG sets `mdpi`–`xxxhdpi`, and updated `main_icon.png` / `ic_actionbar.png` / `img/logo.png`).
-- **ORCA Monochrome Dark Cinematic UI** (`colors.xml`, `styles.xml`, custom drawables/vector icons, Featured Hero banner, Explore category chips, floating pill bottom navigation bar, Library Downloads browser, and dark Player/Channel/Login screens).
-- **Categorized 7-Section Settings Hub & Detail Pages** (`SettingsActivity`, `activity_settings.xml`): General, Playback, Downloads, Network & Services, Privacy & Security, Storage, and About ORCA.
-- Complete **Arabic localization & RTL support** (`res/values-ar/strings.xml`, `res/xml/locales_config.xml`, `android:supportsRtl="true"`, auto-mirrored navigation vectors).
-- Android 7–16+ **Scoped Storage & MediaStore.Downloads** support in `VideoStorage` and `VideoActivity`, plus runtime `WRITE_EXTERNAL_STORAGE` request on Android 7–9.
-- Network Security Configuration (`res/xml/network_security_config.xml`) using standard Android system TLS verification.
-- Modern GitHub Actions CI & Signed Release pipeline (`.github/workflows/build.yml`) with JDK 21, SDK 36, JUnit tests, `apksigner` SHA-256 verification, and tag-based GitHub Releases.
-- 9 JVM JUnit 4 unit tests in `io.github.gohoski.orca.ExampleUnitTest`.
+- **ORCA** branding and codebase adapted from upstream `notPipe` (WTFPL v2) with ORCA modifications licensed under `GPL-3.0-only` (`LICENSE`, `LICENSE-NOTPIPE`, `LICENSE-NNJSON`, `NOTICE`).
+- Custom adaptive launcher icon (`ic_launcher_foreground.xml`, `ic_launcher_background.xml`, `ic_launcher_monochrome.xml`, legacy density PNGs).
+- **Monochrome Dark Cinematic UI** (`colors.xml`, `styles.xml`, Featured Hero banner, dark Player/Channel/Login screens) and 7-section categorized Settings Hub (`SettingsActivity`).
+- **Arabic localization & RTL support** (`res/values-ar/strings.xml`, `res/xml/locales_config.xml`, `android:supportsRtl="true"`).
+- **Scoped Storage & MediaStore.Downloads** support (`VideoStorage`, `VideoActivity`) and `network_security_config.xml` restoring system CA TLS validation for HTTPS.
+- Modern GitHub Actions CI workflow (`.github/workflows/build.yml`) and initial JVM unit tests (`ExampleUnitTest`).
 
 ### Changed
-- Upgraded build system from Gradle 3.3 / AGP 2.3.2 / SDK 29 to **Gradle 9.3.1 / AGP 9.1.1 / JDK 21 / SDK 36** (`minSdk = 24`, `compileSdk = 36`, `targetSdk = 36`).
-- Relocated Java source and test packages from `io.github.gohoski.notpipe` to `io.github.gohoski.orca` while keeping `cc.nnproject.json` untouched and preserving `http://144.31.189.129/notPipe.json`.
-- Replaced `NotPipe` application class with `OrcaApp` and updated SharedPreferences namespaces (`orca_config`, `orca_auth`, `orca_subs`), `VideoContentProvider` authority (`io.github.gohoski.orca.videos`), and HTTP `User-Agent` (`ORCA/1.0.0 (Android)`).
+- Upgraded build toolchain from Gradle 3.3 / AGP 2.3.2 to **Gradle 9.3.1 / AGP 9.1.1 / JDK 21 / SDK 36** (`minSdk = 24`, `compileSdk = 36`, `targetSdk = 36`).
+- Relocated Java source/test packages from `io.github.gohoski.notpipe` to `io.github.gohoski.orca` (keeping `cc.nnproject.json` untouched).
 
 ### Removed
-- Removed insecure `SSLDisabler` (trust-all X509TrustManager / HostnameVerifier).
-- Removed obsolete `AndResGuard` plugin and legacy pre-Android-7 resource qualifiers (`layout-v3`, `layout-v4`, `values-v11`, `values-v14`, `layout-land`).
-- Removed legacy non-existent `android.permission.STORAGE` manifest permission and capped `WRITE_EXTERNAL_STORAGE` at `maxSdkVersion="28"`.
+- Removed insecure trust-all `SSLDisabler`.
+- Removed obsolete `AndResGuard` plugin and legacy pre-Android-7 resource directories (`layout-v3`, `layout-v4`, `values-v11`, `values-v14`, `layout-land`).
+- Capped `WRITE_EXTERNAL_STORAGE` at `maxSdkVersion="28"`.

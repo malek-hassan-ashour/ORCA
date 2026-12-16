@@ -1,7 +1,6 @@
 /*
- * ORCA — Independent Android Video Client
- * Copyright © 2026 Malek Hassan Ashour. All Rights Reserved.
- * SPDX-License-Identifier: GPL-3.0-only
+ * ORCA — Android Video Client
+ * Copyright © 2026 Malek Hassan Ashour. Licensed under GPL-3.0-only.
  */
 package io.github.gohoski.orca;
 

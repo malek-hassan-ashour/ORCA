@@ -1,6 +1,6 @@
 /*
- * ORCA — Independent Android Video Client
- * Copyright © 2026 Malek Hassan Ashour. All Rights Reserved.
+ * ORCA — Android Video Client (based on notPipe)
+ * Copyright © 2026 Malek Hassan Ashour. Licensed under GPL-3.0-only.
  * SPDX-License-Identifier: GPL-3.0-only
  *
  * Adapted from original notPipe application bootstrap (WTFPL v2).
@@ -20,7 +20,7 @@ import io.github.gohoski.orca.util.LocaleHelper;
 
 /**
  * Application entry point for ORCA.
- * Copyright © 2026 Malek Hassan Ashour. All Rights Reserved.
+ * Copyright © 2026 Malek Hassan Ashour. Licensed under GPL-3.0-only.
  * Based on original notPipe architecture.
  */
 public class OrcaApp extends Application {

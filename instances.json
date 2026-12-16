@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "invidious": [],
+  "yt2009": [],
+  "piped": [],
+  "typetype": [],
+  "ytapilegacy": [
+    "http://45.132.96.44:2823"
+  ]
+}
