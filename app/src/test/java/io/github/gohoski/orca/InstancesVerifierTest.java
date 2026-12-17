@@ -209,4 +209,34 @@ public class InstancesVerifierTest {
             // Expected
         }
     }
+
+    @Test
+    public void unsignedFeed_acceptsVersionlessCommunityFeedAndRejectsUnusableOnes() throws Exception {
+        byte[] communityFeed = ("{\"invidious\":[\"http://inv.example:3000\"],"
+                + "\"yt2009\":[\"http://yt.example\"],\"piped\":[],"
+                + "\"typetype\":[],\"ytapilegacy\":[]}").getBytes(StandardCharsets.UTF_8);
+        InstancesVerifier.VerifiedInstancesPayload payload =
+                InstancesVerifier.parseUnsignedFeed(communityFeed, 5L);
+        assertEquals(2, payload.totalInstancesCount());
+        assertFalse(payload.versionDeclared);
+
+        try {
+            InstancesVerifier.parseUnsignedFeed(
+                    ("{\"version\":2,\"invidious\":[],\"yt2009\":[],\"piped\":[],"
+                            + "\"typetype\":[],\"ytapilegacy\":[\"http://45.132.96.44:2823\"]}")
+                            .getBytes(StandardCharsets.UTF_8), 1L);
+            fail("Expected rejection of a feed with no usable backend instances");
+        } catch (InstancesVerifier.VerificationException expected) {
+            // Expected: an empty published list must never wipe working instances
+        }
+
+        try {
+            InstancesVerifier.parseUnsignedFeed(
+                    "{\"version\":1,\"invidious\":[\"http://inv.example:3000\"]}"
+                            .getBytes(StandardCharsets.UTF_8), 4L);
+            fail("Expected rollback rejection for a declared older version");
+        } catch (InstancesVerifier.VerificationException expected) {
+            // Expected
+        }
+    }
 }
