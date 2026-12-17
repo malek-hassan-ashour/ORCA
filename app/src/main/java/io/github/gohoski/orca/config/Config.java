@@ -13,6 +13,13 @@ public class Config {
     public static final String DEFAULT_INSTANCES_UPDATE_URL =
             "https://raw.githubusercontent.com/malek-hassan-ashour/ORCA/main/instances.json";
     public static final String LEGACY_INSTANCES_UPDATE_URL = "http://144.31.189.129/notPipe.json";
+    /**
+     * Upstream community feed (the list notPipe ships and refreshes). Cleartext HTTP, unsigned.
+     * Used only as a fallback when the configured updater URL yields no usable payload.
+     */
+    public static final String FALLBACK_INSTANCES_UPDATE_URL = LEGACY_INSTANCES_UPDATE_URL;
+    /** Instance seeded by older builds when the bundled snapshot could not be read. */
+    public static final String PLACEHOLDER_LEGACY_INSTANCE = "http://45.132.96.44:2823";
     public static final String LANG_SYSTEM = "system";
     public static final String LANG_ENGLISH = "en";
     public static final String LANG_ARABIC = "ar";
@@ -328,7 +335,7 @@ public class Config {
      */
     public void applyDefaults() {
         if (ytApiLegacyInstances.isEmpty()) {
-            ytApiLegacyInstances.add("http://45.132.96.44:2823");
+            ytApiLegacyInstances.add(PLACEHOLDER_LEGACY_INSTANCE);
         }
 
         updateInstancesFromUrl = true;
