@@ -84,9 +84,42 @@ public class ConfigMigrationTest {
         ConfigManager.getInstance().ensureInstancesConfigured();
 
         Config loaded = ConfigManager.getInstance().getConfig();
-        assertFalse(loaded.getYtApiLegacyInstances().isEmpty());
-        assertTrue(loaded.getYtApiLegacyInstances().contains("http://45.132.96.44:2823"));
-        assertTrue(loaded.getInstancesVersion() >= 1L);
+        assertFalse(loaded.getInvidiousInstances().isEmpty());
+        assertFalse(loaded.getInvidiousInstances().contains(Config.PLACEHOLDER_LEGACY_INSTANCE));
+        assertTrue(loaded.getInstancesVersion() >= 2L);
         assertEquals(Config.DEFAULT_INSTANCES_UPDATE_URL, loaded.getInstancesUpdateUrl());
+    }
+
+    @Test
+    public void ensureInstancesConfigured_reseedsInstallThatOnlyHasTheOldPlaceholder() {
+        SharedPreferences prefs = context.getSharedPreferences("orca_config", Context.MODE_PRIVATE);
+        prefs.edit()
+                .putString("ytapilegacy", Config.PLACEHOLDER_LEGACY_INSTANCE)
+                .putBoolean("convert_videos", false)
+                .putLong("instances_version", 1L)
+                .commit();
+
+        ConfigManager.init(context);
+        ConfigManager.getInstance().ensureInstancesConfigured();
+
+        Config loaded = ConfigManager.getInstance().getConfig();
+        assertFalse(loaded.getInvidiousInstances().isEmpty());
+        assertFalse(loaded.getYtApiLegacyInstances().contains(Config.PLACEHOLDER_LEGACY_INSTANCE));
+    }
+
+    @Test
+    public void ensureInstancesConfigured_leavesUserEditedInstancesAlone() {
+        SharedPreferences prefs = context.getSharedPreferences("orca_config", Context.MODE_PRIVATE);
+        prefs.edit()
+                .putString("invidious", "https://my.own.invidious.example")
+                .putBoolean("convert_videos", false)
+                .commit();
+
+        ConfigManager.init(context);
+        ConfigManager.getInstance().ensureInstancesConfigured();
+
+        Config loaded = ConfigManager.getInstance().getConfig();
+        assertEquals(1, loaded.getInvidiousInstances().size());
+        assertEquals("https://my.own.invidious.example", loaded.getInvidiousInstances().get(0));
     }
 }
