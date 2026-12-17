@@ -49,6 +49,7 @@ public class ConfigManager {
     private static final String KEY_SHORTS_PRELOAD_NEXT = "shorts_preload_next";
     private static final String KEY_SHORTS_DATA_SAVER = "shorts_data_saver";
     private static final String KEY_INSTANCES_VERSION = "instances_version";
+    private static final String KEY_INSTANCES_SEED_VERSION = "instances_seed_version";
 
     private static final String SEPARATOR = ";";
 
@@ -227,22 +228,66 @@ public class ConfigManager {
     }
 
     /**
-     * Apply default instances if no instances are configured.
+     * Apply the bundled default instances when the app has nothing usable, and re-apply them once
+     * when a newer bundled snapshot ships, so an install that only ever received the old placeholder
+     * instance picks up the real list on upgrade. A configuration the user has edited is never touched.
      */
     public void ensureInstancesConfigured() {
-        if (config.getInvidiousInstances().isEmpty()
+        boolean empty = areInstanceListsEmpty();
+        boolean placeholderOnly = isLegacyPlaceholderOnly();
+        if (!empty && !placeholderOnly) {
+            return;
+        }
+
+        Config candidate = new Config(config);
+        long seedVersion = loadBundledFallbackSnapshot(candidate);
+        if (seedVersion <= 0L) {
+            // Bundled snapshot unreadable: keep the historical fallback behaviour.
+            if (empty) {
+                config.applyDefaults();
+                saveToPrefs();
+            }
+            return;
+        }
+
+        if (!empty && prefs.getLong(KEY_INSTANCES_SEED_VERSION, 0L) >= seedVersion) {
+            return;
+        }
+
+        config = candidate;
+        config.setInstancesVersion(Math.max(config.getInstancesVersion(), seedVersion));
+        prefs.edit().putLong(KEY_INSTANCES_SEED_VERSION, seedVersion).commit();
+        saveToPrefs();
+    }
+
+    private boolean areInstanceListsEmpty() {
+        return config.getInvidiousInstances().isEmpty()
                 && config.getYt2009Instances().isEmpty()
                 && config.getPipedInstances().isEmpty()
                 && config.getYtApiLegacyInstances().isEmpty()
-                && config.getTypeTypeInstances().isEmpty()) {
-            config.applyDefaults();
-            loadBundledFallbackSnapshot(config);
-            saveToPrefs();
-        }
+                && config.getTypeTypeInstances().isEmpty();
     }
 
-    private void loadBundledFallbackSnapshot(Config target) {
-        if (appContext == null) return;
+    /**
+     * True when the only configured instance is the dead placeholder that older builds seeded,
+     * which means the user never entered instances of their own and nothing is lost by reseeding.
+     */
+    private boolean isLegacyPlaceholderOnly() {
+        return config.getInvidiousInstances().isEmpty()
+                && config.getYt2009Instances().isEmpty()
+                && config.getPipedInstances().isEmpty()
+                && config.getTypeTypeInstances().isEmpty()
+                && config.getYtApiLegacyInstances().size() == 1
+                && Config.PLACEHOLDER_LEGACY_INSTANCE.equals(config.getYtApiLegacyInstances().get(0));
+    }
+
+    /**
+     * Loads the bundled snapshot into the target config.
+     *
+     * @return the bundled snapshot version, or 0 when the snapshot could not be read or parsed.
+     */
+    private long loadBundledFallbackSnapshot(Config target) {
+        if (appContext == null) return 0L;
         InputStream in = null;
         try {
             in = appContext.getResources().openRawResource(R.raw.default_instances);
@@ -260,8 +305,10 @@ public class ConfigManager {
             target.setTypeTypeInstances(fallback.typetype);
             target.setYtApiLegacyInstances(fallback.ytapilegacy);
             target.setInstancesVersion(fallback.version);
+            return fallback.version;
         } catch (Exception ignored) {
             // Keep Config.applyDefaults() fallback if raw resource cannot be read
+            return 0L;
         } finally {
             if (in != null) {
                 try { in.close(); } catch (Exception ignored) {}
