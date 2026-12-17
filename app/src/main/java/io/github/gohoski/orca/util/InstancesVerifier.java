@@ -51,6 +51,7 @@ public final class InstancesVerifier {
 
     public static class VerifiedInstancesPayload {
         public final long version;
+        public final boolean versionDeclared;
         public final List<String> invidious;
         public final List<String> yt2009;
         public final List<String> piped;
@@ -64,7 +65,19 @@ public final class InstancesVerifier {
                 List<String> piped,
                 List<String> typetype,
                 List<String> ytapilegacy) {
+            this(version, true, invidious, yt2009, piped, typetype, ytapilegacy);
+        }
+
+        public VerifiedInstancesPayload(
+                long version,
+                boolean versionDeclared,
+                List<String> invidious,
+                List<String> yt2009,
+                List<String> piped,
+                List<String> typetype,
+                List<String> ytapilegacy) {
             this.version = version;
+            this.versionDeclared = versionDeclared;
             this.invidious = invidious;
             this.yt2009 = yt2009;
             this.piped = piped;
@@ -96,9 +109,18 @@ public final class InstancesVerifier {
     }
 
     /**
-     * Validates that the updater URL uses HTTPS only, has a valid host, and contains no whitespace.
+     * Validates that the user-configured updater URL uses HTTPS only, has a valid host, and contains no whitespace.
      */
     public static String validateUpdaterUrl(String url) throws VerificationException {
+        return validateFeedUrl(url, true);
+    }
+
+    /**
+     * Validates a feed URL. The user-configured updater URL must use HTTPS. The compiled-in upstream
+     * community fallback feed only serves cleartext HTTP, so it is validated with requireHttps = false;
+     * host, length and character checks still apply.
+     */
+    public static String validateFeedUrl(String url, boolean requireHttps) throws VerificationException {
         if (url == null) {
             throw new VerificationException("Updater URL is missing");
         }
@@ -110,12 +132,27 @@ public final class InstancesVerifier {
             throw new VerificationException("Updater URL contains invalid characters");
         }
         String lower = trimmed.toLowerCase(Locale.US);
-        if (!lower.startsWith("https://")) {
+        if (!lower.startsWith("https://") && !lower.startsWith("http://")) {
+            throw new VerificationException("Instance updater URL must use HTTP or HTTPS");
+        }
+        if (requireHttps && !lower.startsWith("https://")) {
             throw new VerificationException("Instance updater URL must use HTTPS");
         }
         try {
             URI uri = URI.create(trimmed);
-            if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null || uri.getHost().trim().length() == 0) {
+            String scheme = uri.getScheme();
+            if (scheme == null) {
+                throw new VerificationException("Updater URL host is invalid");
+            }
+            boolean https = "https".equalsIgnoreCase(scheme);
+            boolean http = "http".equalsIgnoreCase(scheme);
+            if (!https && !http) {
+                throw new VerificationException("Unsupported updater URL scheme");
+            }
+            if (requireHttps && !https) {
+                throw new VerificationException("Instance updater URL must use HTTPS");
+            }
+            if (uri.getHost() == null || uri.getHost().trim().length() == 0) {
                 throw new VerificationException("Updater URL host is invalid");
             }
             return trimmed;
@@ -130,7 +167,14 @@ public final class InstancesVerifier {
      * Builds the detached signature URL for a validated updater URL (<url>.sig).
      */
     public static String buildSignatureUrl(String updaterUrl) throws VerificationException {
-        String valid = validateUpdaterUrl(updaterUrl);
+        return buildSignatureUrl(updaterUrl, true);
+    }
+
+    /**
+     * Builds the detached signature URL for a feed URL validated with the given HTTPS requirement.
+     */
+    public static String buildSignatureUrl(String updaterUrl, boolean requireHttps) throws VerificationException {
+        String valid = validateFeedUrl(updaterUrl, requireHttps);
         int queryIdx = valid.indexOf('?');
         if (queryIdx >= 0) {
             return valid.substring(0, queryIdx) + ".sig" + valid.substring(queryIdx);
@@ -251,6 +295,32 @@ public final class InstancesVerifier {
     }
 
     /**
+     * Parses an unsigned instance feed. Used for community feeds that publish no detached .sig
+     * (the upstream notPipe feed carries none). The payload still gets full URL/schema validation,
+     * and a payload that carries a version older than the one already applied is rejected.
+     * A feed with no usable Invidious/yt2009/Piped/TypeType entries is rejected so that an empty
+     * published list can never wipe the instances the app is already using.
+     */
+    public static VerifiedInstancesPayload parseUnsignedFeed(byte[] jsonBytes, long currentVersion)
+            throws VerificationException {
+        if (jsonBytes == null || jsonBytes.length == 0) {
+            throw new VerificationException("Empty instance list response");
+        }
+        String jsonString = new String(jsonBytes, StandardCharsets.UTF_8);
+        VerifiedInstancesPayload payload = parseAndValidateJson(jsonString, 0L, false);
+        if (payload.invidious.isEmpty() && payload.yt2009.isEmpty()
+                && payload.piped.isEmpty() && payload.typetype.isEmpty()) {
+            throw new VerificationException("Feed contains no usable backend instances");
+        }
+        if (payload.versionDeclared && payload.version > 0L && currentVersion > 0L
+                && payload.version < currentVersion) {
+            throw new VerificationException("Rejected older instance list version ("
+                    + payload.version + " < " + currentVersion + ")");
+        }
+        return payload;
+    }
+
+    /**
      * Parses a trusted local bundled JSON snapshot (res/raw/default_instances.json).
      */
     public static VerifiedInstancesPayload parseBundledFallback(String jsonString) throws VerificationException {
@@ -267,10 +337,13 @@ public final class InstancesVerifier {
         try {
             JSONObject obj = JSON.getObject(jsonString);
             long payloadVersion = 0L;
+            boolean versionDeclared = false;
             if (obj.has("version")) {
                 payloadVersion = obj.getLong("version", 0L);
+                versionDeclared = true;
             } else if (obj.has("timestamp")) {
                 payloadVersion = obj.getLong("timestamp", 0L);
+                versionDeclared = true;
             }
             if (enforceRollbackCheck) {
                 if (payloadVersion <= 0L) {
@@ -290,7 +363,7 @@ public final class InstancesVerifier {
             List<String> ytapilegacy = extractValidatedList(obj, "ytapilegacy", false, false);
 
             VerifiedInstancesPayload payload = new VerifiedInstancesPayload(
-                    payloadVersion, invidious, yt2009, piped, typetype, ytapilegacy);
+                    payloadVersion, versionDeclared, invidious, yt2009, piped, typetype, ytapilegacy);
             if (payload.totalInstancesCount() == 0) {
                 throw new VerificationException("Verified payload contains zero usable instances");
             }
