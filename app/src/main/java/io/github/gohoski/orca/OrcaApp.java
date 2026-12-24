@@ -45,6 +45,7 @@ public class OrcaApp extends Application {
         ConfigManager.init(this);
         ConfigManager.getInstance().ensureInstancesConfigured();
         OrcaDatabaseManager.init(this);
+        OrcaDatabaseManager.getInstance().reconcileInterruptedDownloadsAsync();
         AuthManager.init(this);
         Manager.init();
     }

@@ -17,13 +17,15 @@ import android.database.sqlite.SQLiteOpenHelper;
  */
 public class OrcaDatabaseHelper extends SQLiteOpenHelper {
     public static final String DATABASE_NAME = "orca_discovery.db";
-    public static final int DATABASE_VERSION = 2;
+    public static final int DATABASE_VERSION = 3;
 
     public static final String TABLE_REGIONAL_PREFS = "regional_preferences";
     public static final String TABLE_VIDEO_CACHE = "video_cache";
     public static final String TABLE_WATCH_HISTORY = "watch_history";
     public static final String TABLE_USER_INTERACTIONS = "user_interactions";
     public static final String TABLE_SEARCH_HISTORY = "search_history";
+    public static final String TABLE_LOCAL_SUBSCRIPTIONS = "local_subscriptions";
+    public static final String TABLE_DOWNLOADS = "downloads";
 
     public OrcaDatabaseHelper(Context context) {
         this(context, DATABASE_NAME);
@@ -37,12 +39,16 @@ public class OrcaDatabaseHelper extends SQLiteOpenHelper {
     public void onCreate(SQLiteDatabase db) {
         createSchemaV1(db);
         applyV2Upgrade(db);
+        applyV3Upgrade(db);
     }
 
     @Override
     public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
         if (oldVersion < 2) {
             applyV2Upgrade(db);
+        }
+        if (oldVersion < 3) {
+            applyV3Upgrade(db);
         }
     }
 
@@ -121,6 +127,54 @@ public class OrcaDatabaseHelper extends SQLiteOpenHelper {
                 + "ON " + TABLE_USER_INTERACTIONS + " (interaction_type, created_at DESC)");
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_search_history_time "
                 + "ON " + TABLE_SEARCH_HISTORY + " (searched_at DESC)");
+    }
+
+    /**
+     * Public so automated migration tests can construct a v2 schema directly and verify v2 -> v3 upgrade.
+     */
+    public static void createSchemaV2(SQLiteDatabase db) {
+        createSchemaV1(db);
+        applyV2Upgrade(db);
+    }
+
+    private static void applyV3Upgrade(SQLiteDatabase db) {
+        addColumnIfMissing(db, TABLE_WATCH_HISTORY, "position_ms", "INTEGER NOT NULL DEFAULT 0");
+        addColumnIfMissing(db, TABLE_WATCH_HISTORY, "duration_ms", "INTEGER NOT NULL DEFAULT 0");
+
+        db.execSQL("CREATE TABLE IF NOT EXISTS " + TABLE_LOCAL_SUBSCRIPTIONS + " ("
+                + "channel_id TEXT PRIMARY KEY, "
+                + "channel_name TEXT NOT NULL, "
+                + "avatar_url TEXT, "
+                + "subscriber_count INTEGER NOT NULL DEFAULT -1, "
+                + "subscribed_at INTEGER NOT NULL"
+                + ")");
+
+        db.execSQL("CREATE TABLE IF NOT EXISTS " + TABLE_DOWNLOADS + " ("
+                + "download_id TEXT PRIMARY KEY, "
+                + "video_id TEXT NOT NULL, "
+                + "title TEXT NOT NULL, "
+                + "thumbnail TEXT, "
+                + "duration TEXT, "
+                + "quality TEXT, "
+                + "source_host TEXT, "
+                + "source_url TEXT, "
+                + "file_path TEXT, "
+                + "media_store_uri TEXT, "
+                + "storage_kind TEXT NOT NULL DEFAULT 'internal_app', "
+                + "state TEXT NOT NULL DEFAULT 'QUEUED', "
+                + "bytes_downloaded INTEGER NOT NULL DEFAULT 0, "
+                + "total_bytes INTEGER NOT NULL DEFAULT -1, "
+                + "error_message TEXT, "
+                + "created_at INTEGER NOT NULL, "
+                + "updated_at INTEGER NOT NULL"
+                + ")");
+
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_local_subs_time "
+                + "ON " + TABLE_LOCAL_SUBSCRIPTIONS + " (subscribed_at DESC)");
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_downloads_state_time "
+                + "ON " + TABLE_DOWNLOADS + " (state, updated_at DESC)");
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_downloads_video_id "
+                + "ON " + TABLE_DOWNLOADS + " (video_id)");
     }
 
     private static void addColumnIfMissing(SQLiteDatabase db, String table, String column, String definition) {

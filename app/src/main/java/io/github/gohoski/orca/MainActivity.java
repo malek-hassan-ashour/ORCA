@@ -46,10 +46,12 @@ import io.github.gohoski.orca.config.Config;
 import io.github.gohoski.orca.config.ConfigManager;
 import io.github.gohoski.orca.data.Account;
 import io.github.gohoski.orca.data.ChannelInfo;
+import io.github.gohoski.orca.data.LocalSubscription;
 import io.github.gohoski.orca.data.RegionalPreferences;
 import io.github.gohoski.orca.data.VideoInfo;
 import io.github.gohoski.orca.db.OrcaDatabaseManager;
 import io.github.gohoski.orca.discovery.DiscoveryRepository;
+import io.github.gohoski.orca.discovery.FeedPaginator;
 import io.github.gohoski.orca.region.RegionDetector;
 import io.github.gohoski.orca.ui.AutoCompleteAdapter;
 import io.github.gohoski.orca.ui.VideoAdapter;
@@ -115,6 +117,12 @@ public class MainActivity extends Activity implements InstancesUpdater.OnInstanc
     private String homeCountryName;
     private String lastLoadedCountryCode;
     private boolean popularTaskRunning = false;
+    private final FeedPaginator homePaginator = new FeedPaginator();
+    private TextView homeFooterView;
+    private List<LocalSubscription> localSubscriptions = new ArrayList<LocalSubscription>();
+    private List<VideoInfo> localSubFeedVideos = new ArrayList<VideoInfo>();
+    private boolean localSubFeedLoaded = false;
+    private boolean localSubFeedLoading = false;
 
     private ChannelInfo authChannel;
     private boolean authChannelLoaded = false;
@@ -238,10 +246,58 @@ public class MainActivity extends Activity implements InstancesUpdater.OnInstanc
             ListView lv = (ListView) listView;
             View headerView = getLayoutInflater().inflate(R.layout.header_search, lv, false);
             lv.addHeaderView(headerView, null, false);
+            homeFooterView = new TextView(this);
+            int pad = (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 14f, getResources().getDisplayMetrics());
+            homeFooterView.setPadding(pad, pad, pad, pad * 6);
+            homeFooterView.setGravity(Gravity.CENTER);
+            homeFooterView.setTextColor(getResources().getColor(R.color.orca_text_muted));
+            homeFooterView.setTextSize(12);
+            homeFooterView.setVisibility(View.GONE);
+            lv.addFooterView(homeFooterView, null, false);
             lv.setItemsCanFocus(true);
             bindHomeHeaderViews(headerView);
         } else {
             bindHomeHeaderViews(findViewById(R.id.home));
+        }
+        if (listView != null) {
+            listView.setOnScrollListener(new AbsListView.OnScrollListener() {
+                @Override
+                public void onScrollStateChanged(AbsListView view, int scrollState) {}
+
+                @Override
+                public void onScroll(AbsListView view, int firstVisibleItem, int visibleItemCount, int totalItemCount) {
+                    if (!isSearchMode && !isRecommendations
+                            && homePaginator.shouldLoadMore(firstVisibleItem, visibleItemCount, totalItemCount, 4)) {
+                        homePaginator.setLoading(true);
+                        updateHomeFooter(R.string.feed_loading_more, true);
+                        new LoadMoreHomeTask(homePaginator.getCurrentPage() + 1).execute();
+                    }
+                }
+            });
+        }
+        View homeRetryBtn = findViewById(R.id.btn_home_retry);
+        if (homeRetryBtn != null) {
+            homeRetryBtn.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    View noPopularView = findViewById(R.id.no_popular);
+                    if (noPopularView != null) noPopularView.setVisibility(View.GONE);
+                    View loadingView = findViewById(R.id.loading);
+                    if (loadingView != null) loadingView.setVisibility(View.VISIBLE);
+                    homePaginator.reset();
+                    new PopularTask().execute();
+                }
+            });
+        }
+        View localSubsRefresh = findViewById(R.id.btn_local_subs_refresh);
+        if (localSubsRefresh != null) {
+            localSubsRefresh.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    localSubFeedLoaded = false;
+                    loadLocalSubscriptionsFeed(true);
+                }
+            });
         }
         ensureHomeAdapter();
         updateHomeRegionBadge(RegionDetector.getActivePreferences());
@@ -1055,17 +1111,50 @@ public class MainActivity extends Activity implements InstancesUpdater.OnInstanc
      */
     private void updateSubscriptionsUI() {
         boolean loggedIn = isLoggedIn();
+        refreshLocalSubscriptionsStrip();
+        boolean hasLocalSubs = localSubscriptions != null && !localSubscriptions.isEmpty();
+
         View subHint = findViewById(R.id.subscriptions_hint);
         View subLoading = findViewById(R.id.subscriptions_loading);
         View subEmpty = findViewById(R.id.subscriptions_empty);
-        if (subHint != null)
-            subHint.setVisibility(loggedIn ? View.GONE : View.VISIBLE);
+        View localEmpty = findViewById(R.id.local_subs_empty);
+        if (localEmpty != null) {
+            localEmpty.setVisibility(hasLocalSubs ? View.GONE : View.VISIBLE);
+        }
+
         if (!loggedIn) {
             if (channelsHeader != null) channelsHeader.setVisibility(View.GONE);
-            if (subLoading != null) subLoading.setVisibility(View.GONE);
-            if (subEmpty != null) subEmpty.setVisibility(View.GONE);
-            if (subscriptionsListView != null) subscriptionsListView.setVisibility(View.GONE);
+            if (subHint != null) subHint.setVisibility(View.GONE);
+            if (subLoading != null) subLoading.setVisibility(localSubFeedLoading ? View.VISIBLE : View.GONE);
+            boolean hasLocalVideos = localSubFeedVideos != null && !localSubFeedVideos.isEmpty();
+            if (subscriptionsListView != null) {
+                subscriptionsListView.setVisibility(hasLocalVideos && !localSubFeedLoading ? View.VISIBLE : View.GONE);
+                if (hasLocalVideos) {
+                    subscriptionsAdapter = new VideoAdapter(MainActivity.this, R.layout.item_video, localSubFeedVideos);
+                    subscriptionsListView.setAdapter(subscriptionsAdapter);
+                    subscriptionsListView.setOnItemClickListener(new AdapterView.OnItemClickListener() {
+                        @Override
+                        public void onItemClick(AdapterView<?> parent, View view, int position, long id) {
+                            if (position >= 0 && position < localSubFeedVideos.size()) {
+                                Intent intent = new Intent(MainActivity.this, VideoActivity.class);
+                                intent.putExtra("ID", localSubFeedVideos.get(position).id);
+                                startActivity(intent);
+                            }
+                        }
+                    });
+                }
+            }
+            if (subEmpty != null) {
+                if (subEmpty instanceof TextView) {
+                    ((TextView) subEmpty).setText(R.string.subs_feed_empty);
+                }
+                subEmpty.setVisibility(hasLocalSubs && !localSubFeedLoading && !hasLocalVideos ? View.VISIBLE : View.GONE);
+            }
             return;
+        }
+        if (subHint != null) subHint.setVisibility(View.GONE);
+        if (subEmpty instanceof TextView) {
+            ((TextView) subEmpty).setText(R.string.subscriptions_empty);
         }
         boolean hasChannels = channelsLoaded && subscribedChannels != null && !subscribedChannels.isEmpty();
         if (channelsHeader != null)
@@ -1082,6 +1171,123 @@ public class MainActivity extends Activity implements InstancesUpdater.OnInstanc
             subEmpty.setVisibility(showEmpty ? View.VISIBLE : View.GONE);
     }
 
+    private void refreshLocalSubscriptionsStrip() {
+        if (!OrcaDatabaseManager.isInitialized()) return;
+        localSubscriptions = OrcaDatabaseManager.getInstance().getLocalSubscriptions();
+        LinearLayout strip = (LinearLayout) findViewById(R.id.local_subs_strip);
+        if (strip == null) return;
+        strip.removeAllViews();
+        int pad = (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 8f, getResources().getDisplayMetrics());
+        int avatarSize = (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 48f, getResources().getDisplayMetrics());
+        for (int i = 0; i < localSubscriptions.size(); i++) {
+            final LocalSubscription sub = localSubscriptions.get(i);
+            LinearLayout card = new LinearLayout(this);
+            card.setOrientation(LinearLayout.VERTICAL);
+            card.setGravity(Gravity.CENTER_HORIZONTAL);
+            card.setPadding(pad, pad / 2, pad, pad / 2);
+            card.setMinimumWidth(avatarSize + pad * 2);
+            card.setClickable(true);
+            card.setBackgroundResource(android.R.color.transparent);
+
+            ImageView avatar = new ImageView(this);
+            LinearLayout.LayoutParams imgLp = new LinearLayout.LayoutParams(avatarSize, avatarSize);
+            avatar.setLayoutParams(imgLp);
+            avatar.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            avatar.setBackgroundResource(R.drawable.bg_orca_card);
+            avatar.setContentDescription(sub.channelName);
+            if (sub.avatarUrl != null && sub.avatarUrl.length() > 0) {
+                ImageLoader.loadImage(sub.avatarUrl, avatar, false);
+            } else {
+                avatar.setImageResource(R.drawable.ic_orca_library);
+            }
+            card.addView(avatar);
+
+            TextView label = new TextView(this);
+            label.setText(sub.channelName);
+            label.setTextColor(getResources().getColor(R.color.orca_text_secondary));
+            label.setTextSize(11);
+            label.setMaxWidth(avatarSize + pad * 2);
+            label.setSingleLine(true);
+            label.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            label.setGravity(Gravity.CENTER);
+            card.addView(label);
+
+            card.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    Intent intent = new Intent(MainActivity.this, ChannelActivity.class);
+                    intent.putExtra("ID", sub.channelId);
+                    startActivity(intent);
+                }
+            });
+            strip.addView(card);
+        }
+    }
+
+    private void loadLocalSubscriptionsFeed(boolean force) {
+        if (!OrcaDatabaseManager.isInitialized()) return;
+        localSubscriptions = OrcaDatabaseManager.getInstance().getLocalSubscriptions();
+        if (localSubscriptions.isEmpty()) {
+            localSubFeedVideos.clear();
+            localSubFeedLoaded = true;
+            updateSubscriptionsUI();
+            return;
+        }
+        if (localSubFeedLoading || (localSubFeedLoaded && !force)) {
+            updateSubscriptionsUI();
+            return;
+        }
+        if (subscriptionsListView == null) {
+            try {
+                subscriptionsListView = (ListView) findViewById(R.id.subscriptions_list);
+            } catch (Exception ignored) {}
+        }
+        localSubFeedLoading = true;
+        updateSubscriptionsUI();
+        final List<LocalSubscription> snapshot = new ArrayList<LocalSubscription>(localSubscriptions);
+        new LegacyTask<Void, Void, List<VideoInfo>>() {
+            @Override
+            protected List<VideoInfo> doInBackground(Void... params) {
+                List<VideoInfo> collected = new ArrayList<VideoInfo>();
+                java.util.Set<String> seen = new java.util.HashSet<String>();
+                int maxChannels = Math.min(snapshot.size(), 6);
+                for (int i = 0; i < maxChannels; i++) {
+                    LocalSubscription sub = snapshot.get(i);
+                    try {
+                        List<VideoInfo> vids = Manager.getInstance().getMetadata().getChannelVideos(sub.channelId, 0);
+                        if (vids != null) {
+                            int limit = Math.min(vids.size(), 4);
+                            for (int j = 0; j < limit; j++) {
+                                VideoInfo v = vids.get(j);
+                                if (v != null && v.id != null && seen.add(v.id)) {
+                                    collected.add(v);
+                                }
+                            }
+                        }
+                    } catch (Exception ignored) {}
+                }
+                java.util.Collections.sort(collected, new java.util.Comparator<VideoInfo>() {
+                    @Override
+                    public int compare(VideoInfo a, VideoInfo b) {
+                        long ta = a.publishedAt != null ? a.publishedAt.getTime() : 0L;
+                        long tb = b.publishedAt != null ? b.publishedAt.getTime() : 0L;
+                        return Long.compare(tb, ta);
+                    }
+                });
+                return collected;
+            }
+
+            @Override
+            protected void onPostExecute(List<VideoInfo> result) {
+                localSubFeedLoading = false;
+                localSubFeedLoaded = true;
+                if (isDestroyedFlag) return;
+                localSubFeedVideos = result != null ? result : new ArrayList<VideoInfo>();
+                updateSubscriptionsUI();
+            }
+        }.execute();
+    }
+
     /**
      * Loads the subscriptions feed on demand, i.e. only when the user opens
      * the Subscriptions tab. Shows cached data when already loaded and ignores
@@ -1089,7 +1295,7 @@ public class MainActivity extends Activity implements InstancesUpdater.OnInstanc
      */
     private void loadSubscriptions() {
         if (!isLoggedIn()) {
-            updateSubscriptionsUI();
+            loadLocalSubscriptionsFeed(false);
             return;
         }
         if (subscriptionsLoaded && subscriptionVideos != null) {
@@ -1656,7 +1862,7 @@ public class MainActivity extends Activity implements InstancesUpdater.OnInstanc
             rowDownloads.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
-                    showDownloadsCollectionDialog();
+                    startActivity(new Intent(MainActivity.this, DownloadsActivity.class));
                 }
             });
         }
@@ -2114,7 +2320,9 @@ public class MainActivity extends Activity implements InstancesUpdater.OnInstanc
                     if (noPopularView != null) noPopularView.setVisibility(View.VISIBLE);
                 } else {
                     if (noPopularView != null) noPopularView.setVisibility(View.GONE);
-                    videos = result.videos;
+                    homePaginator.reset();
+                    homePaginator.appendPage(result.videos, 1, "", !result.isRecommendations);
+                    videos = new ArrayList<VideoInfo>(homePaginator.getItems());
                     isRecommendations = result.isRecommendations;
                     homeUsedRegional = result.usedRegional;
                     if (result.countryCode != null) {
@@ -2128,10 +2336,60 @@ public class MainActivity extends Activity implements InstancesUpdater.OnInstanc
                         setAdapterForView(listView, adapter);
                     }
                     updateFeaturedHero();
+                    updateHomeFooter(0, false);
                     if (homeRegionText != null && homeCountryCode != null && homeCountryName != null) {
                         homeRegionText.setText(getString(R.string.region_badge_format, homeCountryName, homeCountryCode));
                     }
                 }
+            }
+        }
+    }
+
+    private void updateHomeFooter(int textRes, boolean visible) {
+        if (homeFooterView == null) return;
+        if (visible && textRes != 0) {
+            homeFooterView.setText(textRes);
+            homeFooterView.setVisibility(View.VISIBLE);
+        } else {
+            homeFooterView.setVisibility(View.GONE);
+        }
+    }
+
+    private class LoadMoreHomeTask extends LegacyTask<Void, Void, List<VideoInfo>> {
+        private final int targetPage;
+
+        LoadMoreHomeTask(int targetPage) {
+            this.targetPage = targetPage;
+        }
+
+        @Override
+        protected List<VideoInfo> doInBackground(Void... params) {
+            try {
+                return DiscoveryRepository.loadHomeDiscoveryPage(targetPage);
+            } catch (Exception e) {
+                return new ArrayList<VideoInfo>();
+            }
+        }
+
+        @Override
+        protected void onPostExecute(List<VideoInfo> batch) {
+            if (isDestroyedFlag || isSearchMode) {
+                homePaginator.setLoading(false);
+                return;
+            }
+            List<VideoInfo> filtered = filterShorts(batch, config.isHideShortsRecommendations());
+            int added = homePaginator.appendPage(filtered, targetPage, "", filtered != null && !filtered.isEmpty());
+            if (added > 0 && videos != null) {
+                videos.clear();
+                videos.addAll(homePaginator.getItems());
+                if (adapter != null) {
+                    adapter.notifyDataSetChanged();
+                }
+            }
+            if (!homePaginator.hasMore()) {
+                updateHomeFooter(R.string.feed_end_reached, true);
+            } else {
+                updateHomeFooter(0, false);
             }
         }
     }

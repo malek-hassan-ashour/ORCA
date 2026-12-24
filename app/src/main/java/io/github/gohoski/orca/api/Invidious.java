@@ -113,21 +113,84 @@ class Invidious implements Metadata, VideoStream, RegionalMetadata {
                     j.getString("author"), null, j.getString("authorId"), Utils.formatDuration(j.getInt("lengthSeconds")),
                     Utils.parseTextCount(j.getString("viewCountText")), published));
         }
+        JSONArray formatStreams = json.getNullableArray("formatStreams");
+        String streamUrl = Utils.parseUrl(baseUrl, selectBestFormatStream(formatStreams, "360"));
         return new Video(id, json.getString("title"),
                 Utils.parseUrl(baseUrl, json.getArray("videoThumbnails").getObject(VIDEO_THUMB).getString("url")), json.getString("author"),
                 Utils.parseUrl(baseUrl + "/ggpht", json.getArray("authorThumbnails").getObject(AUTHOR_THUMB).getString("url")),
                 json.getString("authorId"), json.getInt("lengthSeconds"), json.getLong("viewCount"),
                 new Date(json.getLong("published") * 1000L), json.getString("description"), json.getInt("likeCount"),
                 (int)Utils.parseTextCount(json.getString("subCountText")),
-                Utils.parseUrl(baseUrl, json.getArray("formatStreams").getObject(0).getString("url")), related, null);
+                streamUrl, related, null);
     }
 
-    @Override public String getVideoUrl(String id, String ignored, int ignored2) throws IOException {
-        //Invidious can provide a combined stream only in 360p, so we ignore the quality variable
-        //Invidious will be disabled for non-360p via the Manager
-        HttpRequest req = new HttpRequest(baseUrl, "/api/v1/videos/"+id+"?local=true");
-        JSONObject json = JSON.getObject(HttpClient.executeToString(req));
-        return Utils.parseUrl(baseUrl, json.getArray("formatStreams").getObject(0).getString("url"));
+    @Override public String getVideoUrl(String id, String quality, int timeout) throws IOException {
+        HttpRequest req = new HttpRequest(baseUrl, "/api/v1/videos/" + id + "?local=true");
+        String body = timeout > 0
+                ? HttpClient.executeToString(req, timeout)
+                : HttpClient.executeToString(req);
+        JSONObject json = JSON.getObject(body);
+        try {
+            String error = json.getString("error", "");
+            if (error.length() > 0) {
+                if (!Utils.isYouTubeBlockingError(error)) {
+                    throw new ContentUnavailableException(error);
+                }
+                throw new IOException(error);
+            }
+        } catch (JSONException ignored) {}
+        JSONArray formatStreams = json.getNullableArray("formatStreams");
+        return Utils.parseUrl(baseUrl, selectBestFormatStream(formatStreams, quality));
+    }
+
+    /**
+     * Selects the best combined MP4 stream from Invidious's formatStreams array.
+     */
+    static String selectBestFormatStream(JSONArray formatStreams, String preferredQuality) throws IOException {
+        if (formatStreams == null || formatStreams.isEmpty()) {
+            throw new IOException("No format streams returned by Invidious instance");
+        }
+        String target = preferredQuality != null ? preferredQuality.replace("p", "").trim() : "360";
+        String exactMp4 = null;
+        String anyMp4 = null;
+        String firstValid = null;
+
+        for (int i = 0; i < formatStreams.size(); i++) {
+            JSONObject stream;
+            try {
+                stream = formatStreams.getObject(i);
+            } catch (Exception ignored) {
+                continue;
+            }
+            if (stream == null) continue;
+            String url = stream.getString("url", "");
+            if (url == null || url.trim().length() == 0) continue;
+
+            if (firstValid == null) {
+                firstValid = url;
+            }
+            String type = stream.getString("type", "");
+            String container = stream.getString("container", "");
+            String qualityLabel = stream.getString("qualityLabel", "");
+            boolean isMp4 = "mp4".equalsIgnoreCase(container)
+                    || (type != null && type.toLowerCase(java.util.Locale.US).contains("video/mp4"));
+            boolean matches = qualityLabel != null
+                    && target.length() > 0
+                    && qualityLabel.startsWith(target);
+
+            if (isMp4 && matches) {
+                exactMp4 = url;
+                break;
+            }
+            if (isMp4 && anyMp4 == null) {
+                anyMp4 = url;
+            }
+        }
+
+        if (exactMp4 != null) return exactMp4;
+        if (anyMp4 != null) return anyMp4;
+        if (firstValid != null) return firstValid;
+        throw new IOException("No valid stream URL returned by Invidious instance");
     }
 
     @Override public List<Comment> getComments(String id) throws IOException {
@@ -246,6 +309,31 @@ class Invidious implements Metadata, VideoStream, RegionalMetadata {
         return videos;
     }
 
+    @Override
+    public io.github.gohoski.orca.data.PagedResult<VideoInfo> getChannelVideosPage(String id, int sort, String pageToken) throws IOException {
+        HttpRequest.Builder reqBuilder = new HttpRequest.Builder(baseUrl, "/api/v1/channels/" + id + "/videos")
+                .addParam("sort_by", sort == 1 ? "popular" : "newest");
+        if (pageToken != null && pageToken.trim().length() > 0) {
+            reqBuilder.addParam("continuation", pageToken.trim());
+        }
+        JSONObject json = JSON.getObject(HttpClient.executeToString(reqBuilder.build()));
+        try {
+            String error = json.getString("error");
+            if (error != null && error.length() > 0 && !Utils.isYouTubeBlockingError(error)) {
+                throw new ContentUnavailableException(error);
+            }
+        } catch (JSONException ignored) {}
+        List<VideoInfo> videos = parseChannelVideos(json.getArray("videos"));
+        String continuation = json.getString("continuation", "");
+        if (continuation == null) continuation = "";
+        if (videos.isEmpty() && (pageToken == null || pageToken.trim().length() == 0)) {
+            List<VideoInfo> fallback = getChannelVideos(id, sort);
+            return new io.github.gohoski.orca.data.PagedResult<VideoInfo>(fallback, "", false, getName());
+        }
+        return new io.github.gohoski.orca.data.PagedResult<VideoInfo>(
+                videos, continuation, continuation.length() > 0 && !videos.isEmpty(), getName());
+    }
+
     private List<VideoInfo> parseChannelVideos(JSONArray arr) {
         List<VideoInfo> videos = new ArrayList<VideoInfo>();
         for (int i = 0; i < arr.size(); i++) {
@@ -292,9 +380,15 @@ class Invidious implements Metadata, VideoStream, RegionalMetadata {
 
     @Override
     public List<VideoInfo> searchSorted(String query, String sortBy, String regionCode) throws IOException {
+        return searchSortedPage(query, sortBy, regionCode, 1);
+    }
+
+    @Override
+    public List<VideoInfo> searchSortedPage(String query, String sortBy, String regionCode, int page) throws IOException {
         HttpRequest.Builder builder = new HttpRequest.Builder(baseUrl, "/api/v1/search")
                 .addParam("q", query != null ? query : "")
-                .addParam("type", "video");
+                .addParam("type", "video")
+                .addParam("page", String.valueOf(Math.max(1, page)));
         if (SORT_NEWEST.equals(sortBy)) {
             builder.addParam("sort_by", "upload_date");
         } else if (SORT_MOST_VIEWED.equals(sortBy)) {
@@ -340,10 +434,13 @@ class Invidious implements Metadata, VideoStream, RegionalMetadata {
             } catch (Exception ignored) {}
         }
 
+        String[] shortQueries = new String[] { "#shorts", "#youtubeshorts", "trending shorts", "viral shorts" };
+        String query = shortQueries[(Math.max(1, page) - 1) % shortQueries.length];
+        int providerPage = ((Math.max(1, page) - 1) / shortQueries.length) + 1;
         HttpRequest.Builder searchBuilder = new HttpRequest.Builder(baseUrl, "/api/v1/search")
-                .addParam("q", page > 1 ? "#youtubeshorts" : "#shorts")
+                .addParam("q", query)
                 .addParam("type", "video")
-                .addParam("page", String.valueOf(Math.max(1, page)));
+                .addParam("page", String.valueOf(providerPage));
         if (regionCode != null && regionCode.trim().length() == 2) {
             searchBuilder.addParam("region", regionCode.trim().toUpperCase(java.util.Locale.US));
         }

@@ -104,9 +104,9 @@
     <string name="conversion_">يساعد التحويل إذا كان جهازك لا يدعم H.264. متاح فقط مع خوادم yt2009 و YtAPILegacy.</string>
     <string name="convert_videos">تحويل الفيديوهات</string>
     <string name="video_codec">ترميز الفيديو</string>
-    <string name="setting_footer">ORCA v1.1.0 · GNU GPL v3.0\nCopyright © 2026 Malek Hassan Ashour. Licensed under GPL-3.0-only.\nمبني على notPipe (WTFPL v2) و NNJSON (MIT).</string>
+    <string name="setting_footer">ORCA v1.1.1 · GNU GPL v3.0\nCopyright © 2026 Malek Hassan Ashour. Licensed under GPL-3.0-only.\nمبني على notPipe (WTFPL v2) و NNJSON (MIT).</string>
     <string name="loading">جارٍ التحميل</string>
-    <string name="about_">التطبيق: ORCA\nالمطوّر: Malek Hassan Ashour\nالإصدار: v1.1.0\nالرخصة: GNU General Public License v3.0 (GPL-3.0)\nالأنظمة المدعومة: Android 7.0 – Android 17\n\nCopyright © 2026 Malek Hassan Ashour. Licensed under GPL-3.0-only.\n\nإقرارات الشيفرة والمصادر المفتوحة:\n• تعديلات ORCA: تطوير Malek Hassan Ashour ومرخّصة تحت رخصة GNU GPL v3.0 (ملف LICENSE).\n• الأساس المُقتبس: مبني على مشروع notPipe المرخّص برخصة WTFPL v2 (ملف LICENSE-NOTPIPE) مع حفظ نسب المؤلفين الأصليين في ترويسات الملفات.\n• مكتبة الطرف الثالث: مكتبة NNJSON للمطوّر Arman Jussupgaliyev تحت رخصة MIT (ملف LICENSE-NNJSON والنص أدناه).</string>
+    <string name="about_">التطبيق: ORCA\nالمطوّر: Malek Hassan Ashour\nالإصدار: v1.1.1\nالرخصة: GNU General Public License v3.0 (GPL-3.0)\nالأنظمة المدعومة: Android 7.0 – Android 17\n\nCopyright © 2026 Malek Hassan Ashour. Licensed under GPL-3.0-only.\n\nإقرارات الشيفرة والمصادر المفتوحة:\n• تعديلات ORCA: تطوير Malek Hassan Ashour ومرخّصة تحت رخصة GNU GPL v3.0 (ملف LICENSE).\n• الأساس المُقتبس: مبني على مشروع notPipe المرخّص برخصة WTFPL v2 (ملف LICENSE-NOTPIPE) مع حفظ نسب المؤلفين الأصليين في ترويسات الملفات.\n• مكتبة الطرف الثالث: مكتبة NNJSON للمطوّر Arman Jussupgaliyev تحت رخصة MIT (ملف LICENSE-NNJSON والنص أدناه).</string>
     <string name="dead_instance">الخادم %s غير مستجيب، جارٍ التبديل</string>
     <string name="select_ins">اختر الخادم</string>
     <string name="desc">الوصف</string>
@@ -231,7 +231,7 @@
     <string name="downloads_subtitle">الفيديوهات المحفوظة على جهازك</string>
     <string name="no_downloads">لا توجد فيديوهات منزّلة في ORCA بعد.</string>
     <string name="about_orca">حول ORCA</string>
-    <string name="about_subtitle">v1.1.0 · رخصة GNU GPL v3.0 والحقوق</string>
+    <string name="about_subtitle">v1.1.1 · رخصة GNU GPL v3.0 والحقوق</string>
     <string name="settings_subtitle">عام، المنطقة، القصيرة، التشغيل، التنزيلات والمزيد</string>
     <string name="back">رجوع</string>
     <string name="cat_all">الكل</string>
@@ -267,7 +267,7 @@
     <string name="settings_cat_storage">التخزين</string>
     <string name="settings_cat_storage_sub">حجم ذاكرة الفيديو المؤقتة والتنظيف</string>
     <string name="settings_cat_about">حول ORCA</string>
-    <string name="settings_cat_about_sub">v1.1.0 · Malek Hassan Ashour · GNU GPL v3.0</string>
+    <string name="settings_cat_about_sub">v1.1.1 · Malek Hassan Ashour · GNU GPL v3.0</string>
     <string name="settings_cat_region">المنطقة والاكتشاف</string>
     <string name="settings_cat_region_sub">تحديد الدولة، المحتوى الإقليمي وذاكرة الاستكشاف</string>
     <string name="settings_cat_shorts">فيديوهات ORCA القصيرة</string>
@@ -283,6 +283,16 @@
     <string name="settings_browse_downloads">عرض التنزيلات المحفوظة</string>
     <string name="settings_instances_list_title">الخوادم الخلفية</string>
     <string name="settings_instances_list_desc">إدارة روابط خوادم Invidious و yt2009 و Piped و TypeType و YtAPILegacy.</string>
+    <string name="servers_test">فحص الخوادم</string>
+    <string name="servers_testing">جارٍ فحص الخوادم المُعدة…</string>
+    <string name="servers_test_title">حالة الخوادم (%1$d/%2$d متصل)</string>
+    <string name="servers_test_empty">لا توجد خوادم مُعدة حالياً.</string>
+    <string name="servers_test_online">✓ %1$s — %2$d مللي ثانية (HTTP %3$d)</string>
+    <string name="servers_test_offline">✗ %1$s — %2$s</string>
+    <string name="servers_reset_defaults">استعادة الافتراضية</string>
+    <string name="servers_reset_confirm_title">استعادة الخوادم الافتراضية؟</string>
+    <string name="servers_reset_confirm_msg">سيتم استبدال قوائم الخوادم الحالية بقائمة ORCA المدمجة (Invidious و Piped والخادم الاحتياطي القديم).</string>
+    <string name="servers_reset_done">تمت استعادة الخوادم الافتراضية</string>
     <string name="settings_privacy_tls_title">أمان النقل والتحديثات</string>
     <string name="settings_privacy_tls_desc">تتحقق اتصالات HTTPS من الشهادات عبر مرجع النظام القياسي، كما تتطلب تحديثات قائمة الخوادم رابط HTTPS وتوقيع ECDSA P-256. تظل اتصالات HTTP غير المشفّرة مسموحة فقط للخوادم المجتمعية القديمة (مثل yt2009 أو YtAPILegacy) التي لا توفر HTTPS، ويظهر تحذير صريح عند تسجيل الدخول عبر http://.</string>
     <string name="settings_privacy_account_title">جلسة الحساب</string>
@@ -300,7 +310,7 @@
     <string name="about_label_target">أنظمة أندرويد</string>
     <string name="about_value_app">ORCA</string>
     <string name="about_value_developer">Malek Hassan Ashour</string>
-    <string name="about_value_version">v1.1.0</string>
+    <string name="about_value_version">v1.1.1</string>
     <string name="about_value_license">GNU General Public License v3.0 (GPL-3.0)</string>
     <string name="about_value_target">Android 7.0 – Android 17</string>
     <string name="about_copyright_notice">Copyright © 2026 Malek Hassan Ashour. Licensed under GPL-3.0-only.</string>
@@ -377,4 +387,85 @@
     <string name="shorts_preload_next_desc">جلب رابط بث الفيديو التالي بالخلفية لتنقل أسرع.</string>
     <string name="shorts_data_saver">وضع توفير البيانات للقصيرة</string>
     <string name="shorts_data_saver_desc">يعطّل التحميل المسبق بالخلفية ويفضّل جودة 360p الأخف.</string>
+
+    <!-- تحسينات المشغّل v1.1.1 -->
+    <string name="player_speed">سرعة التشغيل</string>
+    <string name="player_speed_value">السرعة: %s</string>
+    <string name="player_pip">صورة داخل صورة</string>
+    <string name="player_pip_unsupported">وضع صورة داخل صورة غير مدعوم على هذا الجهاز.</string>
+    <string name="player_background">التشغيل في الخلفية</string>
+    <string name="player_background_playing">قيد التشغيل في الخلفية</string>
+    <string name="player_background_started">تم نقل الصوت للتشغيل في الخلفية</string>
+    <string name="player_notification_channel">تشغيل الوسائط في ORCA</string>
+    <string name="player_pause">إيقاف مؤقت</string>
+    <string name="player_rewind_10s">-10ث</string>
+    <string name="player_forward_10s">+10ث</string>
+    <string name="player_stop">إيقاف</string>
+    <string name="player_resumed_at">تم الاستئناف من %s</string>
+    <string name="player_error_unavailable">هذا الفيديو غير متاح أو تمت إزالته.</string>
+    <string name="player_error_live">البث المباشر قد لا يكون مدعوماً عبر هذا المشغّل أو الخادم.</string>
+    <string name="player_error_region">هذا الفيديو محظور في منطقتك الجغرافية.</string>
+    <string name="player_error_age">هذا الفيديو مقيّد بالعمر ولا يمكن تشغيله دون صلاحية.</string>
+    <string name="player_error_unsupported">صيغة هذا الفيديو غير مدعومة على جهازك.</string>
+    <string name="player_subtitles_unavailable">الترجمة والمسارات الصوتية البديلة غير متاحة من الخادم الحالي.</string>
+
+    <!-- القنوات والاشتراكات المحلية v1.1.1 -->
+    <string name="subs_local_title">الاشتراكات المحلية</string>
+    <string name="subs_local_badge">محفوظة على جهازك</string>
+    <string name="subs_remote_title">اشتراكات الحساب</string>
+    <string name="subs_local_empty">لا توجد قنوات مشترَك فيها بعد. افتح أي قناة واضغط اشتراك لمتابعتها محلياً دون تسجيل دخول.</string>
+    <string name="subs_feed_title">أحدث فيديوهات قنواتك</string>
+    <string name="subs_feed_empty">اضغط تحديث لتحميل أحدث الفيديوهات من قنواتك المشترَك فيها.</string>
+    <string name="subs_channel_added">تم الاشتراك في %s محلياً</string>
+    <string name="subs_channel_removed">تم إلغاء الاشتراك من %s</string>
+    <string name="channel_load_error">تعذّر تحميل هذه القناة حالياً.</string>
+    <string name="channel_empty_videos">لا توجد فيديوهات لهذه القناة.</string>
+    <string name="channel_loading_more">جارٍ تحميل المزيد من الفيديوهات…</string>
+    <string name="channel_end_of_videos">وصلت إلى نهاية فيديوهات هذه القناة.</string>
+
+    <!-- التغذية المستمرة للرئيسية والقصيرة v1.1.1 -->
+    <string name="feed_loading_more">جارٍ تحميل المزيد من الفيديوهات…</string>
+    <string name="feed_end_reached">لا توجد فيديوهات إضافية من هذا المصدر حالياً.</string>
+    <string name="feed_refresh">تحديث القائمة</string>
+    <string name="feed_offline">أنت غير متصل بالإنترنت. يتم عرض الفيديوهات المخزّنة إن وجدت.</string>
+    <string name="shorts_end_reached">وصلت إلى نهاية الفيديوهات القصيرة المتاحة حالياً.</string>
+    <string name="shorts_refresh">تحديث القصيرة</string>
+
+    <!-- محرك التنزيلات بالخلفية ومدير التنزيلات v1.1.1 -->
+    <string name="downloads_channel_name">تنزيلات فيديو ORCA</string>
+    <string name="downloads_section_active">قيد التنزيل</string>
+    <string name="downloads_section_waiting">قيد الانتظار / فاشلة</string>
+    <string name="downloads_section_completed">المكتملة</string>
+    <string name="downloads_empty_title">لا توجد تنزيلات بعد</string>
+    <string name="downloads_empty_desc">اضغط تنزيل على أي فيديو لحفظه في الخلفية والمشاهدة بدون إنترنت.</string>
+    <string name="downloads_action_pause">إيقاف مؤقت</string>
+    <string name="downloads_action_resume">استئناف</string>
+    <string name="downloads_action_cancel">إلغاء</string>
+    <string name="downloads_action_retry">إعادة المحاولة</string>
+    <string name="downloads_action_play">تشغيل</string>
+    <string name="downloads_action_share">مشاركة</string>
+    <string name="downloads_action_delete">حذف</string>
+    <string name="downloads_state_queued">في الانتظار…</string>
+    <string name="downloads_state_downloading">جارٍ التنزيل</string>
+    <string name="downloads_state_paused">متوقف مؤقتاً</string>
+    <string name="downloads_state_completed">تم التنزيل</string>
+    <string name="downloads_state_failed">فشل</string>
+    <string name="downloads_state_cancelled">ملغى</string>
+    <string name="downloads_storage_internal">مساحة تطبيق ORCA</string>
+    <string name="downloads_storage_shared">مجلد Downloads/ORCA المشترك</string>
+    <string name="downloads_delete_title">حذف التنزيل؟</string>
+    <string name="downloads_delete_internal_msg">هل تريد حذف "%s" من مساحة تطبيق ORCA؟ لا يمكن التراجع عن ذلك.</string>
+    <string name="downloads_delete_shared_msg">هل تريد حذف "%s" من مجلد Downloads/ORCA المشترك؟ لا يمكن التراجع عن ذلك.</string>
+    <string name="downloads_deleted">تم حذف التنزيل</string>
+    <string name="downloads_queued_toast">بدأ التنزيل في الخلفية</string>
+    <string name="downloads_manage">فتح التنزيلات</string>
+    <string name="downloads_file_missing">الملف غير موجود على الجهاز. اضغط إعادة المحاولة لتنزيله مجدداً.</string>
+    <string name="downloads_error_interrupted">توقّف التنزيل — اضغط استئناف للمتابعة.</string>
+    <string name="downloads_error_no_space">المساحة التخزينية غير كافية.</string>
+    <string name="downloads_error_network">انقطع الاتصال بالشبكة.</string>
+    <string name="downloads_error_expired">انتهت صلاحية رابط البث — اضغط إعادة المحاولة لتحديثه.</string>
+    <string name="downloads_error_server">حدث خطأ من الخادم أثناء التنزيل.</string>
+    <string name="downloads_open_error">تعذّر فتح ملف الفيديو.</string>
+    <string name="downloads_notification_permission_info">فعّل الإشعارات لمتابعة تقدم التنزيل في الخلفية.</string>
+    <string name="downloads_resume_unsupported">الخادم لا يدعم الاستئناف؛ تمت إعادة التنزيل من البداية.</string>
 </resources>

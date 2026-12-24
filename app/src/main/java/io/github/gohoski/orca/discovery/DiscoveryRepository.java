@@ -110,6 +110,35 @@ public class DiscoveryRepository {
     }
 
     /**
+     * Fetches subsequent pages for the continuous Home feed using provider pagination.
+     * Rotates honest category/trending search queries via RegionalMetadata backends.
+     */
+    public static List<VideoInfo> loadHomeDiscoveryPage(int page) throws IOException {
+        if (page <= 1) {
+            return new ArrayList<VideoInfo>();
+        }
+        OrcaDatabaseManager db = OrcaDatabaseManager.isInitialized() ? OrcaDatabaseManager.getInstance() : null;
+        RegionalPreferences prefs = db != null ? db.getRegionalPreferences() : RegionalPreferences.createDefault();
+        String country = prefs.userCountry;
+
+        String[] discoveryQueries = new String[] {
+                "trending", "music", "technology", "documentary", "science", "gaming"
+        };
+        int queryIdx = (page - 2) % discoveryQueries.length;
+        int providerPage = ((page - 2) / discoveryQueries.length) + 1;
+        String query = discoveryQueries[queryIdx];
+        if (prefs.regionalEnabled && country != null && country.length() == 2 && queryIdx == 0) {
+            query = "trending " + country;
+        }
+        List<VideoInfo> batch = Manager.getInstance().searchWithSortPage(
+                query, RegionalMetadata.SORT_TRENDING, country, providerPage);
+        if (batch == null || batch.isEmpty()) {
+            return new ArrayList<VideoInfo>();
+        }
+        return applyLocalRanking(batch, RegionalMetadata.CATEGORY_TRENDING);
+    }
+
+    /**
      * Loads Explore feed for a chosen category and sort mode honestly:
      * - local_trending -> RegionalMetadata.getRegionalTrending(country, "trending") or global fallback
      * - global_trending -> YtApiLegacy / Hype playlists

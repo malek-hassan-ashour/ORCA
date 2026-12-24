@@ -30,3 +30,13 @@ Automated JVM/Robolectric tests do **not** verify real playback, network calls, 
 
 ## Offline Downloads
 - [ ] Download a video to `Downloads/ORCA`, verify it appears in the Library Downloads tab and system Files app, and plays cleanly offline.
+
+## v1.1.1 Verification Checklist (NOT RUN on Physical Device)
+- [ ] **Player Speed & Resume**: Switch playback speed across `0.25x`–`3.0x`, leave `VideoActivity` mid-video, reopen the same video, and confirm resume prompt/position matches saved timestamp (and resets near `>= 97%`).
+- [ ] **Background Audio & MediaSession**: Tap Background Play, lock screen, verify notification `-10s` / Play-Pause / `+10s` / Stop controls, `AudioFocus` ducking/pause during incoming call or other audio, and pause when unplugging headphones (`ACTION_AUDIO_BECOMING_NOISY`).
+- [ ] **Picture-in-Picture (API 26+)**: Tap PiP button or press Home during playback, verify window shrinks cleanly, audio continues, and returning expands without restarting playback.
+- [ ] **Local Subscriptions (No Login)**: With no remote account signed in, subscribe/unsubscribe on `ChannelActivity`, `VideoActivity`, and `ShortsActivity`; verify persistence across app restart and recent uploads loading in the Subscriptions tab.
+- [ ] **Continuous Home & Shorts Feeds**: Scroll to bottom of Home and Channel video lists to confirm loading footer, no duplicate videos, and honest end-of-feed message; verify Shorts swipes past 3 items and shows end-of-feed toast + Refresh option.
+- [ ] **Background Download Engine & Downloads Manager**: Queue downloads via `VideoActivity`, verify notification progress (and `POST_NOTIFICATIONS` prompt on Android 13+), test Pause/Resume (including after killing the app and relaunching), Cancel, Retry on error, offline playback inside `VideoActivity`, Share (`content://`), and Delete confirmation text distinguishing ORCA internal storage vs shared `Downloads/ORCA`.
+- [ ] **Arabic RTL Pass for New Screens**: Verify `DownloadsActivity`, `item_download`, `VideoActivity` quick bar, `ChannelActivity` subscribe/retry views, and Subscriptions local strip render cleanly in **العربية (RTL)** without clipped text or overlapping `48dp` controls.
+

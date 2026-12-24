@@ -18,6 +18,8 @@ import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
+import io.github.gohoski.orca.data.DownloadRecord;
+import io.github.gohoski.orca.data.LocalSubscription;
 import io.github.gohoski.orca.data.RegionalPreferences;
 import io.github.gohoski.orca.data.VideoInfo;
 import io.github.gohoski.orca.discovery.ShortsDetector;
@@ -382,6 +384,101 @@ public class OrcaDatabaseManager {
         return list;
     }
 
+    /**
+     * Persists exact playback position in milliseconds without erasing metadata columns.
+     */
+    public void savePlaybackPosition(
+            String videoId,
+            String title,
+            String channel,
+            String category,
+            long positionMs,
+            long durationMs) {
+        if (videoId == null || videoId.trim().length() == 0) return;
+        String safeId = videoId.trim();
+        long safePos = Math.max(0L, positionMs);
+        long safeDur = Math.max(0L, durationMs);
+        if (safeDur > 0L && safePos > safeDur) {
+            safePos = safeDur;
+        }
+        // If user essentially finished the video (>=97% or within last 3 seconds), reset resume point to 0
+        long storedPos = safePos;
+        float completionPct = 0f;
+        if (safeDur > 0L) {
+            completionPct = Math.max(0f, Math.min(100f, (safePos * 100f) / safeDur));
+            if (completionPct >= 97f || (safeDur > 10000L && safeDur - safePos <= 3000L)) {
+                storedPos = 0L;
+                completionPct = 100f;
+            }
+        }
+
+        ContentValues cv = new ContentValues();
+        cv.put("video_id", safeId);
+        cv.put("title", title != null ? title : "");
+        cv.put("channel", channel != null ? channel : "");
+        cv.put("category", category != null ? category : "");
+        cv.put("watched_at", System.currentTimeMillis());
+        cv.put("watch_duration", safePos / 1000L);
+        cv.put("completion_percentage", completionPct);
+        cv.put("position_ms", storedPos);
+        cv.put("duration_ms", safeDur);
+
+        SQLiteDatabase db = helper.getWritableDatabase();
+        db.insertWithOnConflict(
+                OrcaDatabaseHelper.TABLE_WATCH_HISTORY,
+                null,
+                cv,
+                SQLiteDatabase.CONFLICT_REPLACE);
+    }
+
+    public void savePlaybackPositionAsync(
+            final String videoId,
+            final String title,
+            final String channel,
+            final String category,
+            final long positionMs,
+            final long durationMs) {
+        if (videoId == null || videoId.trim().length() == 0) return;
+        writeExecutor.execute(new Runnable() {
+            @Override
+            public void run() {
+                savePlaybackPosition(videoId, title, channel, category, positionMs, durationMs);
+            }
+        });
+    }
+
+    public long getSavedPlaybackPositionMs(String videoId) {
+        if (videoId == null || videoId.trim().length() == 0) return 0L;
+        SQLiteDatabase db = helper.getReadableDatabase();
+        Cursor cursor = null;
+        try {
+            cursor = db.rawQuery(
+                    "SELECT position_ms FROM " + OrcaDatabaseHelper.TABLE_WATCH_HISTORY
+                            + " WHERE video_id = ? LIMIT 1",
+                    new String[] { videoId.trim() });
+            if (cursor.moveToFirst()) {
+                return Math.max(0L, cursor.getLong(0));
+            }
+            return 0L;
+        } finally {
+            if (cursor != null) {
+                cursor.close();
+            }
+        }
+    }
+
+    public void clearPlaybackPosition(String videoId) {
+        if (videoId == null || videoId.trim().length() == 0) return;
+        ContentValues cv = new ContentValues();
+        cv.put("position_ms", 0L);
+        SQLiteDatabase db = helper.getWritableDatabase();
+        db.update(
+                OrcaDatabaseHelper.TABLE_WATCH_HISTORY,
+                cv,
+                "video_id = ?",
+                new String[] { videoId.trim() });
+    }
+
     // --- User Interactions ---
 
     public void recordInteraction(String videoId, String interactionType, String channel, String category) {
@@ -559,5 +656,308 @@ public class OrcaDatabaseManager {
                 cursor.close();
             }
         }
+    }
+
+    // --- Local Channel Subscriptions ---
+
+    public void addLocalSubscription(LocalSubscription sub) {
+        if (sub == null || sub.channelId.trim().length() == 0) return;
+        ContentValues cv = new ContentValues();
+        cv.put("channel_id", sub.channelId.trim());
+        cv.put("channel_name", sub.channelName != null && sub.channelName.length() > 0
+                ? sub.channelName : sub.channelId.trim());
+        cv.put("avatar_url", sub.avatarUrl != null ? sub.avatarUrl : "");
+        cv.put("subscriber_count", sub.subscriberCount);
+        cv.put("subscribed_at", sub.subscribedAt > 0 ? sub.subscribedAt : System.currentTimeMillis());
+
+        SQLiteDatabase db = helper.getWritableDatabase();
+        db.insertWithOnConflict(
+                OrcaDatabaseHelper.TABLE_LOCAL_SUBSCRIPTIONS,
+                null,
+                cv,
+                SQLiteDatabase.CONFLICT_REPLACE);
+    }
+
+    public void removeLocalSubscription(String channelId) {
+        if (channelId == null || channelId.trim().length() == 0) return;
+        SQLiteDatabase db = helper.getWritableDatabase();
+        db.delete(
+                OrcaDatabaseHelper.TABLE_LOCAL_SUBSCRIPTIONS,
+                "channel_id = ?",
+                new String[] { channelId.trim() });
+    }
+
+    public boolean isLocallySubscribed(String channelId) {
+        if (channelId == null || channelId.trim().length() == 0) return false;
+        SQLiteDatabase db = helper.getReadableDatabase();
+        Cursor cursor = null;
+        try {
+            cursor = db.rawQuery(
+                    "SELECT COUNT(*) FROM " + OrcaDatabaseHelper.TABLE_LOCAL_SUBSCRIPTIONS
+                            + " WHERE channel_id = ?",
+                    new String[] { channelId.trim() });
+            return cursor.moveToFirst() && cursor.getInt(0) > 0;
+        } finally {
+            if (cursor != null) {
+                cursor.close();
+            }
+        }
+    }
+
+    public List<LocalSubscription> getLocalSubscriptions() {
+        List<LocalSubscription> list = new ArrayList<LocalSubscription>();
+        SQLiteDatabase db = helper.getReadableDatabase();
+        Cursor cursor = null;
+        try {
+            cursor = db.rawQuery(
+                    "SELECT channel_id, channel_name, avatar_url, subscriber_count, subscribed_at "
+                            + "FROM " + OrcaDatabaseHelper.TABLE_LOCAL_SUBSCRIPTIONS
+                            + " ORDER BY subscribed_at DESC",
+                    null);
+            while (cursor.moveToNext()) {
+                list.add(new LocalSubscription(
+                        cursor.getString(0),
+                        cursor.getString(1),
+                        cursor.getString(2),
+                        cursor.getInt(3),
+                        cursor.getLong(4)
+                ));
+            }
+        } finally {
+            if (cursor != null) {
+                cursor.close();
+            }
+        }
+        return list;
+    }
+
+    public int getLocalSubscriptionCount() {
+        return countRows(OrcaDatabaseHelper.TABLE_LOCAL_SUBSCRIPTIONS);
+    }
+
+    // --- Background Downloads Queue ---
+
+    public void upsertDownload(DownloadRecord record) {
+        if (record == null || record.downloadId.trim().length() == 0) return;
+        ContentValues cv = new ContentValues();
+        cv.put("download_id", record.downloadId);
+        cv.put("video_id", record.videoId);
+        cv.put("title", record.title);
+        cv.put("thumbnail", record.thumbnail);
+        cv.put("duration", record.duration);
+        cv.put("quality", record.quality);
+        cv.put("source_host", record.sourceHost);
+        cv.put("source_url", record.sourceUrl);
+        cv.put("file_path", record.filePath);
+        cv.put("media_store_uri", record.mediaStoreUri);
+        cv.put("storage_kind", record.storageKind);
+        cv.put("state", record.state);
+        cv.put("bytes_downloaded", record.bytesDownloaded);
+        cv.put("total_bytes", record.totalBytes);
+        cv.put("error_message", record.errorMessage);
+        cv.put("created_at", record.createdAt);
+        cv.put("updated_at", record.updatedAt);
+
+        SQLiteDatabase db = helper.getWritableDatabase();
+        db.insertWithOnConflict(
+                OrcaDatabaseHelper.TABLE_DOWNLOADS,
+                null,
+                cv,
+                SQLiteDatabase.CONFLICT_REPLACE);
+    }
+
+    public DownloadRecord getDownloadById(String downloadId) {
+        if (downloadId == null || downloadId.trim().length() == 0) return null;
+        SQLiteDatabase db = helper.getReadableDatabase();
+        Cursor cursor = null;
+        try {
+            cursor = db.rawQuery(
+                    "SELECT download_id, video_id, title, thumbnail, duration, quality, "
+                            + "source_host, source_url, file_path, media_store_uri, storage_kind, "
+                            + "state, bytes_downloaded, total_bytes, error_message, created_at, updated_at "
+                            + "FROM " + OrcaDatabaseHelper.TABLE_DOWNLOADS
+                            + " WHERE download_id = ? LIMIT 1",
+                    new String[] { downloadId.trim() });
+            if (cursor.moveToFirst()) {
+                return readDownloadRecord(cursor);
+            }
+            return null;
+        } finally {
+            if (cursor != null) {
+                cursor.close();
+            }
+        }
+    }
+
+    public DownloadRecord getLatestDownloadForVideo(String videoId) {
+        if (videoId == null || videoId.trim().length() == 0) return null;
+        SQLiteDatabase db = helper.getReadableDatabase();
+        Cursor cursor = null;
+        try {
+            cursor = db.rawQuery(
+                    "SELECT download_id, video_id, title, thumbnail, duration, quality, "
+                            + "source_host, source_url, file_path, media_store_uri, storage_kind, "
+                            + "state, bytes_downloaded, total_bytes, error_message, created_at, updated_at "
+                            + "FROM " + OrcaDatabaseHelper.TABLE_DOWNLOADS
+                            + " WHERE video_id = ? ORDER BY updated_at DESC LIMIT 1",
+                    new String[] { videoId.trim() });
+            if (cursor.moveToFirst()) {
+                return readDownloadRecord(cursor);
+            }
+            return null;
+        } finally {
+            if (cursor != null) {
+                cursor.close();
+            }
+        }
+    }
+
+    public List<DownloadRecord> getAllDownloads() {
+        List<DownloadRecord> list = new ArrayList<DownloadRecord>();
+        SQLiteDatabase db = helper.getReadableDatabase();
+        Cursor cursor = null;
+        try {
+            cursor = db.rawQuery(
+                    "SELECT download_id, video_id, title, thumbnail, duration, quality, "
+                            + "source_host, source_url, file_path, media_store_uri, storage_kind, "
+                            + "state, bytes_downloaded, total_bytes, error_message, created_at, updated_at "
+                            + "FROM " + OrcaDatabaseHelper.TABLE_DOWNLOADS
+                            + " ORDER BY updated_at DESC",
+                    null);
+            while (cursor.moveToNext()) {
+                list.add(readDownloadRecord(cursor));
+            }
+        } finally {
+            if (cursor != null) {
+                cursor.close();
+            }
+        }
+        return list;
+    }
+
+    public void updateDownloadProgress(String downloadId, long bytesDownloaded, long totalBytes) {
+        if (downloadId == null || downloadId.trim().length() == 0) return;
+        ContentValues cv = new ContentValues();
+        cv.put("bytes_downloaded", Math.max(0L, bytesDownloaded));
+        if (totalBytes > 0L) {
+            cv.put("total_bytes", totalBytes);
+        }
+        cv.put("updated_at", System.currentTimeMillis());
+        SQLiteDatabase db = helper.getWritableDatabase();
+        db.update(
+                OrcaDatabaseHelper.TABLE_DOWNLOADS,
+                cv,
+                "download_id = ?",
+                new String[] { downloadId.trim() });
+    }
+
+    public void updateDownloadState(String downloadId, String state, String errorMessage) {
+        if (downloadId == null || downloadId.trim().length() == 0) return;
+        if (!DownloadRecord.isValidState(state)) return;
+        ContentValues cv = new ContentValues();
+        cv.put("state", state);
+        cv.put("error_message", errorMessage != null ? errorMessage : "");
+        cv.put("updated_at", System.currentTimeMillis());
+        SQLiteDatabase db = helper.getWritableDatabase();
+        db.update(
+                OrcaDatabaseHelper.TABLE_DOWNLOADS,
+                cv,
+                "download_id = ?",
+                new String[] { downloadId.trim() });
+    }
+
+    public void updateDownloadCompletion(
+            String downloadId,
+            String filePath,
+            String mediaStoreUri,
+            String storageKind,
+            long finalBytes) {
+        if (downloadId == null || downloadId.trim().length() == 0) return;
+        ContentValues cv = new ContentValues();
+        cv.put("file_path", filePath != null ? filePath : "");
+        cv.put("media_store_uri", mediaStoreUri != null ? mediaStoreUri : "");
+        cv.put("storage_kind", storageKind != null ? storageKind : DownloadRecord.STORAGE_INTERNAL_APP);
+        cv.put("state", DownloadRecord.STATE_COMPLETED);
+        cv.put("bytes_downloaded", Math.max(0L, finalBytes));
+        cv.put("total_bytes", Math.max(0L, finalBytes));
+        cv.put("error_message", "");
+        cv.put("updated_at", System.currentTimeMillis());
+        SQLiteDatabase db = helper.getWritableDatabase();
+        db.update(
+                OrcaDatabaseHelper.TABLE_DOWNLOADS,
+                cv,
+                "download_id = ?",
+                new String[] { downloadId.trim() });
+    }
+
+    public void updateDownloadSourceUrl(String downloadId, String sourceUrl, String sourceHost) {
+        if (downloadId == null || downloadId.trim().length() == 0) return;
+        ContentValues cv = new ContentValues();
+        cv.put("source_url", sourceUrl != null ? sourceUrl : "");
+        cv.put("source_host", sourceHost != null ? sourceHost : "");
+        cv.put("updated_at", System.currentTimeMillis());
+        SQLiteDatabase db = helper.getWritableDatabase();
+        db.update(
+                OrcaDatabaseHelper.TABLE_DOWNLOADS,
+                cv,
+                "download_id = ?",
+                new String[] { downloadId.trim() });
+    }
+
+    public void deleteDownloadRecord(String downloadId) {
+        if (downloadId == null || downloadId.trim().length() == 0) return;
+        SQLiteDatabase db = helper.getWritableDatabase();
+        db.delete(
+                OrcaDatabaseHelper.TABLE_DOWNLOADS,
+                "download_id = ?",
+                new String[] { downloadId.trim() });
+    }
+
+    /**
+     * Reconciles any rows left in DOWNLOADING after process death or force-stop
+     * by marking them PAUSED so the user can resume them cleanly.
+     */
+    public int reconcileInterruptedDownloads() {
+        ContentValues cv = new ContentValues();
+        cv.put("state", DownloadRecord.STATE_PAUSED);
+        cv.put("error_message", "interrupted");
+        cv.put("updated_at", System.currentTimeMillis());
+        SQLiteDatabase db = helper.getWritableDatabase();
+        return db.update(
+                OrcaDatabaseHelper.TABLE_DOWNLOADS,
+                cv,
+                "state = ?",
+                new String[] { DownloadRecord.STATE_DOWNLOADING });
+    }
+
+    public void reconcileInterruptedDownloadsAsync() {
+        writeExecutor.execute(new Runnable() {
+            @Override
+            public void run() {
+                reconcileInterruptedDownloads();
+            }
+        });
+    }
+
+    private static DownloadRecord readDownloadRecord(Cursor cursor) {
+        return new DownloadRecord(
+                cursor.getString(0),
+                cursor.getString(1),
+                cursor.getString(2),
+                cursor.getString(3),
+                cursor.getString(4),
+                cursor.getString(5),
+                cursor.getString(6),
+                cursor.getString(7),
+                cursor.getString(8),
+                cursor.getString(9),
+                cursor.getString(10),
+                cursor.getString(11),
+                cursor.getLong(12),
+                cursor.getLong(13),
+                cursor.getString(14),
+                cursor.getLong(15),
+                cursor.getLong(16)
+        );
     }
 }

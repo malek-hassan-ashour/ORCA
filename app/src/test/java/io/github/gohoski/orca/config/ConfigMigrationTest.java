@@ -85,18 +85,23 @@ public class ConfigMigrationTest {
 
         Config loaded = ConfigManager.getInstance().getConfig();
         assertFalse(loaded.getInvidiousInstances().isEmpty());
-        assertFalse(loaded.getInvidiousInstances().contains(Config.PLACEHOLDER_LEGACY_INSTANCE));
-        assertTrue(loaded.getInstancesVersion() >= 2L);
+        assertFalse(loaded.getPipedInstances().isEmpty());
+        assertFalse(loaded.getYtApiLegacyInstances().isEmpty());
+        assertTrue(loaded.getYtApiLegacyInstances().contains("http://45.132.96.44:2823"));
+        assertEquals(Config.DEFAULT_INSTANCES_VERSION, loaded.getInstancesVersion());
+        assertFalse(loaded.isUpdateInstancesFromUrl());
         assertEquals(Config.DEFAULT_INSTANCES_UPDATE_URL, loaded.getInstancesUpdateUrl());
     }
 
     @Test
-    public void ensureInstancesConfigured_reseedsInstallThatOnlyHasTheOldPlaceholder() {
+    public void ensureInstancesConfigured_upgradesLegacyV1SingleServerWithoutWipingCustomLegacy() {
         SharedPreferences prefs = context.getSharedPreferences("orca_config", Context.MODE_PRIVATE);
         prefs.edit()
-                .putString("ytapilegacy", Config.PLACEHOLDER_LEGACY_INSTANCE)
-                .putBoolean("convert_videos", false)
+                .putString("ytapilegacy", "http://custom.v1.example")
+                .putString("invidious", "")
+                .putString("piped", "")
                 .putLong("instances_version", 1L)
+                .putBoolean("convert_videos", false)
                 .commit();
 
         ConfigManager.init(context);
@@ -104,22 +109,34 @@ public class ConfigMigrationTest {
 
         Config loaded = ConfigManager.getInstance().getConfig();
         assertFalse(loaded.getInvidiousInstances().isEmpty());
-        assertFalse(loaded.getYtApiLegacyInstances().contains(Config.PLACEHOLDER_LEGACY_INSTANCE));
+        assertFalse(loaded.getPipedInstances().isEmpty());
+        assertEquals(1, loaded.getYtApiLegacyInstances().size());
+        assertEquals("http://custom.v1.example", loaded.getYtApiLegacyInstances().get(0));
+        assertTrue(loaded.getInstancesVersion() >= Config.DEFAULT_INSTANCES_VERSION);
     }
 
     @Test
-    public void ensureInstancesConfigured_leavesUserEditedInstancesAlone() {
+    public void resetInstancesToDefaults_restoresBundledPoolsAndPreservesUserPrefs() {
         SharedPreferences prefs = context.getSharedPreferences("orca_config", Context.MODE_PRIVATE);
         prefs.edit()
-                .putString("invidious", "https://my.own.invidious.example")
+                .putString("app_language", "ar")
+                .putString("preferred_quality", "720")
+                .putString("invidious", "https://broken.example")
+                .putString("piped", "")
+                .putString("ytapilegacy", "")
                 .putBoolean("convert_videos", false)
                 .commit();
 
         ConfigManager.init(context);
-        ConfigManager.getInstance().ensureInstancesConfigured();
+        ConfigManager.getInstance().resetInstancesToDefaults();
 
         Config loaded = ConfigManager.getInstance().getConfig();
-        assertEquals(1, loaded.getInvidiousInstances().size());
-        assertEquals("https://my.own.invidious.example", loaded.getInvidiousInstances().get(0));
+        assertEquals("ar", loaded.getLanguage());
+        assertEquals("720", loaded.getPreferredQuality());
+        assertFalse(loaded.getInvidiousInstances().contains("https://broken.example"));
+        assertFalse(loaded.getInvidiousInstances().isEmpty());
+        assertFalse(loaded.getPipedInstances().isEmpty());
+        assertTrue(loaded.getYtApiLegacyInstances().contains("http://45.132.96.44:2823"));
+        assertEquals(Config.DEFAULT_INSTANCES_VERSION, loaded.getInstancesVersion());
     }
 }

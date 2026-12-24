@@ -32,8 +32,13 @@ import io.github.gohoski.orca.api.ChannelApi;
 import io.github.gohoski.orca.api.Manager;
 import io.github.gohoski.orca.api.Metadata;
 import io.github.gohoski.orca.api.ContentUnavailableException;
+import android.widget.Button;
 import io.github.gohoski.orca.data.Channel;
+import io.github.gohoski.orca.data.LocalSubscription;
+import io.github.gohoski.orca.data.PagedResult;
 import io.github.gohoski.orca.data.VideoInfo;
+import io.github.gohoski.orca.db.OrcaDatabaseManager;
+import io.github.gohoski.orca.discovery.FeedPaginator;
 import io.github.gohoski.orca.ui.VideoAdapter;
 import io.github.gohoski.orca.util.ImageLoader;
 import io.github.gohoski.orca.util.LegacyTask;
@@ -66,6 +71,14 @@ public class ChannelActivity extends Activity {
     List<VideoInfo> forYouVideos = null;
     List<VideoInfo> latestVideos = null;
     List<VideoInfo> popularVideos = null;
+
+    private Button subscribeBtn;
+    private TextView videosFooter;
+    private View errorLayout;
+    private TextView errorText;
+    private boolean locallySubscribed = false;
+    private final FeedPaginator latestPaginator = new FeedPaginator();
+    private final FeedPaginator popularPaginator = new FeedPaginator();
 
     private void setAdapterForView(AbsListView view, VideoAdapter adapter) {
         if (view instanceof ListView) {
@@ -127,7 +140,73 @@ public class ChannelActivity extends Activity {
             }
         });
 
+        subscribeBtn = (Button) findViewById(R.id.btn_channel_subscribe);
+        videosFooter = (TextView) findViewById(R.id.channel_videos_footer);
+        errorLayout = findViewById(R.id.channel_error_layout);
+        errorText = (TextView) findViewById(R.id.tv_channel_error);
+
+        View retryBtn = findViewById(R.id.btn_channel_retry);
+        if (retryBtn != null) {
+            retryBtn.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    if (errorLayout != null) errorLayout.setVisibility(View.GONE);
+                    findViewById(R.id.loading).setVisibility(View.VISIBLE);
+                    new LoadChannelTask().execute(channelId);
+                }
+            });
+        }
+
+        if (subscribeBtn != null) {
+            subscribeBtn.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    toggleLocalSubscription();
+                }
+            });
+        }
+
+        refreshSubscribeButtonState();
         new LoadChannelTask().execute(channelId);
+    }
+
+    private FeedPaginator activePaginator() {
+        return currentSort == 1 ? popularPaginator : latestPaginator;
+    }
+
+    private void refreshSubscribeButtonState() {
+        if (subscribeBtn == null) return;
+        if (channelId != null && channelId.length() > 0 && OrcaDatabaseManager.isInitialized()) {
+            locallySubscribed = OrcaDatabaseManager.getInstance().isLocallySubscribed(channelId);
+        } else {
+            locallySubscribed = false;
+        }
+        subscribeBtn.setText(locallySubscribed ? R.string.subscribed : R.string.subscribe);
+        subscribeBtn.setBackgroundResource(locallySubscribed ? R.drawable.bg_pill_outlined : R.drawable.bg_pill_white);
+        subscribeBtn.setTextColor(getResources().getColor(
+                locallySubscribed ? R.color.orca_text_primary : R.color.orca_on_accent));
+    }
+
+    private void toggleLocalSubscription() {
+        if (channel == null || channelId == null || channelId.length() == 0 || !OrcaDatabaseManager.isInitialized()) {
+            return;
+        }
+        OrcaDatabaseManager db = OrcaDatabaseManager.getInstance();
+        if (locallySubscribed) {
+            db.removeLocalSubscription(channelId);
+            locallySubscribed = false;
+            Toast.makeText(context, getString(R.string.subs_channel_removed, channel.title), Toast.LENGTH_SHORT).show();
+        } else {
+            db.addLocalSubscription(new LocalSubscription(
+                    channelId,
+                    channel.title,
+                    channel.thumbnail,
+                    channel.subscriberCount,
+                    System.currentTimeMillis()));
+            locallySubscribed = true;
+            Toast.makeText(context, getString(R.string.subs_channel_added, channel.title), Toast.LENGTH_SHORT).show();
+        }
+        refreshSubscribeButtonState();
     }
 
     private void setupTabs(final boolean hasForYou, final boolean hasLatestFallback) {
@@ -246,11 +325,43 @@ public class ChannelActivity extends Activity {
             videosList.setOnItemClickListener(new AdapterView.OnItemClickListener() {
                 @Override
                 public void onItemClick(AdapterView<?> parent, View view, int position, long id) {
-                    Intent intent = new Intent(ChannelActivity.this, VideoActivity.class);
-                    intent.putExtra("ID", fetchedVideos.get(position).id);
-                    startActivity(intent);
+                    if (position >= 0 && position < fetchedVideos.size()) {
+                        Intent intent = new Intent(ChannelActivity.this, VideoActivity.class);
+                        intent.putExtra("ID", fetchedVideos.get(position).id);
+                        startActivity(intent);
+                    }
                 }
             });
+            videosList.setOnScrollListener(new AbsListView.OnScrollListener() {
+                @Override
+                public void onScrollStateChanged(AbsListView view, int scrollState) {}
+
+                @Override
+                public void onScroll(AbsListView view, int firstVisibleItem, int visibleItemCount, int totalItemCount) {
+                    FeedPaginator paginator = activePaginator();
+                    if (paginator.shouldLoadMore(firstVisibleItem, visibleItemCount, totalItemCount, 3)) {
+                        paginator.setLoading(true);
+                        updateVideosFooter(R.string.channel_loading_more, true);
+                        new LoadMoreChannelVideosTask(currentSort, paginator.getNextPageToken()).execute(channelId);
+                    }
+                }
+            });
+        }
+        FeedPaginator paginator = activePaginator();
+        if (!paginator.hasMore() && fetchedVideos != null && !fetchedVideos.isEmpty()) {
+            updateVideosFooter(R.string.channel_end_of_videos, true);
+        } else {
+            updateVideosFooter(0, false);
+        }
+    }
+
+    private void updateVideosFooter(int textRes, boolean visible) {
+        if (videosFooter == null) return;
+        if (visible && textRes != 0) {
+            videosFooter.setText(textRes);
+            videosFooter.setVisibility(View.VISIBLE);
+        } else {
+            videosFooter.setVisibility(View.GONE);
         }
     }
 
@@ -370,13 +481,18 @@ public class ChannelActivity extends Activity {
             if (isCancelled() || isDestroyedFlag) return;
             if (fetched == null) {
                 findViewById(R.id.loading).setVisibility(View.GONE);
-                if (contentUnavailable) {
-                    Toast.makeText(context, R.string.content_unavailable, Toast.LENGTH_SHORT).show();
+                if (errorLayout != null) {
+                    errorLayout.setVisibility(View.VISIBLE);
+                }
+                if (errorText != null) {
+                    errorText.setText(contentUnavailable ? R.string.content_unavailable : R.string.channel_load_error);
                 }
                 return;
             }
+            if (errorLayout != null) errorLayout.setVisibility(View.GONE);
             channel = fetched;
             channelId = channel.id;
+            refreshSubscribeButtonState();
 
             ((TextView) findViewById(R.id.title)).setText(channel.title);
             TextView subscribersView = (TextView) findViewById(R.id.subscribers);
@@ -482,7 +598,7 @@ public class ChannelActivity extends Activity {
         }
     }
 
-    private class LoadVideosTask extends LegacyTask<String, Void, List<VideoInfo>> {
+    private class LoadVideosTask extends LegacyTask<String, Void, PagedResult<VideoInfo>> {
         @Override
         protected void onPreExecute() {
             findViewById(R.id.videos_loading).setVisibility(View.VISIBLE);
@@ -494,46 +610,99 @@ public class ChannelActivity extends Activity {
             if (noVideosView != null) {
                 noVideosView.setVisibility(View.GONE);
             }
+            updateVideosFooter(0, false);
         }
 
         @Override
-        protected List<VideoInfo> doInBackground(String... strings) {
+        protected PagedResult<VideoInfo> doInBackground(String... strings) {
             String id = strings[0];
-            List<VideoInfo> result = null;
+            PagedResult<VideoInfo> result = null;
 
             if (!metadataGetVideosFailed) {
                 try {
-                    result = api.getChannelVideos(id, currentSort);
+                    result = api.getChannelVideosPage(id, currentSort, "");
                 } catch (Exception e) {
                     metadataGetVideosFailed = true;
                 }
-                if (result == null || result.isEmpty()) {
+                if (result == null || result.items.isEmpty()) {
                     metadataGetVideosFailed = true;
                 }
             }
 
             if (metadataGetVideosFailed) {
                 try {
-                    result = channelApi.getChannelVideos(id, currentSort);
+                    result = channelApi.getChannelVideosPage(id, currentSort, "");
                 } catch (Exception e) {
                     e.printStackTrace();
                 }
             }
 
-            return result;
+            return result != null ? result : PagedResult.<VideoInfo>empty();
         }
 
         @Override
-        protected void onPostExecute(final List<VideoInfo> fetchedVideos) {
+        protected void onPostExecute(final PagedResult<VideoInfo> page) {
             if (isCancelled() || isDestroyedFlag) return;
+            FeedPaginator paginator = activePaginator();
+            paginator.reset();
+            paginator.appendPage(page.items, 1, page.nextPageToken, page.hasMore);
+            List<VideoInfo> list = new ArrayList<VideoInfo>(paginator.getItems());
 
             if (currentSort == 0) {
-                latestVideos = fetchedVideos;
+                latestVideos = list;
             } else {
-                popularVideos = fetchedVideos;
+                popularVideos = list;
             }
 
-            displayVideos(fetchedVideos);
+            displayVideos(list);
+        }
+    }
+
+    private class LoadMoreChannelVideosTask extends LegacyTask<String, Void, PagedResult<VideoInfo>> {
+        private final int sortMode;
+        private final String pageToken;
+
+        LoadMoreChannelVideosTask(int sortMode, String pageToken) {
+            this.sortMode = sortMode;
+            this.pageToken = pageToken;
+        }
+
+        @Override
+        protected PagedResult<VideoInfo> doInBackground(String... strings) {
+            String id = strings[0];
+            try {
+                if (!metadataGetVideosFailed && api != null) {
+                    return api.getChannelVideosPage(id, sortMode, pageToken);
+                }
+                if (channelApi != null) {
+                    return channelApi.getChannelVideosPage(id, sortMode, pageToken);
+                }
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+            return PagedResult.empty();
+        }
+
+        @Override
+        protected void onPostExecute(PagedResult<VideoInfo> page) {
+            if (isCancelled() || isDestroyedFlag) return;
+            FeedPaginator paginator = sortMode == 1 ? popularPaginator : latestPaginator;
+            int added = paginator.appendPage(page.items, paginator.getCurrentPage() + 1, page.nextPageToken, page.hasMore);
+            if (sortMode == currentSort) {
+                List<VideoInfo> target = sortMode == 1 ? popularVideos : latestVideos;
+                if (target != null && added > 0) {
+                    target.clear();
+                    target.addAll(paginator.getItems());
+                    if (videosAdapter != null) {
+                        videosAdapter.notifyDataSetChanged();
+                    }
+                }
+                if (!paginator.hasMore()) {
+                    updateVideosFooter(R.string.channel_end_of_videos, true);
+                } else {
+                    updateVideosFooter(0, false);
+                }
+            }
         }
     }
 }

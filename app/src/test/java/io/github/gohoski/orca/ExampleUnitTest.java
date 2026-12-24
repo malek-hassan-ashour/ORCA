@@ -103,10 +103,12 @@ public class ExampleUnitTest {
     @Test
     public void configDefaults_preserveRemoteInstancesFeed() {
         Config config = new Config(new Config() {{ applyDefaults(); }});
-        assertTrue(config.isUpdateInstancesFromUrl());
+        assertFalse(config.isUpdateInstancesFromUrl());
         assertEquals(Config.DEFAULT_INSTANCES_UPDATE_URL, config.getInstancesUpdateUrl());
-        assertEquals(1L, config.getInstancesVersion());
+        assertEquals(Config.DEFAULT_INSTANCES_VERSION, config.getInstancesVersion());
         assertTrue(config.isStreamPlayback());
+        assertFalse(config.getInvidiousInstances().isEmpty());
+        assertFalse(config.getPipedInstances().isEmpty());
         assertFalse(config.getYtApiLegacyInstances().isEmpty());
         assertEquals(Config.LANG_SYSTEM, config.getLanguage());
         assertTrue(config.isShortsEnabled());

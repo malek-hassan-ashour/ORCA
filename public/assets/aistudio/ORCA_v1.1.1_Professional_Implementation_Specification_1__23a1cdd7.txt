@@ -1,0 +1,277 @@
+ORCA v1.1.1 — PROFESSIONAL FEATURE IMPLEMENTATION SPECIFICATION
+===============================================================
+
+PROJECT
+-------
+Application: ORCA
+Release: v1.1.1
+Platform: Android 7 through Android 17
+Baseline: Existing ORCA project based on https://github.com/gohoski/notPipe
+Release objective: A production-quality video discovery, channel, Shorts, playback, and download experience.
+
+IMPORTANT IMPLEMENTATION RULE
+-----------------------------
+This is an implementation specification, not permission to replace the project wholesale.
+
+Before changing code:
+1. Inspect the complete repository, current branch, project structure, Gradle configuration, manifest, dependencies, extraction layer, playback layer, persistence, download implementation, and existing screens.
+2. Produce a concise audit identifying what already works, what is incomplete, and which existing components can be reused.
+3. Trace the actual content-provider/extractor capabilities and limitations. Do not assume every YouTube feature or endpoint is available.
+4. Preserve the existing multi-API/source approach and stable functionality.
+5. Reuse and improve existing extraction, parsing, playback, and download components where technically sound. Do not recreate existing libraries or engines from scratch.
+6. Do not delete, rename, or replace large groups of files merely to simplify implementation. Avoid unrelated refactors.
+7. Do not introduce fake content, hard-coded sample channels, mock downloads, decorative-only controls, or buttons that do nothing.
+8. Keep required upstream copyright, license, and third-party notices. ORCA must retain its independent identity and must not expose notPipe branding in the user interface.
+9. Keep the current package/application identity and signing configuration unless the project owner explicitly approves a change.
+10. Implement in small, reviewable phases. After each phase, report changed files, behavior, tests, and remaining limitations.
+
+PRODUCT AND DESIGN DIRECTION
+----------------------------
+- ORCA is an independent Android application, not a copy of YouTube's branding.
+- Keep the established ORCA identity: original ORCA symbol and ORCA wordmark.
+- Visual direction: cinematic, minimal, professional.
+- Palette: black, graphite, and white. Do not introduce gold styling, gradients, or emoji icons.
+- Typography: Inter and IBM Plex Sans Arabic where already configured or practical.
+- Support Arabic RTL and English LTR throughout the app.
+- Maintain clear loading, empty, offline, error, and retry states.
+- Preserve accessibility: readable contrast, touch targets, content descriptions, and system font scaling.
+- The interface must feel complete and consistent, not like a prototype or a collection of disconnected screens.
+
+FEATURE 1 — PROFESSIONAL VIDEO PLAYER
+-------------------------------------
+Implement or complete a full in-app video player using the existing playback stack.
+
+Requirements:
+1. Playback speed selector with at least:
+   0.25x, 0.5x, 0.75x, 1.0x, 1.25x, 1.5x, 1.75x, 2.0x, 2.5x, and 3.0x.
+2. 1.0x is the default speed.
+3. Verify that the selected speed is actually applied by the playback engine. Do not only change the displayed label.
+4. Provide standard playback controls: play/pause, seek, elapsed/remaining time, and full-screen mode.
+5. Preserve playback position when navigating away and returning, where the media remains available.
+6. Support background audio/video playback using the appropriate existing service architecture.
+7. Support Android Picture-in-Picture where the device and current playback mode allow it.
+8. Preserve audio focus behavior, headset/Bluetooth controls, notification controls, and proper pause/resume behavior.
+9. Expose quality selection only when the source provides multiple usable streams.
+10. Expose subtitles, audio-track selection, and captions only when the source actually provides them.
+11. Handle unavailable, removed, region-restricted, age-restricted, live, and unsupported media with clear messages rather than crashes.
+12. Do not claim support for DRM-protected streams or bypass source restrictions.
+
+FEATURE 2 — CHANNELS AND SUBSCRIPTIONS
+--------------------------------------
+Create a functional channel and subscriptions system.
+
+Channel page:
+- Open a channel/creator page from a video, search result, subscription entry, or channel link.
+- Display the channel name, avatar, available description and metadata.
+- Display the channel's available video content using real extractor/provider results.
+- Support pagination/infinite loading when the source supports it.
+- Display channel playlists or other channel tabs only if the provider exposes them.
+- Provide Subscribe and Unsubscribe actions.
+- Reflect the actual saved subscription state after app restart.
+- Provide clear loading, empty, unavailable, and error states.
+
+Subscriptions:
+- Add a dedicated Subscriptions destination in the app navigation or Library, consistent with the existing information architecture.
+- List channels the user has subscribed to.
+- Open each channel directly.
+- Provide a recent-content feed sourced from subscribed channels where supported.
+- Refresh subscriptions manually and, if feasible, through a controlled refresh mechanism.
+- Store subscription metadata locally using the existing persistence architecture.
+- Do not introduce ORCA accounts, mandatory sign-in, cloud sync, or a new backend.
+- Do not pretend that a local subscription is synchronized with a remote YouTube account. Clearly distinguish local ORCA subscriptions from provider account subscriptions if both are ever supported.
+
+FEATURE 3 — CONTINUOUS HOME FEED
+--------------------------------
+Replace the current restrictive/limited home presentation with a continuous content feed.
+
+Requirements:
+1. The home screen must not be restricted to a few hard-coded categories or a tiny fixed list.
+2. Show real content from the configured extractor/provider.
+3. Use paginated loading or continuation tokens when available.
+4. Load another page as the user approaches the end of the current feed.
+5. Prevent duplicate items when pages overlap.
+6. Keep scrolling smooth and avoid reloading the entire feed after every navigation.
+7. Provide pull-to-refresh or an equivalent explicit refresh action.
+8. Preserve a useful browsing state when returning from a video or channel page.
+9. Show skeleton/loading placeholders only while real content is being fetched.
+10. Handle empty responses, network failures, rate limits, parser failures, and offline mode.
+11. Do not generate recommendations locally and label them as provider recommendations.
+12. If the upstream source does not expose a personalized recommendation feed, use the best supported real discovery/trending/recent feed and document that limitation. Never fabricate a YouTube-like recommendation algorithm.
+
+FEATURE 4 — CONTINUOUS SHORTS FEED
+----------------------------------
+Remove the arbitrary limit of three Shorts videos.
+
+Requirements:
+- Implement a vertically swipeable, continuous Shorts-style feed.
+- Fetch additional items through provider pagination/continuation when supported.
+- Do not stop after three videos because of a hard-coded application limit.
+- Load the next page before the user reaches the end of the currently loaded list.
+- Avoid duplicate videos and preserve the current item when new pages are appended.
+- Start playback for the active/visible item and pause or release playback for off-screen items.
+- Use a single-player strategy or another resource-conscious architecture; do not create an uncontrolled player per list item.
+- Preload the next item only when memory, network, and source constraints permit.
+- Pause correctly when the app is backgrounded, another screen takes focus, or the user leaves the feed.
+- Provide clear loading, end-of-feed, unavailable-video, and retry behavior.
+- Do not invent a guaranteed infinite supply. If the provider returns no further continuation, show an honest end state and allow refresh where possible.
+
+FEATURE 5 — BACKGROUND DOWNLOAD ENGINE
+---------------------------------------
+Implement reliable background downloads that remain manageable after the user leaves the screen or app.
+
+Requirements:
+1. Downloads must continue when the user navigates to another screen or backgrounds ORCA, subject to Android execution and battery restrictions.
+2. Inspect the existing downloader first and reuse it if reliable.
+3. Use an Android-appropriate persistent download architecture. Evaluate the existing implementation against WorkManager and/or a properly declared foreground service for long-running user-initiated downloads. Choose based on the actual project and Android-version requirements; do not blindly add multiple competing download systems.
+4. On Android versions requiring foreground-service types, permissions, or notification declarations, implement the exact applicable requirements.
+5. Display a persistent notification for active long-running downloads where required, with meaningful progress and appropriate controls.
+6. Handle process death and app restart without silently losing or duplicating download records.
+7. Persist download IDs, source metadata, destination, state, byte counts, and timestamps using the existing database/persistence layer.
+8. Handle network loss, storage becoming unavailable, insufficient space, expired source URLs, server errors, and cancellation.
+9. Do not bypass DRM, access controls, or provider restrictions. Download only media the existing source/downloader legitimately exposes.
+10. Do not report a download as completed until the file is verified as present and usable.
+
+FEATURE 6 — DOWNLOADS MANAGER SCREEN
+------------------------------------
+Create a dedicated Downloads screen with clear separation between active and completed items.
+
+Suggested sections:
+A. Downloading / In progress
+- Active downloads.
+- Progress percentage and downloaded/total size when available.
+- Progress indicator.
+- Pause and resume when supported by the downloader.
+- Cancel action.
+- Retry failed downloads.
+- Queue state where applicable.
+
+B. Downloaded / Completed
+- Completed files with title, thumbnail when available, size, and duration when available.
+- Tap to play using ORCA's player.
+- Open file or share/export where Android storage permissions and file ownership allow.
+- Delete with a confirmation step.
+- Clearly distinguish files stored inside ORCA from files exported to shared storage.
+
+C. Failed / Waiting (if applicable)
+- Explain failure or waiting reason in understandable language.
+- Retry or cancel actions.
+- Avoid showing a failed item as an active download.
+
+The Downloads screen must:
+- Update while downloads are progressing.
+- Restore accurate states after app restart.
+- Avoid duplicate rows for the same download.
+- Handle an empty library with a useful empty state.
+- Use actual download records, never sample entries.
+- Provide safe deletion behavior and never delete unrelated user files.
+
+DATA, ARCHITECTURE, AND NAVIGATION
+----------------------------------
+- Inspect the current architecture before deciding where each feature belongs.
+- Reuse the existing repositories, extractor abstraction, player, database, and download components where suitable.
+- Keep UI, domain/business logic, data access, playback, and download execution separated.
+- Use the project's established persistence technology. If Room is already used or selected, use proper entities, DAOs, migrations, and indexes. Do not add a second database without a justified reason.
+- Persist subscriptions, feed state where appropriate, playback progress, and download queue/status.
+- Ensure pagination is represented explicitly in repository/data-source logic rather than being implemented as a UI-only illusion.
+- Keep Home, Shorts, Search, Channel, Video Details/Player, Subscriptions, and Downloads navigation coherent.
+- Do not add mandatory login, ORCA cloud services, paid APIs, or a custom backend.
+- Avoid unnecessary dependencies and large downloads. Prefer maintained open-source components already compatible with the project.
+- Verify licenses and include all required notices for any newly introduced dependency.
+
+ANDROID COMPATIBILITY
+---------------------
+- Preserve the established Android 7–17 support target (minimum API 24).
+- Audit behavior against the project's actual compile/target SDK configuration before changing it.
+- Handle notification permission behavior on Android 13+.
+- Handle foreground-service restrictions and applicable service types on newer Android versions.
+- Use scoped storage and the Storage Access Framework appropriately; do not request broad storage permissions without a demonstrated requirement.
+- Test background execution and download recovery across representative older and newer Android versions.
+- Do not claim all background work is guaranteed under every manufacturer battery-management policy. Provide accurate status and recovery behavior.
+
+PERFORMANCE AND RESOURCE MANAGEMENT
+------------------------------------
+- Use paginated loading; never fetch an unlimited catalog into memory.
+- Use image loading/caching already present in the project.
+- Recycle/release player resources correctly.
+- Prevent multiple simultaneous players unless explicitly required.
+- Avoid repeated network requests caused by recomposition, scrolling, or screen recreation.
+- Debounce refresh/search actions where appropriate.
+- Keep database operations off the main thread.
+- Handle cancellation of obsolete feed/channel requests.
+- Ensure Shorts scrolling and home scrolling remain responsive on modest Android devices.
+
+TESTING AND RELEASE ACCEPTANCE
+-----------------------------
+Do not call the release complete until the following checks have been performed and results documented.
+
+Player:
+- Verify every speed from 0.25x through 3.0x on real playable media.
+- Confirm actual playback speed changes, not just UI selection.
+- Verify seek, pause/resume, orientation/full-screen, audio focus, background playback, and PiP where supported.
+- Verify playback resumes from the saved position.
+
+Channels and subscriptions:
+- Open a real channel from multiple entry points.
+- Load multiple pages of channel videos where available.
+- Subscribe, restart the app, and verify the subscription remains.
+- Unsubscribe and verify the item is removed.
+- Verify empty and unavailable channel states.
+
+Home feed:
+- Load beyond the first page.
+- Confirm more real items appear through pagination.
+- Confirm no duplicates or hard-coded three/few-item cap.
+- Verify refresh, offline, and error recovery.
+
+Shorts:
+- Swipe beyond three items.
+- Verify more items load when continuation data exists.
+- Verify active playback changes correctly and off-screen players are released/paused.
+- Verify no crash at the end of the feed.
+
+Downloads:
+- Start a download and navigate away from the screen.
+- Background ORCA and verify progress continues where Android permits.
+- Lock the screen and test supported background behavior.
+- Verify notification progress and actions.
+- Test pause/resume/cancel/retry where supported.
+- Force-stop or simulate process death, reopen the app, and verify persisted truthful states.
+- Verify completed files play and deletion removes only the selected file.
+- Test network loss and insufficient storage.
+
+General:
+- Test Arabic RTL and English LTR.
+- Test Android 7–17 compatibility to the extent available, documenting exact devices/emulators.
+- Test fresh install and update installation over the previous release.
+- Check logs for crashes, uncaught exceptions, ANRs, leaked players, and repeated requests.
+- Build both debug and release variants using the project's established build/signing workflow.
+- Do not change application ID, signing identity, versioning beyond the requested v1.1.1, or release credentials without explicit approval.
+- Do not report tests as passed unless they were actually executed. Separate automated test results from manual/device verification.
+
+RELEASE IDENTITY
+----------------
+Release name: ORCA v1.1.1
+
+Update the app's version name to 1.1.1 in the correct project configuration after auditing the existing versioning scheme. Increment version code according to the repository's established policy; inspect its current value first and do not invent or reset it.
+
+DELIVERABLES
+------------
+1. Initial repository and architecture audit.
+2. Implementation plan mapping each requirement to existing/new files and components.
+3. Working implementation of the approved features.
+4. Database migrations, if required.
+5. Dependency/license changes and updated third-party notices, if any.
+6. Automated test results and a clear manual verification checklist.
+7. Debug and release build results.
+8. Updated README and release notes for v1.1.1.
+9. A final report listing:
+   - Implemented features.
+   - Files changed.
+   - Dependencies added/updated/removed.
+   - Tests actually run and their results.
+   - Known provider/API limitations.
+   - Remaining issues, if any.
+
+FINAL QUALITY RULE
+------------------
+The result must be a coherent, functional, production-oriented ORCA release, not a visual mockup or experimental prototype. Prioritize correctness, stability, maintainability, real provider data, reliable downloads, and honest capability reporting over adding superficial features.

@@ -74,9 +74,9 @@
     <string name="conversion_">Conversion may help if your device does not support H.264 and MX Player is slow or not available. Conversion is available only with yt2009 and YtAPILegacy instances. <b>Do not enable if videos are playing normally.</b></string>
     <string name="convert_videos">Convert videos</string>
     <string name="video_codec">Video codec</string>
-    <string name="setting_footer">ORCA v1.1.0 · GNU GPL v3.0\nCopyright © 2026 Malek Hassan Ashour. Licensed under GPL-3.0-only.\nBased on notPipe (WTFPL v2) · Uses NNJSON (MIT).</string>
+    <string name="setting_footer">ORCA v1.1.1 · GNU GPL v3.0\nCopyright © 2026 Malek Hassan Ashour. Licensed under GPL-3.0-only.\nBased on notPipe (WTFPL v2) · Uses NNJSON (MIT).</string>
     <string name="loading">Loading</string>
-    <string name="about_">Application: ORCA\nDeveloper: Malek Hassan Ashour\nVersion: v1.1.0\nLicense: GNU General Public License v3.0 (GPL-3.0)\nTarget Android: Android 7.0 – Android 17\n\nCopyright © 2026 Malek Hassan Ashour. Licensed under GPL-3.0-only.\n\nCodebase &amp; Open-Source Notices:\n• ORCA modifications: Authored by Malek Hassan Ashour under GNU GPL v3.0 (see LICENSE).\n• Upstream base: Based on notPipe (WTFPL v2 — see LICENSE-NOTPIPE); original author attributions are preserved in file headers.\n• Third-party library: Bundled NNJSON by Arman Jussupgaliyev (MIT License — see LICENSE-NNJSON and text below).</string>
+    <string name="about_">Application: ORCA\nDeveloper: Malek Hassan Ashour\nVersion: v1.1.1\nLicense: GNU General Public License v3.0 (GPL-3.0)\nTarget Android: Android 7.0 – Android 17\n\nCopyright © 2026 Malek Hassan Ashour. Licensed under GPL-3.0-only.\n\nCodebase &amp; Open-Source Notices:\n• ORCA modifications: Authored by Malek Hassan Ashour under GNU GPL v3.0 (see LICENSE).\n• Upstream base: Based on notPipe (WTFPL v2 — see LICENSE-NOTPIPE); original author attributions are preserved in file headers.\n• Third-party library: Bundled NNJSON by Arman Jussupgaliyev (MIT License — see LICENSE-NNJSON and text below).</string>
     <string name="dead_instance">Dead instance %s, switching</string>
     <string name="select_ins">Select instance</string>
     <string name="desc">Description</string>
@@ -201,7 +201,7 @@
     <string name="downloads_subtitle">Offline videos saved on this device</string>
     <string name="no_downloads">No downloaded videos found in ORCA storage yet.</string>
     <string name="about_orca">About ORCA</string>
-    <string name="about_subtitle">v1.1.0 · GNU GPL v3.0 &amp; Notices</string>
+    <string name="about_subtitle">v1.1.1 · GNU GPL v3.0 &amp; Notices</string>
     <string name="settings_subtitle">General, region, shorts, playback, downloads &amp; more</string>
     <string name="dislike">Dislike</string>
     <string name="back">Back</string>
@@ -238,7 +238,7 @@
     <string name="settings_cat_storage">Storage</string>
     <string name="settings_cat_storage_sub">Video cache usage, cleanup &amp; limits</string>
     <string name="settings_cat_about">About ORCA</string>
-    <string name="settings_cat_about_sub">v1.1.0 · Malek Hassan Ashour · GNU GPL v3.0</string>
+    <string name="settings_cat_about_sub">v1.1.1 · Malek Hassan Ashour · GNU GPL v3.0</string>
     <string name="settings_cat_region">Region &amp; Discovery</string>
     <string name="settings_cat_region_sub">Country detection, regional feeds &amp; cache</string>
     <string name="settings_cat_shorts">ORCA Shorts</string>
@@ -254,6 +254,16 @@
     <string name="settings_browse_downloads">View Saved Downloads</string>
     <string name="settings_instances_list_title">Backend Instances</string>
     <string name="settings_instances_list_desc">Manage Invidious, yt2009, Piped, TypeType, and YtAPILegacy instance URLs.</string>
+    <string name="servers_test">Test Servers</string>
+    <string name="servers_testing">Testing configured servers…</string>
+    <string name="servers_test_title">Server Status (%1$d/%2$d online)</string>
+    <string name="servers_test_empty">No servers are configured.</string>
+    <string name="servers_test_online">✓ %1$s — %2$d ms (HTTP %3$d)</string>
+    <string name="servers_test_offline">✗ %1$s — %2$s</string>
+    <string name="servers_reset_defaults">Reset Defaults</string>
+    <string name="servers_reset_confirm_title">Reset default servers?</string>
+    <string name="servers_reset_confirm_msg">This replaces your current server lists with ORCA\'s built-in Invidious, Piped, and legacy fallback servers.</string>
+    <string name="servers_reset_done">Default servers restored</string>
     <string name="settings_privacy_tls_title">Transport &amp; Update Security</string>
     <string name="settings_privacy_tls_desc">HTTPS connections validate certificates against Android system CAs, and remote instance list updates require HTTPS plus ECDSA P-256 signature verification. Cleartext HTTP remains permitted in network configuration only for legacy/community backends (e.g. yt2009 or YtAPILegacy) that do not serve HTTPS; signing in over http:// triggers an explicit warning.</string>
     <string name="settings_privacy_account_title">Account Session</string>
@@ -271,7 +281,7 @@
     <string name="about_label_target">Target Android</string>
     <string name="about_value_app">ORCA</string>
     <string name="about_value_developer">Malek Hassan Ashour</string>
-    <string name="about_value_version">v1.1.0</string>
+    <string name="about_value_version">v1.1.1</string>
     <string name="about_value_license">GNU General Public License v3.0 (GPL-3.0)</string>
     <string name="about_value_target">Android 7.0 – Android 17</string>
     <string name="about_copyright_notice">Copyright © 2026 Malek Hassan Ashour. Licensed under GPL-3.0-only.</string>
@@ -348,4 +358,85 @@
     <string name="shorts_preload_next_desc">Resolve the next Short\'s stream URL in the background for faster swiping.</string>
     <string name="shorts_data_saver">Shorts Data Saver</string>
     <string name="shorts_data_saver_desc">Disables background stream preloading and prefers lighter 360p playback.</string>
+
+    <!-- v1.1.1 Player Enhancements -->
+    <string name="player_speed">Playback Speed</string>
+    <string name="player_speed_value">Speed: %s</string>
+    <string name="player_pip">Picture-in-Picture</string>
+    <string name="player_pip_unsupported">Picture-in-Picture is not supported on this device.</string>
+    <string name="player_background">Background Play</string>
+    <string name="player_background_playing">Playing in background</string>
+    <string name="player_background_started">Continuing audio in the background</string>
+    <string name="player_notification_channel">ORCA Media Playback</string>
+    <string name="player_pause">Pause</string>
+    <string name="player_rewind_10s">-10s</string>
+    <string name="player_forward_10s">+10s</string>
+    <string name="player_stop">Stop</string>
+    <string name="player_resumed_at">Resumed from %s</string>
+    <string name="player_error_unavailable">This video is unavailable or has been removed.</string>
+    <string name="player_error_live">Live streams may not be supported by this player or backend.</string>
+    <string name="player_error_region">This video is restricted in your region.</string>
+    <string name="player_error_age">This video is age-restricted and cannot be played without authorization.</string>
+    <string name="player_error_unsupported">This media format is not supported on your device.</string>
+    <string name="player_subtitles_unavailable">Subtitles and alternate audio tracks are not exposed by the active backend.</string>
+
+    <!-- v1.1.1 Local Channels & Subscriptions -->
+    <string name="subs_local_title">Local Subscriptions</string>
+    <string name="subs_local_badge">Saved on this device</string>
+    <string name="subs_remote_title">Account Subscriptions</string>
+    <string name="subs_local_empty">No subscribed channels yet. Open any channel and tap Subscribe to follow it here without signing in.</string>
+    <string name="subs_feed_title">Latest from your channels</string>
+    <string name="subs_feed_empty">Tap refresh to load the latest videos from your subscribed channels.</string>
+    <string name="subs_channel_added">Subscribed to %s locally</string>
+    <string name="subs_channel_removed">Unsubscribed from %s</string>
+    <string name="channel_load_error">Couldn\'t load this channel right now.</string>
+    <string name="channel_empty_videos">No videos found for this channel.</string>
+    <string name="channel_loading_more">Loading more videos…</string>
+    <string name="channel_end_of_videos">You\'ve reached the end of this channel\'s videos.</string>
+
+    <!-- v1.1.1 Continuous Home & Shorts Feeds -->
+    <string name="feed_loading_more">Loading more videos…</string>
+    <string name="feed_end_reached">No more videos from this provider right now.</string>
+    <string name="feed_refresh">Refresh Feed</string>
+    <string name="feed_offline">You\'re offline. Showing cached videos if available.</string>
+    <string name="shorts_end_reached">You\'re all caught up on available Shorts.</string>
+    <string name="shorts_refresh">Refresh Shorts</string>
+
+    <!-- v1.1.1 Background Downloads Engine & Manager -->
+    <string name="downloads_channel_name">ORCA Video Downloads</string>
+    <string name="downloads_section_active">In Progress</string>
+    <string name="downloads_section_waiting">Waiting / Failed</string>
+    <string name="downloads_section_completed">Completed</string>
+    <string name="downloads_empty_title">No downloads yet</string>
+    <string name="downloads_empty_desc">Tap Download on any video to save it for offline playback in the background.</string>
+    <string name="downloads_action_pause">Pause</string>
+    <string name="downloads_action_resume">Resume</string>
+    <string name="downloads_action_cancel">Cancel</string>
+    <string name="downloads_action_retry">Retry</string>
+    <string name="downloads_action_play">Play</string>
+    <string name="downloads_action_share">Share</string>
+    <string name="downloads_action_delete">Delete</string>
+    <string name="downloads_state_queued">Queued…</string>
+    <string name="downloads_state_downloading">Downloading</string>
+    <string name="downloads_state_paused">Paused</string>
+    <string name="downloads_state_completed">Downloaded</string>
+    <string name="downloads_state_failed">Failed</string>
+    <string name="downloads_state_cancelled">Cancelled</string>
+    <string name="downloads_storage_internal">ORCA app storage</string>
+    <string name="downloads_storage_shared">Shared Downloads/ORCA</string>
+    <string name="downloads_delete_title">Delete download?</string>
+    <string name="downloads_delete_internal_msg">Remove "%s" from ORCA app storage? This cannot be undone.</string>
+    <string name="downloads_delete_shared_msg">Remove "%s" from your device\'s Downloads/ORCA folder? This cannot be undone.</string>
+    <string name="downloads_deleted">Download removed</string>
+    <string name="downloads_queued_toast">Download started in the background</string>
+    <string name="downloads_manage">Open Downloads</string>
+    <string name="downloads_file_missing">File not found on device. Tap Retry to download again.</string>
+    <string name="downloads_error_interrupted">Interrupted — tap Resume to continue.</string>
+    <string name="downloads_error_no_space">Not enough free storage space.</string>
+    <string name="downloads_error_network">Network connection lost.</string>
+    <string name="downloads_error_expired">Stream URL expired — tap Retry to refresh.</string>
+    <string name="downloads_error_server">Server error while downloading.</string>
+    <string name="downloads_open_error">Couldn\'t open this video file.</string>
+    <string name="downloads_notification_permission_info">Enable notifications to see background download progress.</string>
+    <string name="downloads_resume_unsupported">Server didn\'t support resume; restarted cleanly.</string>
 </resources>

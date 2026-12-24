@@ -31,6 +31,8 @@ import android.widget.Toast;
 import android.widget.ViewAnimator;
 
 import java.io.File;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -43,9 +45,11 @@ import io.github.gohoski.orca.config.ConfigManager;
 import io.github.gohoski.orca.data.Account;
 import io.github.gohoski.orca.data.RegionalPreferences;
 import io.github.gohoski.orca.db.OrcaDatabaseManager;
+import io.github.gohoski.orca.http.HttpClient;
 import io.github.gohoski.orca.region.RegionDetector;
 import io.github.gohoski.orca.ui.CountryPickerDialog;
 import io.github.gohoski.orca.ui.InstanceSection;
+import io.github.gohoski.orca.ui.Loading;
 import io.github.gohoski.orca.util.CountryUtils;
 import io.github.gohoski.orca.util.InstancesUpdater;
 import io.github.gohoski.orca.util.LegacyTask;
@@ -103,6 +107,8 @@ public class SettingsActivity extends Activity implements InstancesUpdater.OnIns
     private EditText instancesUrlEdit;
     private Spinner updateFreqSpinner;
     private Button updateBtn;
+    private Button testServersBtn;
+    private Button resetServersBtn;
     private Button showInstancesButton;
     private LinearLayout apiInstancesContainer;
     private InstanceSection invidiousSection;
@@ -248,6 +254,8 @@ public class SettingsActivity extends Activity implements InstancesUpdater.OnIns
         instancesUrlEdit = (EditText) findViewById(R.id.instances_url);
         updateFreqSpinner = (Spinner) findViewById(R.id.update_spinner);
         updateBtn = (Button) findViewById(R.id.update_btn);
+        testServersBtn = (Button) findViewById(R.id.test_servers_btn);
+        resetServersBtn = (Button) findViewById(R.id.reset_servers_btn);
         showInstancesButton = (Button) findViewById(R.id.show_instances_btn);
         apiInstancesContainer = (LinearLayout) findViewById(R.id.apiInstancesContainer);
 
@@ -531,6 +539,25 @@ public class SettingsActivity extends Activity implements InstancesUpdater.OnIns
                 new InstancesUpdater(context, SettingsActivity.this).updateInstances();
             }
         });
+
+        if (testServersBtn != null) {
+            testServersBtn.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    saveSettings();
+                    runServerHealthCheck();
+                }
+            });
+        }
+
+        if (resetServersBtn != null) {
+            resetServersBtn.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    confirmResetDefaultServers();
+                }
+            });
+        }
 
         browseDownloadsBtn.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -969,6 +996,125 @@ public class SettingsActivity extends Activity implements InstancesUpdater.OnIns
                 spinner.setSelection(i);
                 return;
             }
+        }
+    }
+
+    private void confirmResetDefaultServers() {
+        new AlertDialog.Builder(context)
+                .setTitle(R.string.servers_reset_confirm_title)
+                .setMessage(R.string.servers_reset_confirm_msg)
+                .setPositiveButton(android.R.string.ok, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        configManager.resetInstancesToDefaults();
+                        config = configManager.getConfig();
+                        Manager.getInstance().reloadInstances();
+                        invidiousSection.setInstances(config.getInvidiousInstances());
+                        yt2009Section.setInstances(config.getYt2009Instances());
+                        pipedSection.setInstances(config.getPipedInstances());
+                        typetypeSection.setInstances(config.getTypeTypeInstances());
+                        ytApiLegacySection.setInstances(config.getYtApiLegacyInstances());
+                        Toast.makeText(context, R.string.servers_reset_done, Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    private void runServerHealthCheck() {
+        final List<String[]> targets = new ArrayList<String[]>();
+        addProbeTargets(targets, config.getInvidiousInstances(), "Invidious", "/api/v1/stats");
+        addProbeTargets(targets, config.getPipedInstances(), "Piped", "/trending?region=US");
+        addProbeTargets(targets, config.getYt2009Instances(), "yt2009", "/");
+        addProbeTargets(targets, config.getTypeTypeInstances(), "TypeType", "/");
+        addProbeTargets(targets, config.getYtApiLegacyInstances(), "YtAPILegacy", "/");
+
+        if (targets.isEmpty()) {
+            Toast.makeText(context, R.string.servers_test_empty, Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        if (testServersBtn != null) testServersBtn.setEnabled(false);
+
+        new LegacyTask<Void, Void, String[]>() {
+            private Loading loadingDialog;
+
+            @Override
+            protected void onPreExecute() {
+                loadingDialog = new Loading(context, R.string.servers_testing);
+            }
+
+            @Override
+            protected String[] doInBackground(Void... params) {
+                int online = 0;
+                StringBuilder report = new StringBuilder();
+                for (int i = 0; i < targets.size(); i++) {
+                    String[] entry = targets.get(i);
+                    String label = entry[0];
+                    String probeUrl = entry[1];
+                    long start = System.currentTimeMillis();
+                    HttpURLConnection conn = null;
+                    try {
+                        conn = (HttpURLConnection) new URL(probeUrl).openConnection();
+                        conn.setRequestMethod("GET");
+                        conn.setConnectTimeout(5000);
+                        conn.setReadTimeout(5000);
+                        conn.setInstanceFollowRedirects(true);
+                        conn.setRequestProperty("User-Agent", HttpClient.USER_AGENT);
+                        int code = conn.getResponseCode();
+                        long ms = Math.max(1L, System.currentTimeMillis() - start);
+                        if (code >= 200 && code < 400) {
+                            online++;
+                            if (report.length() > 0) report.append("\n");
+                            report.append(getString(R.string.servers_test_online, label, ms, code));
+                        } else {
+                            if (report.length() > 0) report.append("\n");
+                            report.append(getString(R.string.servers_test_offline, label, "HTTP " + code));
+                        }
+                    } catch (Exception e) {
+                        String reason = e.getClass().getSimpleName();
+                        if (e.getMessage() != null && e.getMessage().length() > 0 && e.getMessage().length() <= 48) {
+                            reason = e.getMessage();
+                        }
+                        if (report.length() > 0) report.append("\n");
+                        report.append(getString(R.string.servers_test_offline, label, reason));
+                    } finally {
+                        if (conn != null) {
+                            try { conn.disconnect(); } catch (Exception ignored) {}
+                        }
+                    }
+                }
+                return new String[] { String.valueOf(online), String.valueOf(targets.size()), report.toString() };
+            }
+
+            @Override
+            protected void onPostExecute(String[] result) {
+                if (loadingDialog != null) loadingDialog.dismiss();
+                if (testServersBtn != null) testServersBtn.setEnabled(true);
+                if (isFinishing() || result == null) return;
+                int online = Integer.parseInt(result[0]);
+                int total = Integer.parseInt(result[1]);
+                new AlertDialog.Builder(context)
+                        .setTitle(getString(R.string.servers_test_title, online, total))
+                        .setMessage(result[2])
+                        .setPositiveButton(android.R.string.ok, null)
+                        .show();
+            }
+        }.execute();
+    }
+
+    private static void addProbeTargets(List<String[]> out, List<String> rawList, String type, String probePath) {
+        if (rawList == null) return;
+        for (int i = 0; i < rawList.size(); i++) {
+            String raw = rawList.get(i);
+            if (raw == null) continue;
+            String base = raw.split(",", 2)[0].trim();
+            while (base.endsWith("/")) {
+                base = base.substring(0, base.length() - 1);
+            }
+            if (base.length() == 0) continue;
+            String host = base.replace("https://", "").replace("http://", "");
+            out.add(new String[] { type + ": " + host, base + probePath });
         }
     }
 

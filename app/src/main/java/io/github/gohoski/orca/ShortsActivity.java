@@ -49,6 +49,7 @@ import io.github.gohoski.orca.config.Config;
 import io.github.gohoski.orca.config.ConfigManager;
 import io.github.gohoski.orca.data.Account;
 import io.github.gohoski.orca.data.Comment;
+import io.github.gohoski.orca.data.LocalSubscription;
 import io.github.gohoski.orca.data.RegionalPreferences;
 import io.github.gohoski.orca.data.ShortVideoItem;
 import io.github.gohoski.orca.data.VideoInfo;
@@ -120,6 +121,7 @@ public class ShortsActivity extends Activity {
     private volatile boolean isPausedFlag = false;
     private volatile boolean isLoadingFeed = false;
     private boolean hasMorePages = true;
+    private boolean endOfFeedToastShown = false;
     private int currentPage = 1;
     private int currentIndex = 0;
     private int playbackToken = 0;
@@ -495,6 +497,7 @@ public class ShortsActivity extends Activity {
         isLoadingFeed = true;
         currentPage = 1;
         hasMorePages = true;
+        endOfFeedToastShown = false;
         stopAndResetPlayer();
         items.clear();
         loadingView.setVisibility(View.VISIBLE);
@@ -558,6 +561,10 @@ public class ShortsActivity extends Activity {
                         if (isDestroyedFlag) return;
                         if (finalMore == null || finalMore.isEmpty()) {
                             hasMorePages = false;
+                            if (!endOfFeedToastShown) {
+                                endOfFeedToastShown = true;
+                                Toast.makeText(ShortsActivity.this, R.string.shorts_end_reached, Toast.LENGTH_SHORT).show();
+                            }
                             return;
                         }
                         int added = 0;
@@ -574,6 +581,10 @@ public class ShortsActivity extends Activity {
                             updateMetaDisplay();
                         } else {
                             hasMorePages = false;
+                            if (!endOfFeedToastShown) {
+                                endOfFeedToastShown = true;
+                                Toast.makeText(ShortsActivity.this, R.string.shorts_end_reached, Toast.LENGTH_SHORT).show();
+                            }
                         }
                     }
                 });
@@ -836,11 +847,19 @@ public class ShortsActivity extends Activity {
                 && OrcaDatabaseManager.getInstance().hasInteraction(video.id, OrcaDatabaseManager.INTERACTION_LIKE);
         updateLikeButtonUi();
 
-        boolean loggedIn = isLoggedIn() && video.channelId != null && video.channelId.length() > 0;
-        subscribeBtn.setVisibility(loggedIn ? View.VISIBLE : View.GONE);
-        if (loggedIn) {
+        boolean hasChannelId = video.channelId != null && video.channelId.length() > 0;
+        subscribeBtn.setVisibility(hasChannelId ? View.VISIBLE : View.GONE);
+        if (!hasChannelId) {
             currentSubscribed = false;
-            subscribeBtn.setText(R.string.subscribe);
+            return;
+        }
+
+        boolean localSub = OrcaDatabaseManager.isInitialized()
+                && OrcaDatabaseManager.getInstance().isLocallySubscribed(video.channelId);
+        currentSubscribed = localSub;
+        subscribeBtn.setText(localSub ? R.string.subscribed : R.string.subscribe);
+
+        if (isLoggedIn()) {
             feedExecutor.execute(new Runnable() {
                 @Override
                 public void run() {
@@ -848,13 +867,15 @@ public class ShortsActivity extends Activity {
                         Account account = AuthManager.getInstance().getAccount();
                         Auth auth = AuthManager.getInstance().getAuth();
                         if (account == null || auth == null) return;
-                        final boolean sub = auth.isSubscribed(account, video.channelId);
+                        final boolean remoteSub = auth.isSubscribed(account, video.channelId);
                         runOnUiThread(new Runnable() {
                             @Override
                             public void run() {
                                 if (isDestroyedFlag || !video.id.equals(getCurrentVideoId())) return;
-                                currentSubscribed = sub;
-                                subscribeBtn.setText(sub ? R.string.subscribed : R.string.subscribe);
+                                boolean combined = remoteSub || (OrcaDatabaseManager.isInitialized()
+                                        && OrcaDatabaseManager.getInstance().isLocallySubscribed(video.channelId));
+                                currentSubscribed = combined;
+                                subscribeBtn.setText(combined ? R.string.subscribed : R.string.subscribe);
                             }
                         });
                     } catch (Exception ignored) {}
@@ -912,50 +933,46 @@ public class ShortsActivity extends Activity {
     }
 
     private void toggleSubscribeCurrent() {
-        if (!isLoggedIn() || items.isEmpty() || currentIndex < 0 || currentIndex >= items.size()) return;
+        if (items.isEmpty() || currentIndex < 0 || currentIndex >= items.size()) return;
         final VideoInfo video = items.get(currentIndex).video;
         if (video.channelId == null || video.channelId.length() == 0) return;
 
         final boolean targetSubscribe = !currentSubscribed;
-        subscribeBtn.setEnabled(false);
-        feedExecutor.execute(new Runnable() {
-            @Override
-            public void run() {
-                boolean ok = false;
-                try {
-                    Account account = AuthManager.getInstance().getAccount();
-                    Auth auth = AuthManager.getInstance().getAuth();
-                    if (account != null && auth != null) {
-                        auth.manageSubscription(account, video.channelId, targetSubscribe);
-                        ok = true;
-                    }
-                } catch (Exception ignored) {}
+        final String displayName = (video.channel != null && video.channel.length() > 0)
+                ? video.channel : video.channelId;
 
-                final boolean finalOk = ok;
-                runOnUiThread(new Runnable() {
-                    @Override
-                    public void run() {
-                        if (isDestroyedFlag) return;
-                        subscribeBtn.setEnabled(true);
-                        if (finalOk) {
-                            currentSubscribed = targetSubscribe;
-                            subscribeBtn.setText(targetSubscribe ? R.string.subscribed : R.string.subscribe);
-                            if (OrcaDatabaseManager.isInitialized()) {
-                                if (targetSubscribe) {
-                                    OrcaDatabaseManager.getInstance().recordInteractionAsync(
-                                            video.id, OrcaDatabaseManager.INTERACTION_SUBSCRIBE, video.channel, "shorts");
-                                } else {
-                                    OrcaDatabaseManager.getInstance().removeInteractionAsync(
-                                            video.id, OrcaDatabaseManager.INTERACTION_SUBSCRIBE);
-                                }
-                            }
-                        } else {
-                            Toast.makeText(ShortsActivity.this, R.string.subscription_failed, Toast.LENGTH_SHORT).show();
-                        }
-                    }
-                });
+        currentSubscribed = targetSubscribe;
+        subscribeBtn.setText(targetSubscribe ? R.string.subscribed : R.string.subscribe);
+
+        if (OrcaDatabaseManager.isInitialized()) {
+            if (targetSubscribe) {
+                OrcaDatabaseManager.getInstance().addLocalSubscription(new LocalSubscription(
+                        video.channelId, displayName, video.channelThumbnail, 0, System.currentTimeMillis()));
+                OrcaDatabaseManager.getInstance().recordInteractionAsync(
+                        video.id, OrcaDatabaseManager.INTERACTION_SUBSCRIBE, displayName, "shorts");
+                Toast.makeText(this, getString(R.string.subs_channel_added, displayName), Toast.LENGTH_SHORT).show();
+            } else {
+                OrcaDatabaseManager.getInstance().removeLocalSubscription(video.channelId);
+                OrcaDatabaseManager.getInstance().removeInteractionAsync(
+                        video.id, OrcaDatabaseManager.INTERACTION_SUBSCRIBE);
+                Toast.makeText(this, getString(R.string.subs_channel_removed, displayName), Toast.LENGTH_SHORT).show();
             }
-        });
+        }
+
+        if (isLoggedIn()) {
+            feedExecutor.execute(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        Account account = AuthManager.getInstance().getAccount();
+                        Auth auth = AuthManager.getInstance().getAuth();
+                        if (account != null && auth != null) {
+                            auth.manageSubscription(account, video.channelId, targetSubscribe);
+                        }
+                    } catch (Exception ignored) {}
+                }
+            });
+        }
     }
 
     private void openCommentsDialog() {
@@ -1053,6 +1070,7 @@ public class ShortsActivity extends Activity {
         final VideoInfo video = items.get(currentIndex).video;
         CharSequence[] options = new CharSequence[] {
                 getString(R.string.shorts_open_full_player),
+                getString(R.string.shorts_refresh),
                 getString(R.string.shorts_select_instance),
                 getString(R.string.copy_link),
                 getString(R.string.shorts_open_settings)
@@ -1067,15 +1085,17 @@ public class ShortsActivity extends Activity {
                             intent.putExtra("ID", video.id);
                             startActivity(intent);
                         } else if (which == 1) {
-                            showInstancePickerDialog();
+                            loadInitialFeed();
                         } else if (which == 2) {
+                            showInstancePickerDialog();
+                        } else if (which == 3) {
                             android.text.ClipboardManager clipboard =
                                     (android.text.ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
                             if (clipboard != null) {
                                 clipboard.setText("https://youtu.be/" + video.id);
                                 Toast.makeText(ShortsActivity.this, R.string.link_copied, Toast.LENGTH_SHORT).show();
                             }
-                        } else if (which == 3) {
+                        } else if (which == 4) {
                             Intent intent = new Intent(ShortsActivity.this, SettingsActivity.class);
                             intent.putExtra(SettingsActivity.EXTRA_START_PAGE, SettingsActivity.PAGE_SHORTS);
                             startActivity(intent);

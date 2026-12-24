@@ -12,7 +12,7 @@
 [![Java](https://img.shields.io/badge/Java-17%20(JDK%2021)-202020?style=for-the-badge)](app/build.gradle)
 [![Localization](https://img.shields.io/badge/Languages-EN%20%7C%20%D8%A7%D9%84%D8%B9%D8%B1%D8%A8%D9%8A%D8%A9%20RTL-101B15?style=for-the-badge)](app/src/main/res/values-ar/strings.xml)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-FFFFFF?style=for-the-badge&labelColor=0A0A0A)](LICENSE)
-[![Version](https://img.shields.io/badge/Version-v1.1.0-FFFFFF?style=for-the-badge&labelColor=0A0A0A)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-v1.1.1-FFFFFF?style=for-the-badge&labelColor=0A0A0A)](CHANGELOG.md)
 
 [Overview](#overview) • [Capabilities](#core-capabilities) • [Settings Architecture](#settings-architecture) • [Architecture](#system-architecture) • [Arabic & RTL](#localization--arabic-rtl-support) • [Security](#security--storage) • [Known Limitations](#known-limitations) • [Build & CI](#build--development) • [Licensing](#ownership--licensing)
 
@@ -26,7 +26,7 @@
 
 ## Overview
 
-**ORCA** (`applicationId: com.malekhassan.orca`, `namespace: io.github.gohoski.orca`, `v1.1.0` / `versionCode 3`) is a distraction-free, monochrome dark cinematic Android video client based on [**notPipe**](LICENSE-NOTPIPE) (WTFPL v2), with ORCA modifications licensed under [**GNU GPL v3.0**](LICENSE) (`GPL-3.0-only`).
+**ORCA** (`applicationId: com.malekhassan.orca`, `namespace: io.github.gohoski.orca`, `v1.1.1` / `versionCode 4`) is a distraction-free, monochrome dark cinematic Android video client based on [**notPipe**](LICENSE-NOTPIPE) (WTFPL v2), with ORCA modifications licensed under [**GNU GPL v3.0**](LICENSE) (`GPL-3.0-only`).
 
 Targeting **Android 7.0 (`minSdk 24`) through `compileSdk / targetSdk 36`**, ORCA queries multiple community YouTube frontends (**Invidious**, **yt2009**, **Piped**, **TypeType**, and **YtAPILegacy**) with randomized instance failover, **ORCA Regional Discovery**, **ORCA Shorts**, **Arabic & Right-to-Left (RTL)** support, Scoped Storage compliance, and signed HTTPS remote instance-list updates.
 
@@ -41,8 +41,9 @@ Targeting **Android 7.0 (`minSdk 24`) through `compileSdk / targetSdk 36`**, ORC
 | **ORCA Shorts** | Dedicated vertical portrait Shorts pager (`ShortsActivity`), strict candidate classification (`ShortsDetector`: explicit Shorts flags, `/shorts/` URLs, or targeted Shorts queries capped at `<= 180s`), autoplay, preloading, and Data Saver controls. |
 | **Monochrome Cinema Design** | Obsidian canvas (`#0A0A0A`), layered dark surfaces (`#151515` / `#202020`), crisp `#FFFFFF` primary calls-to-action, Featured Hero card, floating pill bottom navigation, and distraction-free fullscreen playback. |
 | **Categorized Settings** | 7-category Settings Hub (**General**, **Playback**, **Downloads**, **Network & Services**, **Privacy & Security**, **Storage**, **About ORCA**) with dedicated detail sub-screens and instant persistence. |
-| **Playback & Scoped Storage** | Adaptive `360p`–`1080p` playback, internal `VideoView` or external player handoff, Android 10+ `MediaStore.Downloads` publishing (`Downloads/ORCA`), and `VideoContentProvider` (`content://com.malekhassan.orca.videos/...`) safe sharing. |
-| **Accounts & Local SQLite** | `yt2009` / `YtFixer` login (`LoginActivity`) with explicit warning before `http://` authentication, subscriptions feed/cache, local SQLite (`OrcaDatabaseHelper` v2) watch history, interactions, and TTL-pruned video cache. |
+| **Playback & Scoped Storage** | Adaptive `360p`–`1080p` playback, speeds `0.25x`–`3.0x`, SQLite position resume, background audio service (`MediaSession`, `AudioFocus`, becoming-noisy), PiP (API 26+), offline playback, external player handoff, and `VideoContentProvider` (`content://com.malekhassan.orca.videos/...`) safe sharing. |
+| **Background Downloads Manager** | Foreground `dataSync` download engine (`DownloadService`) with SQLite queue, HTTP `Range` resume via `.part` files, `StatFs` free-space checks, `MediaStore.Downloads` export (`Downloads/ORCA`) on API 29+, and dedicated `DownloadsActivity` (**In Progress**, **Waiting / Failed**, **Completed**). |
+| **Accounts, Local Subscriptions & SQLite** | Offline no-login local channel subscriptions (`local_subscriptions`), optional `yt2009` / `YtFixer` login (`LoginActivity`) with explicit warning before `http://` authentication, and local SQLite (`OrcaDatabaseHelper` v3) watch history, resume positions, downloads queue, and TTL-pruned video cache. |
 | **Arabic & RTL Support** | Full `values-ar` translation with 6-form Arabic pluralization, in-app **Language** selector (*System default / English / العربية*), Android 13+ `locales_config.xml`, window RTL mirroring (`LocaleHelper`), and auto-mirrored navigation vectors. |
 
 ---
@@ -57,7 +58,7 @@ Targeting **Android 7.0 (`minSdk 24`) through `compileSdk / targetSdk 36`**, ORC
 4. **Network & Services** — Signed HTTPS instance auto-update toggle/URL/schedule, manual update trigger, and editable backend registries (**Invidious**, **yt2009**, **Piped**, **TypeType**, **YtAPILegacy**).
 5. **Privacy & Security** — Honest disclosure of Android system CA TLS for HTTPS vs. cleartext HTTP community instances, `allowBackup="false"` notice, active account indicator, and `VideoContentProvider` isolation summary.
 6. **Storage** — Video Cache & App Downloads size readouts, 24-hour auto-cleanup toggle, and manual cache clearing.
-7. **About ORCA** — Application identity (`ORCA`, `v1.1.0`, `com.malekhassan.orca`), attribution (`Malek Hassan Ashour`), license (`GPL-3.0-only`), and open-source notices dialog.
+7. **About ORCA** — Application identity (`ORCA`, `v1.1.1`, `com.malekhassan.orca`), attribution (`Malek Hassan Ashour`), license (`GPL-3.0-only`), and open-source notices dialog.
 
 ---
 
@@ -97,7 +98,7 @@ io.github.gohoski.orca (applicationId: com.malekhassan.orca)
 | **Build System** | Gradle `9.3.1` / AGP `9.1.1` | Android build toolchain with R8/ProGuard & resource shrinking |
 | **Target Matrix** | `minSdk 24` · `compileSdk 36` · `targetSdk 36` | Android 7.0 Nougat through Android 16+ (`targetSdk 36`) |
 | **JSON Engine** | `cc.nnproject.json` (NNJSON) | Unmodified MIT-licensed lightweight JSON parser |
-| **Testing** | JUnit `4.13.2` + Robolectric `4.16.1` (`testImplementation`) | 37 local JVM/Robolectric unit tests (excluded from APK) |
+| **Testing** | JUnit `4.13.2` + Robolectric `4.16.1` (`testImplementation`) | 44 local JVM/Robolectric unit tests (excluded from APK) |
 
 ---
 

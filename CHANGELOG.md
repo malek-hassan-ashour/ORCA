@@ -2,6 +2,21 @@
 
 All notable changes to **ORCA** are documented in this file.
 
+## [1.1.1] - 2026-12-24
+
+### Added
+- **Enhanced Video Player & Background Audio (`VideoActivity`, `PlaybackSpeed`, `OrcaPlaybackService`)**: playback speeds `0.25x`–`3.0x`, live elapsed/total time readout, SQLite persistent playback position resume (`watch_history.position_ms`, auto-reset at `>= 97%`), foreground `mediaPlayback` service with `MediaSession`, `-10s` / Play-Pause / `+10s` / Stop notification controls, `AudioFocus` and `ACTION_AUDIO_BECOMING_NOISY` handling, Picture-in-Picture (`supportsPictureInPicture="true"`, API 26+), and categorized playback error messages.
+- **Offline Local Channels & Subscriptions (`OrcaDatabaseHelper` v3, `LocalSubscription`, `ChannelActivity`, `MainActivity`, `ShortsActivity`)**: local SQLite subscriptions (`local_subscriptions` table) usable without signing into any remote account, with Subscribe/Unsubscribe on Channel, Video, and Shorts screens, a Local Subscriptions strip and recent-feed loader in the Subscriptions tab, channel error/retry state, and channel video pagination.
+- **Continuous Paginated Feeds (`FeedPaginator`, `PagedResult`, `DiscoveryRepository`, `Invidious`, `Piped`, `MainActivity`, `ShortsActivity`)**: deduplicated scroll-triggered Home pagination with Retry button and honest end-of-feed feedback; Shorts pagination query rotation for Piped (`#shorts`, `#youtubeshorts`, `trending shorts`, `viral shorts`) with end-of-feed toast and refresh option.
+- **Background Download Engine & Downloads Manager (`DownloadService`, `DownloadsActivity`, `DownloadRecord`)**: foreground `dataSync` service with SQLite `downloads` queue, HTTP `Range` resume via `.part` files, automatic stream URL refresh on `403/404/410`, `StatFs` free-space validation, integrity checks before completion, `MediaStore.Downloads` export (`Downloads/ORCA`) on API 29+ with app-private fallback, startup reconciliation of interrupted `DOWNLOADING` rows, live `ACTION_DOWNLOAD_UPDATED` broadcasts, and a dedicated Downloads Manager screen (**In Progress**, **Waiting / Failed**, **Completed**) with Pause/Resume/Cancel/Retry, offline playback via `VideoActivity.EXTRA_LOCAL_URI`, Share, and storage-aware Delete confirmation.
+- **Unit & Robolectric Tests (44 total, +7 new)**: added `OrcaDatabaseV3Test` (4 Robolectric tests for v2 → v3 migration, playback resume, local subscriptions, and downloads CRUD/reconciliation) and `V111LogicTest` (3 unit tests for `PlaybackSpeed`, `FeedPaginator`, and `DownloadRecord`).
+
+### Changed
+- Bumped version identity to `v1.1.1` (`versionCode 4`, `versionName "1.1.1"`) and synchronized English/Arabic strings, removing duplicate `downloads_title` definitions.
+- Routed Library → Downloads and `VideoActivity` quick bar to `DownloadsActivity`, and replaced legacy `UserDownloadTask` invocation with `DownloadService.enqueue(...)`.
+- Added `getChannelVideosPage` default pagination method to `Metadata` (matching `ChannelApi`) and resolved diamond inheritance in `TypeType`.
+- Zero new runtime dependencies added; `cc.nnproject.json` remains unmodified.
+
 ## [1.1.0] - 2026-12-16
 
 ### Added

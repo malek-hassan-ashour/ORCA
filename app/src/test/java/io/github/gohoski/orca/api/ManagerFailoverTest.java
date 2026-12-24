@@ -249,4 +249,41 @@ public class ManagerFailoverTest {
                 new Random(0L));
         assertNotNull(withLegacy.getPopularMetadata());
     }
+
+    @Test
+    public void getVideoUrl_fallsBackToVideoInstancesWhenHqPoolEmptyOrFails() throws Exception {
+        FakeMetadata deadHq = new FakeMetadata(
+                "deadhq.example", new IOException("503"), null, null);
+        FakeMetadata fallback360 = new FakeMetadata(
+                "inv.example", null, null, "https://inv.example/360.mp4");
+
+        // Case 1: HQ pool empty -> falls back to videoInstances
+        Manager emptyHqManager = Manager.createForTest(
+                Arrays.<Metadata>asList(fallback360),
+                Arrays.<VideoStream>asList(fallback360),
+                Collections.<VideoStream>emptyList(),
+                Collections.<Conversion>emptyList(),
+                Collections.<ChannelApi>emptyList(),
+                Collections.<RegionalMetadata>emptyList(),
+                new Random(0L));
+        VideoStream[] winner1 = new VideoStream[1];
+        assertEquals("https://inv.example/360.mp4",
+                emptyHqManager.getVideoUrl("vid1", "720", 5000, winner1, null));
+        assertSame(fallback360, winner1[0]);
+
+        // Case 2: HQ pool fails -> falls back to videoInstances
+        Manager failingHqManager = Manager.createForTest(
+                Arrays.<Metadata>asList(deadHq, fallback360),
+                Arrays.<VideoStream>asList(fallback360),
+                Arrays.<VideoStream>asList(deadHq),
+                Collections.<Conversion>emptyList(),
+                Collections.<ChannelApi>emptyList(),
+                Collections.<RegionalMetadata>emptyList(),
+                new Random(0L));
+        VideoStream[] winner2 = new VideoStream[1];
+        assertEquals("https://inv.example/360.mp4",
+                failingHqManager.getVideoUrl("vid1", "1080", 5000, winner2, null));
+        assertEquals(1, deadHq.streamCalls);
+        assertSame(fallback360, winner2[0]);
+    }
 }

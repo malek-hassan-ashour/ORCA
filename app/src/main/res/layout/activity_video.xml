@@ -40,8 +40,8 @@
 
                 <ImageButton
                     android:id="@+id/btn_video_back"
-                    android:layout_width="44dp"
-                    android:layout_height="44dp"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
                     android:background="?android:attr/selectableItemBackgroundBorderless"
                     android:contentDescription="@string/back"
                     android:src="@drawable/ic_orca_back"
@@ -51,17 +51,37 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:layout_marginStart="6dp"
+                    android:layout_marginStart="4dp"
                     android:text="@string/app_name"
                     android:textColor="@color/orca_text_primary"
-                    android:textSize="16sp"
+                    android:textSize="15sp"
                     android:textStyle="bold"
-                    android:letterSpacing="0.16" />
+                    android:letterSpacing="0.14"
+                    android:singleLine="true"
+                    android:ellipsize="end" />
+
+                <ImageButton
+                    android:id="@+id/btn_video_background"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:background="?android:attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/player_background"
+                    android:src="@drawable/ic_orca_headphones"
+                    android:tint="@color/orca_text_primary" />
+
+                <ImageButton
+                    android:id="@+id/btn_video_pip"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:background="?android:attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/player_pip"
+                    android:src="@drawable/ic_orca_pip"
+                    android:tint="@color/orca_text_primary" />
 
                 <ImageButton
                     android:id="@+id/btn_video_quality"
-                    android:layout_width="44dp"
-                    android:layout_height="44dp"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
                     android:background="?android:attr/selectableItemBackgroundBorderless"
                     android:contentDescription="@string/video_quality"
                     android:src="@drawable/ic_orca_quality"
@@ -69,8 +89,8 @@
 
                 <ImageButton
                     android:id="@+id/btn_video_fullscreen_top"
-                    android:layout_width="44dp"
-                    android:layout_height="44dp"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
                     android:background="?android:attr/selectableItemBackgroundBorderless"
                     android:contentDescription="@string/full_screen"
                     android:src="@drawable/ic_orca_fullscreen"
@@ -127,6 +147,61 @@
                         android:visibility="gone" />
                 </LinearLayout>
             </FrameLayout>
+
+            <!-- Compact Quick Player Strip (Time + Speed) -->
+            <LinearLayout
+                android:id="@+id/orca_player_quick_bar"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:background="@color/orca_surface"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="14dp"
+                android:paddingEnd="10dp">
+
+                <TextView
+                    android:id="@+id/tv_player_time"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:singleLine="true"
+                    android:textColor="@color/orca_text_secondary"
+                    android:textSize="12sp"
+                    android:text="0:00 / 0:00" />
+
+                <Button
+                    android:id="@+id/btn_video_speed"
+                    android:layout_width="wrap_content"
+                    android:layout_height="48dp"
+                    android:minWidth="68dp"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    android:background="?android:attr/selectableItemBackgroundBorderless"
+                    android:drawableStart="@drawable/ic_orca_speed"
+                    android:drawablePadding="6dp"
+                    android:text="1.0x"
+                    android:textAllCaps="false"
+                    android:textColor="@color/orca_text_primary"
+                    android:textSize="12sp"
+                    android:textStyle="bold"
+                    android:stateListAnimator="@null"
+                    android:contentDescription="@string/player_speed" />
+
+                <ImageButton
+                    android:id="@+id/btn_video_downloads"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:background="?android:attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/downloads_title"
+                    android:src="@drawable/ic_orca_download"
+                    android:tint="@color/orca_text_secondary" />
+            </LinearLayout>
+
+            <View
+                android:id="@+id/orca_player_quick_divider"
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:background="@color/orca_divider" />
 
             <ScrollView
                 android:id="@+id/scroll_view"

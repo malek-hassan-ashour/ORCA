@@ -344,6 +344,11 @@ public class TypeType implements Metadata, VideoStream, ChannelApi {
         return videos;
     }
 
+    @Override
+    public io.github.gohoski.orca.data.PagedResult<VideoInfo> getChannelVideosPage(String id, int sort, String pageToken) throws IOException {
+        return Metadata.super.getChannelVideosPage(id, sort, pageToken);
+    }
+
     private String extractId(String str) {
         if (str == null) return "";
         int lastSeparator = Math.max(str.lastIndexOf('/'), str.lastIndexOf('='));

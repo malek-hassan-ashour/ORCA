@@ -13,13 +13,20 @@ public class Config {
     public static final String DEFAULT_INSTANCES_UPDATE_URL =
             "https://raw.githubusercontent.com/malek-hassan-ashour/ORCA/main/instances.json";
     public static final String LEGACY_INSTANCES_UPDATE_URL = "http://144.31.189.129/notPipe.json";
-    /**
-     * Upstream community feed (the list notPipe ships and refreshes). Cleartext HTTP, unsigned.
-     * Used only as a fallback when the configured updater URL yields no usable payload.
-     */
     public static final String FALLBACK_INSTANCES_UPDATE_URL = LEGACY_INSTANCES_UPDATE_URL;
-    /** Instance seeded by older builds when the bundled snapshot could not be read. */
-    public static final String PLACEHOLDER_LEGACY_INSTANCE = "http://45.132.96.44:2823";
+    public static final long DEFAULT_INSTANCES_VERSION = 2L;
+    public static final String[] DEFAULT_INVIDIOUS_INSTANCES = new String[] {
+            "https://inv.nadeko.net",
+            "https://yewtu.be",
+            "https://invidious.nerdvpn.de"
+    };
+    public static final String[] DEFAULT_PIPED_INSTANCES = new String[] {
+            "https://pipedapi.kavin.rocks",
+            "https://pipedapi-libre.kavin.rocks",
+            "https://pipedapi.adminforge.de",
+            "https://api.piped.private.coffee"
+    };
+    public static final String DEFAULT_YTAPILEGACY_INSTANCE = "http://45.132.96.44:2823";
     public static final String LANG_SYSTEM = "system";
     public static final String LANG_ENGLISH = "en";
     public static final String LANG_ARABIC = "ar";
@@ -330,17 +337,28 @@ public class Config {
     }
 
     /**
-     * Add default instance. Called by ConfigManager.ensureInstancesConfigured()
-     * when all instance lists are empty.
+     * Add default instances. Called by ConfigManager.ensureInstancesConfigured()
+     * when instance lists are empty. Auto-update from remote URL starts disabled
+     * until the owner publishes a signed instances.json + .sig matching the pinned key.
      */
     public void applyDefaults() {
+        if (invidiousInstances.isEmpty()) {
+            for (int i = 0; i < DEFAULT_INVIDIOUS_INSTANCES.length; i++) {
+                invidiousInstances.add(DEFAULT_INVIDIOUS_INSTANCES[i]);
+            }
+        }
+        if (pipedInstances.isEmpty()) {
+            for (int i = 0; i < DEFAULT_PIPED_INSTANCES.length; i++) {
+                pipedInstances.add(DEFAULT_PIPED_INSTANCES[i]);
+            }
+        }
         if (ytApiLegacyInstances.isEmpty()) {
-            ytApiLegacyInstances.add(PLACEHOLDER_LEGACY_INSTANCE);
+            ytApiLegacyInstances.add(DEFAULT_YTAPILEGACY_INSTANCE);
         }
 
-        updateInstancesFromUrl = true;
+        updateInstancesFromUrl = false;
         instancesUpdateUrl = DEFAULT_INSTANCES_UPDATE_URL;
-        instancesVersion = 1L;
+        instancesVersion = DEFAULT_INSTANCES_VERSION;
         updateFrequency = 1;
         streamPlayback = true;
         fullscreenRotateLandscape = true;

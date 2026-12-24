@@ -105,19 +105,107 @@ class Piped implements Metadata, VideoStream, RegionalMetadata {
                     j.getString("uploaderUrl").substring(9), Utils.formatDuration(j.getInt("duration")),
                     j.getLong("views"), new Date(j.getLong("uploaded"))));
         }
-        JSONArray videoStreams = json.getArray("videoStreams");
+        JSONArray videoStreams = json.getNullableArray("videoStreams");
+        String streamUrl = resolveMediaUrl(selectBestMuxedStream(videoStreams, "360"));
         return new Video(id, json.getString("title"), getThumbnail(id),
-                json.getString("uploader"), Utils.parseUrl(proxyUrl, replaceAll(json.getString("uploaderAvatar"), "-no-rw?host=", "-no-rj?host=") + "&rewrite=false"),
+                json.getString("uploader"), resolveMediaUrl(replaceAll(json.getString("uploaderAvatar"), "-no-rw?host=", "-no-rj?host=") + "&rewrite=false"),
                 json.getString("uploaderUrl").substring(9), json.getInt("duration"), json.getLong("views"),
                 new Date(json.getLong("uploaded")), Utils.cleanHtml(json.getString("description")), json.getInt("likes"), json.getInt("uploaderSubscriberCount"),
-                Utils.parseUrl(proxyUrl, videoStreams.getObject(videoStreams.size()-1).getString("url")), related, null);
+                streamUrl, related, null);
     }
 
     @Override
-    public String getVideoUrl(String id, String ignored, int ignored2) throws IOException {
+    public String getVideoUrl(String id, String quality, int timeout) throws IOException {
         HttpRequest req = new HttpRequest(baseUrl, "/streams/" + id);
-        JSONArray videoStreams = JSON.getObject(HttpClient.executeToString(req)).getArray("videoStreams");
-        return Utils.parseUrl(proxyUrl, videoStreams.getObject(videoStreams.size()-1).getString("url"));
+        String body = timeout > 0
+                ? HttpClient.executeToString(req, timeout)
+                : HttpClient.executeToString(req);
+        JSONObject json = JSON.getObject(body);
+        try {
+            String error = json.getString("error", "");
+            String message = json.getString("message", "");
+            if (error.length() > 0 && !Utils.isYouTubeBlockingError(message)) {
+                throw new ContentUnavailableException(message.length() > 0 ? message : error);
+            } else if (error.length() > 0) {
+                throw new IOException(message.length() > 0 ? message : error);
+            }
+        } catch (JSONException ignored) {}
+        JSONArray videoStreams = json.getNullableArray("videoStreams");
+        return resolveMediaUrl(selectBestMuxedStream(videoStreams, quality));
+    }
+
+    /**
+     * Selects the best playable stream URL from Piped's videoStreams array,
+     * strongly preferring muxed (videoOnly == false) MP4 streams to prevent silent video-only playback.
+     */
+    static String selectBestMuxedStream(JSONArray videoStreams, String preferredQuality) throws IOException {
+        if (videoStreams == null || videoStreams.isEmpty()) {
+            throw new IOException("No video streams returned by Piped instance");
+        }
+        String target = preferredQuality != null ? preferredQuality.replace("p", "").trim() : "360";
+        String exactMuxedMp4 = null;
+        String anyMuxedMp4 = null;
+        String anyMuxed = null;
+        String fallbackUrl = null;
+
+        for (int i = 0; i < videoStreams.size(); i++) {
+            JSONObject stream;
+            try {
+                stream = videoStreams.getObject(i);
+            } catch (Exception ignored) {
+                continue;
+            }
+            if (stream == null) continue;
+            String url = stream.getString("url", "");
+            if (url == null || url.trim().length() == 0) continue;
+
+            if (fallbackUrl == null) {
+                fallbackUrl = url;
+            }
+            boolean videoOnly = stream.getBoolean("videoOnly", false);
+            String format = stream.getString("format", "");
+            String mimeType = stream.getString("mimeType", "");
+            String quality = stream.getString("quality", "");
+            boolean isMp4 = "MPEG_4".equalsIgnoreCase(format)
+                    || "MP4".equalsIgnoreCase(format)
+                    || (mimeType != null && mimeType.toLowerCase(java.util.Locale.US).contains("mp4"));
+            boolean matchesQuality = quality != null
+                    && target.length() > 0
+                    && quality.replace("p", "").trim().equals(target);
+
+            if (!videoOnly) {
+                if (isMp4 && matchesQuality) {
+                    exactMuxedMp4 = url;
+                    break;
+                }
+                if (isMp4 && anyMuxedMp4 == null) {
+                    anyMuxedMp4 = url;
+                }
+                if (anyMuxed == null) {
+                    anyMuxed = url;
+                }
+            }
+        }
+
+        if (exactMuxedMp4 != null) return exactMuxedMp4;
+        if (anyMuxedMp4 != null) return anyMuxedMp4;
+        if (anyMuxed != null) return anyMuxed;
+        if (fallbackUrl != null) return fallbackUrl;
+        throw new IOException("No valid stream URL returned by Piped instance");
+    }
+
+    private String resolveMediaUrl(String rawUrl) {
+        if (rawUrl == null || rawUrl.length() == 0) return "";
+        if (!baseUrl.equals(proxyUrl)) {
+            return Utils.parseUrl(proxyUrl, rawUrl);
+        }
+        if (rawUrl.startsWith("//")) {
+            return "https:" + rawUrl;
+        }
+        if (rawUrl.startsWith("/")) {
+            return proxyUrl + rawUrl;
+        }
+        return rawUrl;
     }
 
     @Override
@@ -153,7 +241,10 @@ class Piped implements Metadata, VideoStream, RegionalMetadata {
 
     @Override
     public String getThumbnail(String id) {
-        return proxyUrl + "/vi/" + id + "/mqdefault.jpg?host=i.ytimg.com&rewrite=false";
+        if (!baseUrl.equals(proxyUrl)) {
+            return proxyUrl + "/vi/" + id + "/mqdefault.jpg?host=i.ytimg.com&rewrite=false";
+        }
+        return "https://i.ytimg.com/vi/" + id + "/mqdefault.jpg";
     }
 
     @Override
@@ -226,6 +317,42 @@ class Piped implements Metadata, VideoStream, RegionalMetadata {
             } catch(Exception e) { e.printStackTrace(); }
         }
         return videos;
+    }
+
+    @Override
+    public io.github.gohoski.orca.data.PagedResult<VideoInfo> getChannelVideosPage(String id, int sort, String pageToken) throws IOException {
+        List<VideoInfo> videos = new ArrayList<VideoInfo>();
+        String playlistId = (sort == 0 ? "UU" : "UULP") + id.substring(2);
+        HttpRequest req;
+        if (pageToken != null && pageToken.trim().length() > 0) {
+            req = new HttpRequest.Builder(baseUrl, "/nextpage/playlists/" + playlistId)
+                    .addParam("nextpage", pageToken.trim())
+                    .build();
+        } else {
+            req = new HttpRequest(baseUrl, "/playlists/" + playlistId);
+        }
+        JSONObject json = JSON.getObject(HttpClient.executeToString(req));
+        try {
+            String error = json.getString("error");
+            String message = json.getString("message", "");
+            if (error.length() > 0 && !Utils.isYouTubeBlockingError(message)) {
+                throw new ContentUnavailableException(message.length() > 0 ? message : error);
+            }
+        } catch (JSONException ignored) {}
+        JSONArray arr = json.getArray("relatedStreams");
+        for (int i = 0; i < arr.size(); i++) {
+            try {
+                JSONObject j = arr.getObject(i);
+                String videoId = j.getString("url").substring(9);
+                videos.add(new VideoInfo(videoId, j.getString("title"),
+                        getThumbnail(videoId), null, null, null,
+                        Utils.formatDuration(j.getInt("duration")), j.getLong("views"), new Date(j.getLong("uploaded"))));
+            } catch (Exception e) { e.printStackTrace(); }
+        }
+        String nextPage = json.getString("nextpage", "");
+        if (nextPage == null || "null".equals(nextPage)) nextPage = "";
+        return new io.github.gohoski.orca.data.PagedResult<VideoInfo>(
+                videos, nextPage, nextPage.length() > 0 && !videos.isEmpty(), getName());
     }
 
     /**
@@ -320,11 +447,14 @@ class Piped implements Metadata, VideoStream, RegionalMetadata {
             } catch (Exception ignored) {}
         }
 
+        String[] shortQueries = new String[] { "#shorts", "#youtubeshorts", "trending shorts", "viral shorts" };
+        String query = shortQueries[(Math.max(1, page) - 1) % shortQueries.length];
         HttpRequest searchReq = new HttpRequest.Builder(baseUrl, "/search")
-                .addParam("q", page > 1 ? "#youtubeshorts" : "#shorts")
+                .addParam("q", query)
                 .addParam("filter", "videos")
                 .build();
-        JSONArray items = JSON.getObject(HttpClient.executeToString(searchReq)).getArray("items");
+        JSONObject searchObj = JSON.getObject(HttpClient.executeToString(searchReq));
+        JSONArray items = searchObj.getArray("items");
         for (int i = 0; i < items.size(); i++) {
             JSONObject j = items.getObject(i);
             VideoInfo info = parsePipedItem(j);

@@ -34,5 +34,12 @@ public interface RegionalMetadata {
 
     List<VideoInfo> searchSorted(String query, String sortBy, String regionCode) throws IOException;
 
+    default List<VideoInfo> searchSortedPage(String query, String sortBy, String regionCode, int page) throws IOException {
+        if (page > 1) {
+            return new java.util.ArrayList<VideoInfo>();
+        }
+        return searchSorted(query, sortBy, regionCode);
+    }
+
     List<ShortVideoItem> getShortsCandidates(String regionCode, int page) throws IOException;
 }

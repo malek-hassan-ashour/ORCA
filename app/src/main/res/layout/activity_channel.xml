@@ -102,6 +102,43 @@
                 tools:text="Channel description…"
                 android:singleLine="true" />
         </LinearLayout>
+        <Button
+            android:id="@+id/btn_channel_subscribe"
+            style="@style/OrcaPillButtonWhite"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:layout_marginStart="8dp"
+            android:text="@string/subscribe"
+            android:textSize="12sp"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/channel_error_layout"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="28dp"
+        android:visibility="gone">
+        <TextView
+            android:id="@+id/tv_channel_error"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:text="@string/channel_load_error"
+            android:textColor="@color/orca_text_secondary"
+            android:textSize="14sp" />
+        <Button
+            android:id="@+id/btn_channel_retry"
+            style="@style/OrcaPillButtonWhite"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:layout_marginTop="16dp"
+            android:text="@string/explore_retry" />
     </LinearLayout>
 
     <ProgressBar
@@ -194,7 +231,8 @@
                     <ListView
                         android:id="@+id/videos_list"
                         android:layout_width="match_parent"
-                        android:layout_height="match_parent"
+                        android:layout_height="0dp"
+                        android:layout_weight="1"
                         android:divider="@android:color/transparent"
                         android:dividerHeight="0dp"
                         android:listSelector="@android:color/transparent"
@@ -205,6 +243,15 @@
                         android:choiceMode="none"
                         android:visibility="gone"
                         tools:visibility="visible" />
+                    <TextView
+                        android:id="@+id/channel_videos_footer"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:padding="12dp"
+                        android:textColor="@color/orca_text_muted"
+                        android:textSize="12sp"
+                        android:visibility="gone" />
                 </LinearLayout>
             </FrameLayout>
         </LinearLayout>

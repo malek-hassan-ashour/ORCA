@@ -15,8 +15,11 @@ import java.net.ConnectException;
 import java.net.SocketTimeoutException;
 import java.net.UnknownHostException;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Random;
+import java.util.Set;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import io.github.gohoski.orca.OrcaApp;
 import io.github.gohoski.orca.R;
@@ -57,16 +60,16 @@ public class Manager {
             Random random) {
         Manager m = new Manager();
         m.random = random != null ? random : new Random(0L);
-        m.metadataInstances = metadataInstances != null ? new ArrayList<Metadata>(metadataInstances) : new ArrayList<Metadata>();
-        m.videoInstances = videoInstances != null ? new ArrayList<VideoStream>(videoInstances) : new ArrayList<VideoStream>();
-        m.hqInstances = hqInstances != null ? new ArrayList<VideoStream>(hqInstances) : new ArrayList<VideoStream>();
-        m.conversionInstances = conversionInstances != null ? new ArrayList<Conversion>(conversionInstances) : new ArrayList<Conversion>();
-        m.channelApiInstances = channelApiInstances != null ? new ArrayList<ChannelApi>(channelApiInstances) : new ArrayList<ChannelApi>();
-        m.regionalInstances = regionalInstances != null ? new ArrayList<RegionalMetadata>(regionalInstances) : new ArrayList<RegionalMetadata>();
+        m.metadataInstances = metadataInstances != null ? new CopyOnWriteArrayList<Metadata>(metadataInstances) : new CopyOnWriteArrayList<Metadata>();
+        m.videoInstances = videoInstances != null ? new CopyOnWriteArrayList<VideoStream>(videoInstances) : new CopyOnWriteArrayList<VideoStream>();
+        m.hqInstances = hqInstances != null ? new CopyOnWriteArrayList<VideoStream>(hqInstances) : new CopyOnWriteArrayList<VideoStream>();
+        m.conversionInstances = conversionInstances != null ? new CopyOnWriteArrayList<Conversion>(conversionInstances) : new CopyOnWriteArrayList<Conversion>();
+        m.channelApiInstances = channelApiInstances != null ? new CopyOnWriteArrayList<ChannelApi>(channelApiInstances) : new CopyOnWriteArrayList<ChannelApi>();
+        m.regionalInstances = regionalInstances != null ? new CopyOnWriteArrayList<RegionalMetadata>(regionalInstances) : new CopyOnWriteArrayList<RegionalMetadata>();
         return m;
     }
 
-    public static void init() {
+    public static synchronized void init() {
         if (instance == null) {
             instance = new Manager();
             instance.initializeInstances();
@@ -80,14 +83,14 @@ public class Manager {
         return instance;
     }
 
-    private void initializeInstances() {
+    private synchronized void initializeInstances() {
         if (metadataInstances == null) {
-            metadataInstances = new ArrayList<Metadata>();
-            videoInstances = new ArrayList<VideoStream>();
-            hqInstances = new ArrayList<VideoStream>();
-            conversionInstances = new ArrayList<Conversion>();
-            channelApiInstances = new ArrayList<ChannelApi>();
-            regionalInstances = new ArrayList<RegionalMetadata>();
+            metadataInstances = new CopyOnWriteArrayList<Metadata>();
+            videoInstances = new CopyOnWriteArrayList<VideoStream>();
+            hqInstances = new CopyOnWriteArrayList<VideoStream>();
+            conversionInstances = new CopyOnWriteArrayList<Conversion>();
+            channelApiInstances = new CopyOnWriteArrayList<ChannelApi>();
+            regionalInstances = new CopyOnWriteArrayList<RegionalMetadata>();
         } else {
             metadataInstances.clear();
             videoInstances.clear();
@@ -164,10 +167,14 @@ public class Manager {
      * Useful for optional fallback operations (like channel icons).
      */
     public Metadata getRandomMetadata() {
-        if (metadataInstances == null || metadataInstances.isEmpty()) {
+        if (metadataInstances == null) {
             return null;
         }
-        return metadataInstances.get(random.nextInt(metadataInstances.size()));
+        List<Metadata> pool = new ArrayList<Metadata>(metadataInstances);
+        if (pool.isEmpty()) {
+            return null;
+        }
+        return pool.get(random.nextInt(pool.size()));
     }
 
     /**
@@ -290,6 +297,34 @@ public class Manager {
     }
 
     /**
+     * Fetches a specific page of sorted regional discovery results for continuous scrolling.
+     * Falls back cleanly to an empty list when the active provider does not support pagination.
+     */
+    public List<VideoInfo> searchWithSortPage(String query, String sortBy, String regionCode, int page) throws IOException {
+        if (page <= 1) {
+            return searchWithSort(query, sortBy, regionCode);
+        }
+        if (regionalInstances != null && !regionalInstances.isEmpty()) {
+            List<RegionalMetadata> pool = new ArrayList<RegionalMetadata>(regionalInstances);
+            java.util.Collections.shuffle(pool, random);
+            for (int i = 0; i < pool.size(); i++) {
+                RegionalMetadata instance = pool.get(i);
+                try {
+                    List<VideoInfo> result = instance.searchSortedPage(query, sortBy, regionCode, page);
+                    if (result != null && !result.isEmpty()) {
+                        return result;
+                    }
+                } catch (Exception e) {
+                    if (isDeadInstanceError(e)) {
+                        removeDeadInstance(instance);
+                    }
+                }
+            }
+        }
+        return new ArrayList<VideoInfo>();
+    }
+
+    /**
      * Fetches verified ShortVideoItem candidates via Invidious/Piped first, then
      * falls back to YtApiLegacy/general #shorts search with strict duration verification.
      */
@@ -370,18 +405,30 @@ public class Manager {
     }
 
     public String getVideoUrl(String videoId, String quality, int timeout, VideoStream[] successfulInstance, InstanceAttemptListener attemptListener) throws IOException {
-        List<VideoStream> targetList = "360".equals(quality) ? new ArrayList<VideoStream>(videoInstances) : new ArrayList<VideoStream>(hqInstances);
-        if (targetList.isEmpty()) {
+        boolean is360 = "360".equals(quality);
+        List<VideoStream> primaryPool = is360
+                ? new ArrayList<VideoStream>(videoInstances)
+                : new ArrayList<VideoStream>(hqInstances);
+        List<VideoStream> fallbackPool = is360
+                ? new ArrayList<VideoStream>()
+                : new ArrayList<VideoStream>(videoInstances);
+
+        if (primaryPool.isEmpty() && fallbackPool.isEmpty()) {
             reloadInstances();
             throw new IOException("No video instances left");
         }
 
-        java.util.Collections.shuffle(targetList, random);
+        java.util.Collections.shuffle(primaryPool, random);
+        java.util.Collections.shuffle(fallbackPool, random);
 
+        Set<String> attemptedHosts = new HashSet<String>();
         Throwable lastError = null;
 
-        for (int i = 0; i < targetList.size(); i++) {
-            VideoStream currentInstance = targetList.get(i);
+        // Try the requested quality pool first (preserving HQ routing when available)
+        for (int i = 0; i < primaryPool.size(); i++) {
+            VideoStream currentInstance = primaryPool.get(i);
+            String host = safeHost(currentInstance);
+            if (host != null) attemptedHosts.add(host);
             if (attemptListener != null) attemptListener.onInstanceAttempt(currentInstance);
             try {
                 String url = currentInstance.getVideoUrl(videoId, quality, timeout);
@@ -402,8 +449,36 @@ public class Manager {
             }
         }
 
+        // Fall back to standard videoInstances (Invidious/Piped) when HQ pool is empty or fails
+        for (int i = 0; i < fallbackPool.size(); i++) {
+            VideoStream currentInstance = fallbackPool.get(i);
+            String host = safeHost(currentInstance);
+            if (host != null && attemptedHosts.contains(host)) {
+                continue;
+            }
+            if (host != null) attemptedHosts.add(host);
+            if (attemptListener != null) attemptListener.onInstanceAttempt(currentInstance);
+            try {
+                String url = currentInstance.getVideoUrl(videoId, "360", timeout);
+                if (successfulInstance != null && successfulInstance.length > 0) {
+                    successfulInstance[0] = currentInstance;
+                }
+                return url;
+            } catch (ContentUnavailableException e) {
+                e.printStackTrace();
+                throw e;
+            } catch (FileNotFoundException e) {
+                throw e;
+            } catch (Exception e) {
+                if (isDeadInstanceError(e)) {
+                    removeDeadInstance(currentInstance);
+                }
+                lastError = e;
+            }
+        }
+
         if (lastError != null) {
-            if (videoInstances.isEmpty() || hqInstances.isEmpty()) {
+            if (videoInstances.isEmpty() && hqInstances.isEmpty()) {
                 reloadInstances();
                 showConnectionErrorToast();
             }
@@ -411,6 +486,15 @@ public class Manager {
             throw new IOException(lastError.getMessage());
         }
         throw new IOException("All instances failed");
+    }
+
+    private static String safeHost(VideoStream stream) {
+        if (stream == null) return null;
+        try {
+            return stream.getHost();
+        } catch (Exception ignored) {
+            return null;
+        }
     }
 
     public String getConvUrl(String videoId, String quality, Codec codec, VideoStream[] successfulInstance) throws IOException {
@@ -486,8 +570,9 @@ public class Manager {
         }
 
         private void pickNewInstance() {
-            if (!pool.isEmpty()) {
-                currentInstance = pool.get(random.nextInt(pool.size()));
+            List<T> snapshot = new ArrayList<T>(pool);
+            if (!snapshot.isEmpty()) {
+                currentInstance = snapshot.get(random.nextInt(snapshot.size()));
             } else {
                 currentInstance = null;
             }
@@ -569,16 +654,20 @@ public class Manager {
         removeByHost(regionalInstances, host);
     }
 
+    @SuppressWarnings({"rawtypes", "unchecked"})
     private void removeByHost(List list, String host) {
-        java.util.Iterator iterator = list.iterator();
-        while (iterator.hasNext()) {
+        if (list == null || host == null) return;
+        List toRemove = new ArrayList();
+        for (Object item : list) {
             try {
-                Object item = iterator.next();
                 String itemHost = (String) item.getClass().getMethod("getHost").invoke(item);
                 if (host.equals(itemHost)) {
-                    iterator.remove();
+                    toRemove.add(item);
                 }
             } catch (Exception ignored) {}
+        }
+        if (!toRemove.isEmpty()) {
+            list.removeAll(toRemove);
         }
     }
 
