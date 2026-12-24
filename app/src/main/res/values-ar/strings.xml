@@ -104,9 +104,9 @@
     <string name="conversion_">يساعد التحويل إذا كان جهازك لا يدعم H.264. متاح فقط مع خوادم yt2009 و YtAPILegacy.</string>
     <string name="convert_videos">تحويل الفيديوهات</string>
     <string name="video_codec">ترميز الفيديو</string>
-    <string name="setting_footer">ORCA v1.1.1 · GNU GPL v3.0\nCopyright © 2026 Malek Hassan Ashour. Licensed under GPL-3.0-only.\nمبني على notPipe (WTFPL v2) و NNJSON (MIT).</string>
+    <string name="setting_footer">ORCA v1.2.0 · GNU GPL v3.0\nCopyright © 2026 Malek Hassan Ashour. Licensed under GPL-3.0-only.\nمبني على notPipe (WTFPL v2) و NNJSON (MIT).</string>
     <string name="loading">جارٍ التحميل</string>
-    <string name="about_">التطبيق: ORCA\nالمطوّر: Malek Hassan Ashour\nالإصدار: v1.1.1\nالرخصة: GNU General Public License v3.0 (GPL-3.0)\nالأنظمة المدعومة: Android 7.0 – Android 17\n\nCopyright © 2026 Malek Hassan Ashour. Licensed under GPL-3.0-only.\n\nإقرارات الشيفرة والمصادر المفتوحة:\n• تعديلات ORCA: تطوير Malek Hassan Ashour ومرخّصة تحت رخصة GNU GPL v3.0 (ملف LICENSE).\n• الأساس المُقتبس: مبني على مشروع notPipe المرخّص برخصة WTFPL v2 (ملف LICENSE-NOTPIPE) مع حفظ نسب المؤلفين الأصليين في ترويسات الملفات.\n• مكتبة الطرف الثالث: مكتبة NNJSON للمطوّر Arman Jussupgaliyev تحت رخصة MIT (ملف LICENSE-NNJSON والنص أدناه).</string>
+    <string name="about_">التطبيق: ORCA\nالمطوّر: Malek Hassan Ashour\nالإصدار: v1.2.0\nالرخصة: GNU General Public License v3.0 (GPL-3.0)\nالأنظمة المدعومة: Android 7.0 – Android 17\n\nCopyright © 2026 Malek Hassan Ashour. Licensed under GPL-3.0-only.\n\nإقرارات الشيفرة والمصادر المفتوحة:\n• تعديلات ORCA: تطوير Malek Hassan Ashour ومرخّصة تحت رخصة GNU GPL v3.0 (ملف LICENSE).\n• الأساس المُقتبس: مبني على مشروع notPipe المرخّص برخصة WTFPL v2 (ملف LICENSE-NOTPIPE) مع حفظ نسب المؤلفين الأصليين في ترويسات الملفات.\n• مكتبة الطرف الثالث: مكتبة NNJSON للمطوّر Arman Jussupgaliyev تحت رخصة MIT (ملف LICENSE-NNJSON والنص أدناه).</string>
     <string name="dead_instance">الخادم %s غير مستجيب، جارٍ التبديل</string>
     <string name="select_ins">اختر الخادم</string>
     <string name="desc">الوصف</string>
@@ -231,7 +231,7 @@
     <string name="downloads_subtitle">الفيديوهات المحفوظة على جهازك</string>
     <string name="no_downloads">لا توجد فيديوهات منزّلة في ORCA بعد.</string>
     <string name="about_orca">حول ORCA</string>
-    <string name="about_subtitle">v1.1.1 · رخصة GNU GPL v3.0 والحقوق</string>
+    <string name="about_subtitle">v1.2.0 · رخصة GNU GPL v3.0 والحقوق</string>
     <string name="settings_subtitle">عام، المنطقة، القصيرة، التشغيل، التنزيلات والمزيد</string>
     <string name="back">رجوع</string>
     <string name="cat_all">الكل</string>
@@ -267,7 +267,7 @@
     <string name="settings_cat_storage">التخزين</string>
     <string name="settings_cat_storage_sub">حجم ذاكرة الفيديو المؤقتة والتنظيف</string>
     <string name="settings_cat_about">حول ORCA</string>
-    <string name="settings_cat_about_sub">v1.1.1 · Malek Hassan Ashour · GNU GPL v3.0</string>
+    <string name="settings_cat_about_sub">v1.2.0 · Malek Hassan Ashour · GNU GPL v3.0</string>
     <string name="settings_cat_region">المنطقة والاكتشاف</string>
     <string name="settings_cat_region_sub">تحديد الدولة، المحتوى الإقليمي وذاكرة الاستكشاف</string>
     <string name="settings_cat_shorts">فيديوهات ORCA القصيرة</string>
@@ -310,7 +310,7 @@
     <string name="about_label_target">أنظمة أندرويد</string>
     <string name="about_value_app">ORCA</string>
     <string name="about_value_developer">Malek Hassan Ashour</string>
-    <string name="about_value_version">v1.1.1</string>
+    <string name="about_value_version">v1.2.0</string>
     <string name="about_value_license">GNU General Public License v3.0 (GPL-3.0)</string>
     <string name="about_value_target">Android 7.0 – Android 17</string>
     <string name="about_copyright_notice">Copyright © 2026 Malek Hassan Ashour. Licensed under GPL-3.0-only.</string>
@@ -468,4 +468,22 @@
     <string name="downloads_open_error">تعذّر فتح ملف الفيديو.</string>
     <string name="downloads_notification_permission_info">فعّل الإشعارات لمتابعة تقدم التنزيل في الخلفية.</string>
     <string name="downloads_resume_unsupported">الخادم لا يدعم الاستئناف؛ تمت إعادة التنزيل من البداية.</string>
+
+    <!-- مكونات نظام تصميم ORCA -->
+    <string name="video_more_options">خيارات إضافية</string>
+    <string name="menu_watch">مشاهدة الفيديو</string>
+    <string name="menu_open_channel">فتح القناة</string>
+    <string name="menu_download">تنزيل</string>
+    <string name="menu_share">مشاركة</string>
+    <string name="following_action">تتابعه</string>
+    <string name="playlist_video_count">%d فيديو</string>
+    <string name="status_no_internet_title">لا يوجد اتصال بالإنترنت</string>
+    <string name="status_no_internet_sub">تحقق من اتصالك وأعد المحاولة</string>
+    <string name="status_error_title">حدث خطأ ما</string>
+    <string name="status_added_library_title">تمت الإضافة إلى المكتبة</string>
+    <string name="status_added_library_sub">تم حفظ الفيديو بنجاح</string>
+    <string name="status_download_done_title">اكتمل التنزيل</string>
+    <string name="status_download_done_sub">جاهز للمشاهدة بدون إنترنت</string>
+    <string name="status_empty_library_title">المكتبة فارغة</string>
+    <string name="status_empty_library_sub">ستظهر الفيديوهات والقنوات المحفوظة هنا</string>
 </resources>

@@ -15,9 +15,7 @@
         android:paddingEnd="16dp">
         <ImageButton
             android:id="@+id/btn_login_back"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
+            style="@style/OrcaButton.Icon"
             android:contentDescription="@string/back"
             android:src="@drawable/ic_orca_back"
             android:tint="@color/orca_text_primary" />

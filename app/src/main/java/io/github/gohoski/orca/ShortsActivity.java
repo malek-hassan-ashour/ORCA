@@ -34,9 +34,12 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -69,6 +72,7 @@ import io.github.gohoski.orca.util.LocaleHelper;
 public class ShortsActivity extends Activity {
     private static final int PRELOAD_BUFFER_LIMIT = 5;
     private static final int SHORTS_STREAM_TIMEOUT_MS = 15000;
+    private static final int STREAM_PREPARE_TIMEOUT_MS = 15000;
     private static final int SWIPE_MIN_DISTANCE_PX = 90;
     private static final int SWIPE_MIN_VELOCITY_PX = 200;
 
@@ -106,20 +110,31 @@ public class ShortsActivity extends Activity {
     private Config config;
     private String appliedLanguage;
     private final List<ShortVideoItem> items = new ArrayList<ShortVideoItem>();
-    private final Map<String, String> preloadedUrls = new LinkedHashMap<String, String>(8, 0.75f, true) {
-        @Override
-        protected boolean removeEldestEntry(Map.Entry<String, String> eldest) {
-            return size() > PRELOAD_BUFFER_LIMIT;
-        }
-    };
+    private final Map<String, String> preloadedUrls = Collections.synchronizedMap(
+            new LinkedHashMap<String, String>(8, 0.75f, true) {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<String, String> eldest) {
+                    return size() > PRELOAD_BUFFER_LIMIT;
+                }
+            });
+    private final Map<String, String> streamHostByVideoId = Collections.synchronizedMap(
+            new LinkedHashMap<String, String>(8, 0.75f, true) {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<String, String> eldest) {
+                    return size() > PRELOAD_BUFFER_LIMIT;
+                }
+            });
+    private final Set<String> failedHostsForCurrent = new HashSet<String>();
 
     private final ExecutorService feedExecutor = Executors.newSingleThreadExecutor();
     private final ExecutorService streamExecutor = Executors.newSingleThreadExecutor();
+    private final ExecutorService preloadExecutor = Executors.newSingleThreadExecutor();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
     private volatile boolean isDestroyedFlag = false;
     private volatile boolean isPausedFlag = false;
     private volatile boolean isLoadingFeed = false;
+    private volatile boolean isResolvingStream = false;
     private boolean hasMorePages = true;
     private boolean endOfFeedToastShown = false;
     private int currentPage = 1;
@@ -130,6 +145,16 @@ public class ShortsActivity extends Activity {
     private boolean currentLikedLocal = false;
     private boolean currentSubscribed = false;
     private VideoStream forcedInstance = null;
+    private String activeStreamUrl = null;
+    private String activeStreamHost = null;
+
+    private final Runnable prepareTimeoutRunnable = new Runnable() {
+        @Override
+        public void run() {
+            if (isDestroyedFlag || isPausedFlag || isVideoPrepared) return;
+            handlePlaybackFailure();
+        }
+    };
 
     private final Runnable hideIndicatorRunnable = new Runnable() {
         @Override
@@ -191,7 +216,7 @@ public class ShortsActivity extends Activity {
                             startProgressUpdates();
                         } catch (Exception ignored) {}
                     }
-                } else {
+                } else if (!isResolvingStream && (activeStreamUrl == null || errorOverlay.getVisibility() == View.VISIBLE)) {
                     playCurrentItem(false);
                 }
             }
@@ -235,6 +260,7 @@ public class ShortsActivity extends Activity {
         mainHandler.removeCallbacksAndMessages(null);
         feedExecutor.shutdownNow();
         streamExecutor.shutdownNow();
+        preloadExecutor.shutdownNow();
         ImageLoader.cancelAllLoads();
         super.onDestroy();
     }
@@ -308,6 +334,7 @@ public class ShortsActivity extends Activity {
                 } else {
                     autoRetriedCurrent = false;
                     forcedInstance = null;
+                    failedHostsForCurrent.clear();
                     playCurrentItem(true);
                 }
             }
@@ -392,6 +419,7 @@ public class ShortsActivity extends Activity {
             @Override
             public void onPrepared(MediaPlayer mp) {
                 if (isDestroyedFlag) return;
+                mainHandler.removeCallbacks(prepareTimeoutRunnable);
                 isVideoPrepared = true;
                 try {
                     mp.setLooping(true);
@@ -418,7 +446,7 @@ public class ShortsActivity extends Activity {
 
                 if (config.isShortsAutoplay() && !isPausedFlag) {
                     try {
-                        mp.start();
+                        videoView.start();
                         if (posterImage != null) posterImage.setVisibility(View.GONE);
                         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
                         startProgressUpdates();
@@ -435,21 +463,52 @@ public class ShortsActivity extends Activity {
             @Override
             public boolean onError(MediaPlayer mp, int what, int extra) {
                 if (isDestroyedFlag) return true;
+                mainHandler.removeCallbacks(prepareTimeoutRunnable);
                 isVideoPrepared = false;
                 mainHandler.removeCallbacks(progressRunnable);
-                if (!autoRetriedCurrent) {
-                    autoRetriedCurrent = true;
-                    forcedInstance = null;
-                    preloadedUrls.remove(getCurrentVideoId());
-                    playCurrentItem(true);
-                    return true;
-                }
-                loadingView.setVisibility(View.GONE);
-                errorText.setText(R.string.shorts_error_stream);
-                errorOverlay.setVisibility(View.VISIBLE);
+                handlePlaybackFailure();
                 return true;
             }
         });
+    }
+
+    private void handlePlaybackFailure() {
+        if (isDestroyedFlag) return;
+        mainHandler.removeCallbacks(prepareTimeoutRunnable);
+        mainHandler.removeCallbacks(progressRunnable);
+        isVideoPrepared = false;
+        String currentId = getCurrentVideoId();
+        if (activeStreamHost != null && activeStreamHost.length() > 0) {
+            failedHostsForCurrent.add(activeStreamHost);
+        } else if (activeStreamUrl != null && activeStreamUrl.length() > 0) {
+            String parsedHost = extractHost(activeStreamUrl);
+            if (parsedHost != null && parsedHost.length() > 0) {
+                failedHostsForCurrent.add(parsedHost);
+            }
+        }
+        preloadedUrls.remove(currentId);
+        streamHostByVideoId.remove(currentId);
+        activeStreamUrl = null;
+        activeStreamHost = null;
+
+        if (!autoRetriedCurrent) {
+            autoRetriedCurrent = true;
+            forcedInstance = null;
+            playCurrentItem(true);
+            return;
+        }
+        loadingView.setVisibility(View.GONE);
+        errorText.setText(R.string.shorts_error_stream);
+        errorOverlay.setVisibility(View.VISIBLE);
+    }
+
+    private static String extractHost(String url) {
+        if (url == null || url.length() == 0) return null;
+        try {
+            return Uri.parse(url).getHost();
+        } catch (Exception ignored) {
+            return null;
+        }
     }
 
     private void setupGestures() {
@@ -532,7 +591,9 @@ public class ShortsActivity extends Activity {
                         items.addAll(finalLoaded);
                         currentIndex = 0;
                         autoRetriedCurrent = false;
+                        failedHostsForCurrent.clear();
                         playCurrentItem(false);
+                        loadNextPageIfNeeded();
                     }
                 });
             }
@@ -612,6 +673,7 @@ public class ShortsActivity extends Activity {
         currentIndex = targetIndex;
         autoRetriedCurrent = false;
         forcedInstance = null;
+        failedHostsForCurrent.clear();
 
         AlphaAnimation fade = new AlphaAnimation(0.55f, 1.0f);
         fade.setDuration(220);
@@ -623,12 +685,17 @@ public class ShortsActivity extends Activity {
 
     private void stopAndResetPlayer() {
         playbackToken++;
+        isResolvingStream = false;
+        activeStreamUrl = null;
+        activeStreamHost = null;
+        mainHandler.removeCallbacks(prepareTimeoutRunnable);
         mainHandler.removeCallbacks(progressRunnable);
         isVideoPrepared = false;
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if (videoView != null) {
             try {
                 videoView.stopPlayback();
+                videoView.setVideoURI(null);
             } catch (Exception ignored) {}
             videoView.setVideoDimensions(0, 0);
         }
@@ -658,38 +725,56 @@ public class ShortsActivity extends Activity {
 
         final String cachedUrl = !bypassPreloadCache ? preloadedUrls.get(video.id) : null;
         if (cachedUrl != null && cachedUrl.length() > 0 && forcedInstance == null) {
+            activeStreamUrl = cachedUrl;
+            activeStreamHost = streamHostByVideoId.get(video.id);
             startPlaybackUri(cachedUrl, activeToken);
             return;
         }
 
         final VideoStream specificInstance = forcedInstance;
-        final String targetQuality = config.isShortsDataSaver() ? "360" : config.getPreferredQuality();
+        final String targetQuality = config.isShortsDataSaver()
+                ? "360"
+                : normalizeQuality(config.getPreferredQuality());
+        final Set<String> excludedHosts = new HashSet<String>(failedHostsForCurrent);
+        isResolvingStream = true;
 
         streamExecutor.execute(new Runnable() {
             @Override
             public void run() {
                 String resolvedUrl = null;
+                String resolvedHost = null;
                 Exception error = null;
                 try {
-                    resolvedUrl = resolveStreamUrl(video.id, targetQuality, specificInstance);
+                    VideoStream[] winner = new VideoStream[1];
+                    resolvedUrl = resolveStreamUrl(video.id, targetQuality, specificInstance, excludedHosts, winner);
+                    if (winner[0] != null) {
+                        resolvedHost = winner[0].getHost();
+                    }
                 } catch (Exception e) {
                     error = e;
                 }
 
                 final String finalUrl = resolvedUrl;
+                final String finalHost = resolvedHost;
                 final Exception finalError = error;
 
                 runOnUiThread(new Runnable() {
                     @Override
                     public void run() {
                         if (isDestroyedFlag || activeToken != playbackToken) return;
+                        isResolvingStream = false;
                         if (finalError != null || finalUrl == null || finalUrl.length() == 0) {
                             loadingView.setVisibility(View.GONE);
                             errorText.setText(R.string.shorts_error_stream);
                             errorOverlay.setVisibility(View.VISIBLE);
                             return;
                         }
+                        activeStreamUrl = finalUrl;
+                        activeStreamHost = finalHost;
                         preloadedUrls.put(video.id, finalUrl);
+                        if (finalHost != null && finalHost.length() > 0) {
+                            streamHostByVideoId.put(video.id, finalHost);
+                        }
                         startPlaybackUri(finalUrl, activeToken);
                     }
                 });
@@ -697,15 +782,30 @@ public class ShortsActivity extends Activity {
         });
     }
 
-    private String resolveStreamUrl(String videoId, String preferredQuality, VideoStream specificInstance) throws Exception {
+    private static String normalizeQuality(String quality) {
+        if (quality == null || quality.trim().length() == 0) return "360";
+        return quality.trim();
+    }
+
+    private String resolveStreamUrl(
+            String videoId,
+            String preferredQuality,
+            VideoStream specificInstance,
+            Set<String> excludedHosts,
+            VideoStream[] winnerOut) throws Exception {
+        String quality = normalizeQuality(preferredQuality);
         if (specificInstance != null) {
-            return specificInstance.getVideoUrl(videoId, preferredQuality, SHORTS_STREAM_TIMEOUT_MS);
+            String url = specificInstance.getVideoUrl(videoId, quality, SHORTS_STREAM_TIMEOUT_MS);
+            if (winnerOut != null && winnerOut.length > 0) winnerOut[0] = specificInstance;
+            return url;
         }
         try {
-            return Manager.getInstance().getVideoUrl(videoId, preferredQuality, SHORTS_STREAM_TIMEOUT_MS, null);
+            return Manager.getInstance().getVideoUrl(
+                    videoId, quality, SHORTS_STREAM_TIMEOUT_MS, winnerOut, null, excludedHosts);
         } catch (Exception primaryErr) {
-            if (!"360".equals(preferredQuality)) {
-                return Manager.getInstance().getVideoUrl(videoId, "360", SHORTS_STREAM_TIMEOUT_MS, null);
+            if (!"360".equals(quality)) {
+                return Manager.getInstance().getVideoUrl(
+                        videoId, "360", SHORTS_STREAM_TIMEOUT_MS, winnerOut, null, excludedHosts);
             }
             throw primaryErr;
         }
@@ -713,12 +813,13 @@ public class ShortsActivity extends Activity {
 
     private void startPlaybackUri(String streamUrl, int expectedToken) {
         if (isDestroyedFlag || expectedToken != playbackToken || videoView == null) return;
+        mainHandler.removeCallbacks(prepareTimeoutRunnable);
+        mainHandler.postDelayed(prepareTimeoutRunnable, STREAM_PREPARE_TIMEOUT_MS);
         try {
             videoView.setVideoURI(Uri.parse(streamUrl));
         } catch (Exception e) {
-            loadingView.setVisibility(View.GONE);
-            errorText.setText(R.string.shorts_error_stream);
-            errorOverlay.setVisibility(View.VISIBLE);
+            mainHandler.removeCallbacks(prepareTimeoutRunnable);
+            handlePlaybackFailure();
         }
     }
 
@@ -731,15 +832,19 @@ public class ShortsActivity extends Activity {
         final String nextId = nextItem.video.id;
         if (preloadedUrls.containsKey(nextId)) return;
 
-        final String quality = config.getPreferredQuality();
-        streamExecutor.execute(new Runnable() {
+        final String quality = normalizeQuality(config.getPreferredQuality());
+        preloadExecutor.execute(new Runnable() {
             @Override
             public void run() {
                 if (isDestroyedFlag || preloadedUrls.containsKey(nextId)) return;
                 try {
-                    String url = resolveStreamUrl(nextId, quality, null);
+                    VideoStream[] winner = new VideoStream[1];
+                    String url = resolveStreamUrl(nextId, quality, null, null, winner);
                     if (url != null && url.length() > 0) {
                         preloadedUrls.put(nextId, url);
+                        if (winner[0] != null && winner[0].getHost() != null) {
+                            streamHostByVideoId.put(nextId, winner[0].getHost());
+                        }
                     }
                 } catch (Exception ignored) {}
             }

@@ -66,16 +66,10 @@ class Invidious implements Metadata, VideoStream, RegionalMetadata {
         JSONArray json = JSON.getArray(HttpClient.executeToString(req));
         List<VideoInfo> videos = new ArrayList<VideoInfo>();
         for (int i = 0; i < json.size(); i++) {
-            JSONObject j = json.getObject(i);
-            if ("video".equals(j.getString("type"))) // sometimes the API returns a channel for some unordinary reason…
-                videos.add(new VideoInfo(
-                        j.getString("videoId"), j.getString("title"),
-                        Utils.parseUrl(baseUrl, j.getArray("videoThumbnails").getObject(VIDEO_THUMB).getString("url")),
-                        j.getString("author"),
-                        Utils.parseUrl(baseUrl + "/ggpht", j.getArray("authorThumbnails").getObject(AUTHOR_THUMB).getString("url")),
-                        j.getString("authorId"), Utils.formatDuration(j.getInt("lengthSeconds")),
-                        j.getLong("viewCount"), new Date(j.getLong("published") * 1000L)
-                ));
+            VideoInfo info = parseInvidiousVideoObject(json.getObject(i));
+            if (info != null) {
+                videos.add(info);
+            }
         } return videos;
     }
 
@@ -413,6 +407,7 @@ class Invidious implements Metadata, VideoStream, RegionalMetadata {
     @Override
     public List<ShortVideoItem> getShortsCandidates(String regionCode, int page) throws IOException {
         List<ShortVideoItem> candidates = new ArrayList<ShortVideoItem>();
+        IOException lastError = null;
         if (page <= 1) {
             try {
                 HttpRequest.Builder trendBuilder = new HttpRequest.Builder(baseUrl, "/api/v1/trending");
@@ -420,43 +415,79 @@ class Invidious implements Metadata, VideoStream, RegionalMetadata {
                     trendBuilder.addParam("region", regionCode.trim().toUpperCase(java.util.Locale.US));
                 }
                 JSONArray trendJson = JSON.getArray(HttpClient.executeToString(trendBuilder.build()));
-                for (int i = 0; i < trendJson.size(); i++) {
-                    JSONObject j = trendJson.getObject(i);
-                    VideoInfo info = parseInvidiousVideoObject(j);
-                    boolean explicitFlag = j.getBoolean("isShort", false);
-                    String itemUrl = j.getString("url", "");
-                    ShortVideoItem verified = ShortsDetector.verifyCandidate(
-                            info, explicitFlag, itemUrl, false, regionCode, getName());
-                    if (verified != null) {
-                        candidates.add(verified);
-                    }
-                }
+                candidates.addAll(parseShortsArray(trendJson, false, regionCode));
+            } catch (IOException e) {
+                lastError = e;
             } catch (Exception ignored) {}
         }
 
         String[] shortQueries = new String[] { "#shorts", "#youtubeshorts", "trending shorts", "viral shorts" };
         String query = shortQueries[(Math.max(1, page) - 1) % shortQueries.length];
         int providerPage = ((Math.max(1, page) - 1) / shortQueries.length) + 1;
+        boolean searchSucceeded = false;
+
+        if (regionCode != null && regionCode.trim().length() == 2) {
+            try {
+                List<ShortVideoItem> regionalSearch = fetchShortsSearch(query, providerPage, regionCode.trim().toUpperCase(java.util.Locale.US));
+                candidates.addAll(regionalSearch);
+                searchSucceeded = !regionalSearch.isEmpty();
+            } catch (IOException e) {
+                lastError = e;
+            } catch (Exception ignored) {}
+        }
+
+        if (!searchSucceeded) {
+            try {
+                candidates.addAll(fetchShortsSearch(query, providerPage, null));
+                searchSucceeded = true;
+            } catch (IOException e) {
+                lastError = e;
+            } catch (Exception ignored) {}
+        }
+
+        List<ShortVideoItem> deduped = ShortsDetector.deduplicate(candidates);
+        if (deduped.isEmpty() && !searchSucceeded && lastError != null) {
+            throw lastError;
+        }
+        return deduped;
+    }
+
+    private List<ShortVideoItem> fetchShortsSearch(String query, int providerPage, String regionUpper) throws IOException {
         HttpRequest.Builder searchBuilder = new HttpRequest.Builder(baseUrl, "/api/v1/search")
                 .addParam("q", query)
                 .addParam("type", "video")
                 .addParam("page", String.valueOf(providerPage));
-        if (regionCode != null && regionCode.trim().length() == 2) {
-            searchBuilder.addParam("region", regionCode.trim().toUpperCase(java.util.Locale.US));
+        if (regionUpper != null && regionUpper.length() == 2) {
+            searchBuilder.addParam("region", regionUpper);
         }
         JSONArray searchJson = JSON.getArray(HttpClient.executeToString(searchBuilder.build()));
-        for (int i = 0; i < searchJson.size(); i++) {
-            JSONObject j = searchJson.getObject(i);
+        return parseShortsArray(searchJson, true, regionUpper != null ? regionUpper : "GLOBAL");
+    }
+
+    List<ShortVideoItem> parseShortsArray(JSONArray array, boolean fromTargetedQuery, String regionCode) {
+        List<ShortVideoItem> parsed = new ArrayList<ShortVideoItem>();
+        if (array == null) return parsed;
+        for (int i = 0; i < array.size(); i++) {
+            JSONObject j;
+            try {
+                j = array.getObject(i);
+            } catch (Exception ignored) {
+                continue;
+            }
+            if (j == null) continue;
             VideoInfo info = parseInvidiousVideoObject(j);
-            boolean explicitFlag = j.getBoolean("isShort", false);
+            String type = j.getString("type", "");
+            boolean explicitFlag = j.getBoolean("isShort", false)
+                    || "shortVideo".equalsIgnoreCase(type)
+                    || "short".equalsIgnoreCase(type);
             String itemUrl = j.getString("url", "");
             ShortVideoItem verified = ShortsDetector.verifyCandidate(
-                    info, explicitFlag, itemUrl, true, regionCode, getName());
+                    info, explicitFlag, itemUrl, fromTargetedQuery, regionCode, getName());
             if (verified != null) {
-                candidates.add(verified);
+                parsed.add(verified);
             }
         }
-        return ShortsDetector.deduplicate(candidates);
+        return parsed;
     }
 
     private String mapCategoryToInvidiousType(String category) {

@@ -1,24 +1,32 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- ORCA Monochrome Luxury Dark Cinematic Palette (strictly zero green in app UI) -->
-    <color name="orca_bg">#0A0A0A</color>
-    <color name="orca_bg_deep">#050505</color>
+    <!-- ORCA Design System — Minimal Dark-First Monochrome Palette -->
+    <!-- Core 6 Tokens: #080808, #151515, #202020, #858585, #FFFFFF, #292929 -->
+    <color name="orca_bg">#080808</color>
+    <color name="orca_bg_deep">#080808</color>
     <color name="orca_surface">#151515</color>
     <color name="orca_card">#202020</color>
-    <color name="orca_elevated">#2D2D2D</color>
-    <color name="orca_border">#2D2D2D</color>
-    <color name="orca_divider">#202020</color>
+    <color name="orca_elevated">#202020</color>
+    <color name="orca_border">#292929</color>
+    <color name="orca_divider">#292929</color>
 
+    <!-- Text Tokens -->
     <color name="orca_text_primary">#FFFFFF</color>
-    <color name="orca_text_secondary">#A5A5A5</color>
-    <color name="orca_text_muted">#777777</color>
+    <color name="orca_text_secondary">#858585</color>
+    <color name="orca_text_muted">#858585</color>
 
+    <!-- Action / Accent Tokens -->
     <color name="orca_accent">#FFFFFF</color>
-    <color name="orca_on_accent">#0A0A0A</color>
+    <color name="orca_on_accent">#080808</color>
 
-    <color name="orca_scrim_top">#000A0A0A</color>
-    <color name="orca_scrim_mid">#880A0A0A</color>
-    <color name="orca_scrim_bottom">#F20A0A0A</color>
-    <color name="orca_badge_bg">#CC0A0A0A</color>
+    <!-- Interaction & Video Overlay Tokens -->
     <color name="orca_ripple">#26FFFFFF</color>
+    <color name="orca_ripple_dark">#26080808</color>
+    <color name="orca_badge_bg">#CC080808</color>
+    <color name="orca_overlay_bar">#99080808</color>
+    <color name="orca_shorts_circle_bg">#99151515</color>
+    <color name="orca_progress_track_overlay">#33FFFFFF</color>
+    <color name="orca_scrim_top">#00080808</color>
+    <color name="orca_scrim_mid">#88080808</color>
+    <color name="orca_scrim_bottom">#E6080808</color>
 </resources>

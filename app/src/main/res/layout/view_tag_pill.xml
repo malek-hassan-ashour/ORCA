@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Reusable ORCA Tag / Quality / Status Label Pill -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/tag_pill_root"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:background="@drawable/bg_tag_pill"
+    android:gravity="center_vertical"
+    android:minHeight="@dimen/orca_tag_height"
+    android:orientation="horizontal"
+    android:paddingStart="10dp"
+    android:paddingTop="5dp"
+    android:paddingEnd="10dp"
+    android:paddingBottom="5dp">
+
+    <ImageView
+        android:id="@+id/tag_pill_icon"
+        android:layout_width="@dimen/orca_icon_xs"
+        android:layout_height="@dimen/orca_icon_xs"
+        android:layout_marginEnd="6dp"
+        android:contentDescription="@null"
+        android:src="@drawable/ic_orca_trending"
+        android:tint="@color/orca_text_primary" />
+
+    <TextView
+        android:id="@+id/tag_pill_label"
+        style="@style/OrcaText.Metadata"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:singleLine="true"
+        android:textColor="@color/orca_text_primary"
+        android:textStyle="bold"
+        tools:text="Trending" />
+</LinearLayout>

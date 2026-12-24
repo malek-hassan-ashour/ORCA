@@ -223,14 +223,49 @@ public class DiscoveryRepository {
 
     public static List<ShortVideoItem> loadShorts(int page) throws IOException {
         RegionalPreferences prefs = RegionDetector.getActivePreferences();
-        List<ShortVideoItem> items = Manager.getInstance().fetchShortsCandidates(prefs.userCountry, page);
         OrcaDatabaseManager db = OrcaDatabaseManager.isInitialized() ? OrcaDatabaseManager.getInstance() : null;
-        if (db != null && !items.isEmpty()) {
-            List<VideoInfo> videos = new ArrayList<VideoInfo>(items.size());
-            for (int i = 0; i < items.size(); i++) {
-                videos.add(items.get(i).video);
+        List<ShortVideoItem> items = new ArrayList<ShortVideoItem>();
+        IOException networkError = null;
+        try {
+            List<ShortVideoItem> fetched = Manager.getInstance().fetchShortsCandidates(prefs.userCountry, page);
+            if (fetched != null) {
+                items.addAll(fetched);
             }
-            db.cacheVideosAsync(videos, "shorts", "shorts", prefs.userCountry, true);
+        } catch (IOException e) {
+            networkError = e;
+        }
+
+        if (!items.isEmpty()) {
+            if (db != null) {
+                List<VideoInfo> videos = new ArrayList<VideoInfo>(items.size());
+                for (int i = 0; i < items.size(); i++) {
+                    videos.add(items.get(i).video);
+                }
+                db.cacheVideosAsync(videos, "shorts", "shorts", prefs.userCountry, true);
+            }
+            return items;
+        }
+
+        if (page <= 1 && db != null) {
+            List<VideoInfo> cached = db.getCachedVideos(prefs.userCountry, "shorts", OrcaDatabaseManager.CACHE_TTL_MS);
+            if (cached.isEmpty()) {
+                cached = db.getCachedVideos("GLOBAL", "shorts", OrcaDatabaseManager.CACHE_TTL_MS);
+            }
+            List<ShortVideoItem> verifiedCache = new ArrayList<ShortVideoItem>();
+            for (int i = 0; i < cached.size(); i++) {
+                ShortVideoItem verified = ShortsDetector.verifyCandidate(
+                        cached.get(i), false, "", true, prefs.userCountry, "cache");
+                if (verified != null) {
+                    verifiedCache.add(verified);
+                }
+            }
+            if (!verifiedCache.isEmpty()) {
+                return ShortsDetector.deduplicate(verifiedCache);
+            }
+        }
+
+        if (networkError != null) {
+            throw networkError;
         }
         return items;
     }

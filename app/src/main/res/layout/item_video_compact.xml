@@ -3,70 +3,95 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:orientation="horizontal"
-    android:paddingStart="16dp"
-    android:paddingEnd="16dp"
-    android:paddingTop="8dp"
-    android:paddingBottom="8dp"
-    android:gravity="center_vertical"
+    android:orientation="vertical"
+    android:paddingStart="@dimen/orca_space_lg"
+    android:paddingEnd="@dimen/orca_space_lg"
+    android:paddingTop="5dp"
+    android:paddingBottom="5dp"
     android:descendantFocusability="blocksDescendants">
 
-    <FrameLayout
-        android:layout_width="148dp"
-        android:layout_height="wrap_content"
-        android:background="@drawable/bg_orca_card"
-        android:clipToOutline="true">
-        <io.github.gohoski.orca.ui.AspectRatioImageView
-            android:id="@+id/video_thumbnail"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:scaleType="centerCrop"
-            tools:src="@color/orca_card" />
-        <TextView
-            android:id="@+id/duration"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="bottom|end"
-            android:layout_margin="6dp"
-            android:background="@drawable/bg_duration_badge"
-            android:paddingStart="5dp"
-            android:paddingEnd="5dp"
-            android:paddingTop="2dp"
-            android:paddingBottom="2dp"
-            android:textColor="@color/orca_text_primary"
-            android:textSize="10sp"
-            android:textStyle="bold"
-            android:visibility="gone"
-            tools:visibility="visible"
-            tools:text="04:20" />
-    </FrameLayout>
-
     <LinearLayout
-        android:layout_width="0dp"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_weight="1"
-        android:orientation="vertical"
-        android:gravity="center_vertical"
-        android:paddingStart="12dp">
-        <io.github.gohoski.orca.ui.EllipsizingTextView
-            android:id="@+id/video_title"
-            android:layout_width="match_parent"
+        android:orientation="horizontal"
+        android:background="@drawable/bg_orca_card"
+        android:paddingStart="10dp"
+        android:paddingEnd="2dp"
+        android:paddingTop="10dp"
+        android:paddingBottom="10dp"
+        android:gravity="center_vertical">
+
+        <FrameLayout
+            android:layout_width="@dimen/orca_thumb_compact_w"
             android:layout_height="wrap_content"
-            android:textColor="@color/orca_text_primary"
-            android:textSize="14sp"
-            android:textStyle="bold"
-            android:maxLines="2"
-            android:ellipsize="end"
-            tools:text="Up Next Video Title" />
-        <TextView
-            android:id="@+id/channel_title"
-            android:layout_width="match_parent"
+            android:background="@drawable/bg_orca_card"
+            android:clipToOutline="true">
+
+            <io.github.gohoski.orca.ui.AspectRatioImageView
+                android:id="@+id/video_thumbnail"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:scaleType="centerCrop"
+                tools:src="@color/orca_card" />
+
+            <TextView
+                android:id="@+id/duration"
+                style="@style/OrcaText.Metadata"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="bottom|end"
+                android:layout_margin="6dp"
+                android:background="@drawable/bg_duration_badge"
+                android:paddingStart="5dp"
+                android:paddingTop="2dp"
+                android:paddingEnd="5dp"
+                android:paddingBottom="2dp"
+                android:textColor="@color/orca_text_primary"
+                android:textSize="10sp"
+                android:textStyle="bold"
+                android:visibility="gone"
+                tools:visibility="visible"
+                tools:text="12:15" />
+        </FrameLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:textColor="@color/orca_text_secondary"
-            android:textSize="12sp"
-            android:maxLines="2"
-            android:ellipsize="end"
-            tools:text="Creator · 1.4M views" />
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:gravity="center_vertical"
+            android:paddingStart="12dp">
+
+            <io.github.gohoski.orca.ui.EllipsizingTextView
+                android:id="@+id/video_title"
+                style="@style/OrcaText.Title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textSize="14sp"
+                android:maxLines="2"
+                android:ellipsize="end"
+                tools:text="Modern Cities: A New Era" />
+
+            <TextView
+                android:id="@+id/channel_title"
+                style="@style/OrcaText.Caption"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:lineSpacingExtra="2dp"
+                android:maxLines="2"
+                android:ellipsize="end"
+                tools:text="Tech Vision\n842K views · 10 days ago" />
+        </LinearLayout>
+
+        <ImageButton
+            android:id="@+id/video_more"
+            style="@style/OrcaButton.Icon"
+            android:layout_gravity="top"
+            android:contentDescription="@string/video_more_options"
+            android:focusable="false"
+            android:focusableInTouchMode="false"
+            android:src="@drawable/ic_orca_more"
+            android:tint="@color/orca_text_primary" />
     </LinearLayout>
 </LinearLayout>

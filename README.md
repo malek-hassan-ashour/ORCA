@@ -12,7 +12,7 @@
 [![Java](https://img.shields.io/badge/Java-17%20(JDK%2021)-202020?style=for-the-badge)](app/build.gradle)
 [![Localization](https://img.shields.io/badge/Languages-EN%20%7C%20%D8%A7%D9%84%D8%B9%D8%B1%D8%A8%D9%8A%D8%A9%20RTL-101B15?style=for-the-badge)](app/src/main/res/values-ar/strings.xml)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-FFFFFF?style=for-the-badge&labelColor=0A0A0A)](LICENSE)
-[![Version](https://img.shields.io/badge/Version-v1.1.1-FFFFFF?style=for-the-badge&labelColor=0A0A0A)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-v1.2.0-FFFFFF?style=for-the-badge&labelColor=0A0A0A)](CHANGELOG.md)
 
 [Overview](#overview) • [Capabilities](#core-capabilities) • [Settings Architecture](#settings-architecture) • [Architecture](#system-architecture) • [Arabic & RTL](#localization--arabic-rtl-support) • [Security](#security--storage) • [Known Limitations](#known-limitations) • [Build & CI](#build--development) • [Licensing](#ownership--licensing)
 
@@ -26,7 +26,7 @@
 
 ## Overview
 
-**ORCA** (`applicationId: com.malekhassan.orca`, `namespace: io.github.gohoski.orca`, `v1.1.1` / `versionCode 4`) is a distraction-free, monochrome dark cinematic Android video client based on [**notPipe**](LICENSE-NOTPIPE) (WTFPL v2), with ORCA modifications licensed under [**GNU GPL v3.0**](LICENSE) (`GPL-3.0-only`).
+**ORCA** (`applicationId: com.malekhassan.orca`, `namespace: io.github.gohoski.orca`, `v1.2.0` / `versionCode 5`) is a distraction-free, monochrome dark cinematic Android video client based on [**notPipe**](LICENSE-NOTPIPE) (WTFPL v2), with ORCA modifications licensed under [**GNU GPL v3.0**](LICENSE) (`GPL-3.0-only`).
 
 Targeting **Android 7.0 (`minSdk 24`) through `compileSdk / targetSdk 36`**, ORCA queries multiple community YouTube frontends (**Invidious**, **yt2009**, **Piped**, **TypeType**, and **YtAPILegacy**) with randomized instance failover, **ORCA Regional Discovery**, **ORCA Shorts**, **Arabic & Right-to-Left (RTL)** support, Scoped Storage compliance, and signed HTTPS remote instance-list updates.
 
@@ -58,7 +58,7 @@ Targeting **Android 7.0 (`minSdk 24`) through `compileSdk / targetSdk 36`**, ORC
 4. **Network & Services** — Signed HTTPS instance auto-update toggle/URL/schedule, manual update trigger, and editable backend registries (**Invidious**, **yt2009**, **Piped**, **TypeType**, **YtAPILegacy**).
 5. **Privacy & Security** — Honest disclosure of Android system CA TLS for HTTPS vs. cleartext HTTP community instances, `allowBackup="false"` notice, active account indicator, and `VideoContentProvider` isolation summary.
 6. **Storage** — Video Cache & App Downloads size readouts, 24-hour auto-cleanup toggle, and manual cache clearing.
-7. **About ORCA** — Application identity (`ORCA`, `v1.1.1`, `com.malekhassan.orca`), attribution (`Malek Hassan Ashour`), license (`GPL-3.0-only`), and open-source notices dialog.
+7. **About ORCA** — Application identity (`ORCA`, `v1.2.0`, `com.malekhassan.orca`), attribution (`Malek Hassan Ashour`), license (`GPL-3.0-only`), and open-source notices dialog.
 
 ---
 
@@ -175,7 +175,7 @@ See [`docs/INSTANCE_SIGNING.md`](docs/INSTANCE_SIGNING.md) and [`tools/sign_inst
 ```text
 Application: ORCA
 Developer: Malek Hassan Ashour
-Version: v1.1.0 (versionCode 3)
+Version: v1.2.0 (versionCode 5)
 Application ID: com.malekhassan.orca
 License: GNU General Public License v3.0 (GPL-3.0-only)
 Copyright © 2026 Malek Hassan Ashour. Licensed under GPL-3.0-only.

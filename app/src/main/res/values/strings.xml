@@ -74,9 +74,9 @@
     <string name="conversion_">Conversion may help if your device does not support H.264 and MX Player is slow or not available. Conversion is available only with yt2009 and YtAPILegacy instances. <b>Do not enable if videos are playing normally.</b></string>
     <string name="convert_videos">Convert videos</string>
     <string name="video_codec">Video codec</string>
-    <string name="setting_footer">ORCA v1.1.1 · GNU GPL v3.0\nCopyright © 2026 Malek Hassan Ashour. Licensed under GPL-3.0-only.\nBased on notPipe (WTFPL v2) · Uses NNJSON (MIT).</string>
+    <string name="setting_footer">ORCA v1.2.0 · GNU GPL v3.0\nCopyright © 2026 Malek Hassan Ashour. Licensed under GPL-3.0-only.\nBased on notPipe (WTFPL v2) · Uses NNJSON (MIT).</string>
     <string name="loading">Loading</string>
-    <string name="about_">Application: ORCA\nDeveloper: Malek Hassan Ashour\nVersion: v1.1.1\nLicense: GNU General Public License v3.0 (GPL-3.0)\nTarget Android: Android 7.0 – Android 17\n\nCopyright © 2026 Malek Hassan Ashour. Licensed under GPL-3.0-only.\n\nCodebase &amp; Open-Source Notices:\n• ORCA modifications: Authored by Malek Hassan Ashour under GNU GPL v3.0 (see LICENSE).\n• Upstream base: Based on notPipe (WTFPL v2 — see LICENSE-NOTPIPE); original author attributions are preserved in file headers.\n• Third-party library: Bundled NNJSON by Arman Jussupgaliyev (MIT License — see LICENSE-NNJSON and text below).</string>
+    <string name="about_">Application: ORCA\nDeveloper: Malek Hassan Ashour\nVersion: v1.2.0\nLicense: GNU General Public License v3.0 (GPL-3.0)\nTarget Android: Android 7.0 – Android 17\n\nCopyright © 2026 Malek Hassan Ashour. Licensed under GPL-3.0-only.\n\nCodebase &amp; Open-Source Notices:\n• ORCA modifications: Authored by Malek Hassan Ashour under GNU GPL v3.0 (see LICENSE).\n• Upstream base: Based on notPipe (WTFPL v2 — see LICENSE-NOTPIPE); original author attributions are preserved in file headers.\n• Third-party library: Bundled NNJSON by Arman Jussupgaliyev (MIT License — see LICENSE-NNJSON and text below).</string>
     <string name="dead_instance">Dead instance %s, switching</string>
     <string name="select_ins">Select instance</string>
     <string name="desc">Description</string>
@@ -201,7 +201,7 @@
     <string name="downloads_subtitle">Offline videos saved on this device</string>
     <string name="no_downloads">No downloaded videos found in ORCA storage yet.</string>
     <string name="about_orca">About ORCA</string>
-    <string name="about_subtitle">v1.1.1 · GNU GPL v3.0 &amp; Notices</string>
+    <string name="about_subtitle">v1.2.0 · GNU GPL v3.0 &amp; Notices</string>
     <string name="settings_subtitle">General, region, shorts, playback, downloads &amp; more</string>
     <string name="dislike">Dislike</string>
     <string name="back">Back</string>
@@ -238,7 +238,7 @@
     <string name="settings_cat_storage">Storage</string>
     <string name="settings_cat_storage_sub">Video cache usage, cleanup &amp; limits</string>
     <string name="settings_cat_about">About ORCA</string>
-    <string name="settings_cat_about_sub">v1.1.1 · Malek Hassan Ashour · GNU GPL v3.0</string>
+    <string name="settings_cat_about_sub">v1.2.0 · Malek Hassan Ashour · GNU GPL v3.0</string>
     <string name="settings_cat_region">Region &amp; Discovery</string>
     <string name="settings_cat_region_sub">Country detection, regional feeds &amp; cache</string>
     <string name="settings_cat_shorts">ORCA Shorts</string>
@@ -281,7 +281,7 @@
     <string name="about_label_target">Target Android</string>
     <string name="about_value_app">ORCA</string>
     <string name="about_value_developer">Malek Hassan Ashour</string>
-    <string name="about_value_version">v1.1.1</string>
+    <string name="about_value_version">v1.2.0</string>
     <string name="about_value_license">GNU General Public License v3.0 (GPL-3.0)</string>
     <string name="about_value_target">Android 7.0 – Android 17</string>
     <string name="about_copyright_notice">Copyright © 2026 Malek Hassan Ashour. Licensed under GPL-3.0-only.</string>
@@ -439,4 +439,22 @@
     <string name="downloads_open_error">Couldn\'t open this video file.</string>
     <string name="downloads_notification_permission_info">Enable notifications to see background download progress.</string>
     <string name="downloads_resume_unsupported">Server didn\'t support resume; restarted cleanly.</string>
+
+    <!-- ORCA Design System Components -->
+    <string name="video_more_options">More options</string>
+    <string name="menu_watch">Watch video</string>
+    <string name="menu_open_channel">Open channel</string>
+    <string name="menu_download">Download</string>
+    <string name="menu_share">Share</string>
+    <string name="following_action">Following</string>
+    <string name="playlist_video_count">%d videos</string>
+    <string name="status_no_internet_title">No Internet</string>
+    <string name="status_no_internet_sub">Check your connection and try again</string>
+    <string name="status_error_title">Something went wrong</string>
+    <string name="status_added_library_title">Added to Library</string>
+    <string name="status_added_library_sub">Your video has been saved</string>
+    <string name="status_download_done_title">Download Completed</string>
+    <string name="status_download_done_sub">Ready to watch offline</string>
+    <string name="status_empty_library_title">Empty Library</string>
+    <string name="status_empty_library_sub">Videos and channels you save will appear here</string>
 </resources>

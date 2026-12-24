@@ -59,16 +59,14 @@ class Piped implements Metadata, VideoStream, RegionalMetadata {
     @Override
     public List<VideoInfo> search(String q) throws IOException {
         HttpRequest req = new HttpRequest.Builder(baseUrl, "/search").addParam("q", q).addParam("filter", "videos").build();
-        JSONArray arr = JSON.getObject(HttpClient.executeToString(req)).getArray("items");
+        JSONArray arr = JSON.getObject(HttpClient.executeToString(req)).getNullableArray("items");
         List<VideoInfo> videos = new ArrayList<VideoInfo>();
+        if (arr == null) return videos;
         for (int i = 0; i < arr.size(); i++) {
-            JSONObject j = arr.getObject(i);
-            String videoId = j.getString("url").substring(9);
-            videos.add(new VideoInfo(videoId, j.getString("title"),
-                    getThumbnail(videoId), j.getString("uploaderName"),
-                    Utils.parseUrl(proxyUrl, replaceAll(j.getString("uploaderAvatar"), "-no-rw?host=", "-no-rj?host=") + "&rewrite=false"),
-                    j.getString("uploaderUrl").substring(9), Utils.formatDuration(j.getInt("duration")),
-                    j.getLong("views"), new Date(j.getLong("uploaded"))));
+            VideoInfo info = parsePipedItem(arr.getObject(i));
+            if (info != null) {
+                videos.add(info);
+            }
         }
         return videos;
     }
@@ -426,6 +424,7 @@ class Piped implements Metadata, VideoStream, RegionalMetadata {
     @Override
     public List<ShortVideoItem> getShortsCandidates(String regionCode, int page) throws IOException {
         List<ShortVideoItem> candidates = new ArrayList<ShortVideoItem>();
+        IOException lastError = null;
         if (page <= 1) {
             try {
                 HttpRequest.Builder trendBuilder = new HttpRequest.Builder(baseUrl, "/trending");
@@ -433,45 +432,86 @@ class Piped implements Metadata, VideoStream, RegionalMetadata {
                     trendBuilder.addParam("region", regionCode.trim().toUpperCase(java.util.Locale.US));
                 }
                 JSONArray arr = JSON.getArray(HttpClient.executeToString(trendBuilder.build()));
-                for (int i = 0; i < arr.size(); i++) {
-                    JSONObject j = arr.getObject(i);
-                    VideoInfo info = parsePipedItem(j);
-                    boolean explicitFlag = j.getBoolean("isShort", false);
-                    String url = j.getString("url", "");
-                    ShortVideoItem verified = ShortsDetector.verifyCandidate(
-                            info, explicitFlag, url, false, regionCode, getName());
-                    if (verified != null) {
-                        candidates.add(verified);
-                    }
-                }
+                candidates.addAll(parseShortsArray(arr, false, regionCode));
+            } catch (IOException e) {
+                lastError = e;
             } catch (Exception ignored) {}
         }
 
         String[] shortQueries = new String[] { "#shorts", "#youtubeshorts", "trending shorts", "viral shorts" };
         String query = shortQueries[(Math.max(1, page) - 1) % shortQueries.length];
-        HttpRequest searchReq = new HttpRequest.Builder(baseUrl, "/search")
-                .addParam("q", query)
-                .addParam("filter", "videos")
-                .build();
-        JSONObject searchObj = JSON.getObject(HttpClient.executeToString(searchReq));
-        JSONArray items = searchObj.getArray("items");
+        String[] filters = new String[] { "videos", "all" };
+        boolean searchSucceeded = false;
+
+        for (int f = 0; f < filters.length; f++) {
+            try {
+                HttpRequest searchReq = new HttpRequest.Builder(baseUrl, "/search")
+                        .addParam("q", query)
+                        .addParam("filter", filters[f])
+                        .build();
+                JSONObject searchObj = JSON.getObject(HttpClient.executeToString(searchReq));
+                JSONArray items = searchObj.getNullableArray("items");
+                List<ShortVideoItem> found = parseShortsArray(items, true, regionCode);
+                if (!found.isEmpty()) {
+                    candidates.addAll(found);
+                    searchSucceeded = true;
+                    break;
+                }
+                if (items != null) {
+                    searchSucceeded = true;
+                }
+            } catch (IOException e) {
+                lastError = e;
+            } catch (Exception ignored) {}
+        }
+
+        List<ShortVideoItem> deduped = ShortsDetector.deduplicate(candidates);
+        if (deduped.isEmpty() && !searchSucceeded && lastError != null) {
+            throw lastError;
+        }
+        return deduped;
+    }
+
+    List<ShortVideoItem> parseShortsArray(JSONArray items, boolean fromTargetedQuery, String regionCode) {
+        List<ShortVideoItem> parsed = new ArrayList<ShortVideoItem>();
+        if (items == null) return parsed;
         for (int i = 0; i < items.size(); i++) {
-            JSONObject j = items.getObject(i);
+            JSONObject j;
+            try {
+                j = items.getObject(i);
+            } catch (Exception ignored) {
+                continue;
+            }
+            if (j == null) continue;
             VideoInfo info = parsePipedItem(j);
-            boolean explicitFlag = j.getBoolean("isShort", false);
+            String type = j.getString("type", "");
+            boolean explicitFlag = j.getBoolean("isShort", false)
+                    || "short".equalsIgnoreCase(type)
+                    || "shortVideo".equalsIgnoreCase(type);
             String url = j.getString("url", "");
             ShortVideoItem verified = ShortsDetector.verifyCandidate(
-                    info, explicitFlag, url, true, regionCode, getName());
+                    info, explicitFlag, url, fromTargetedQuery, regionCode, getName());
             if (verified != null) {
-                candidates.add(verified);
+                parsed.add(verified);
             }
         }
-        return ShortsDetector.deduplicate(candidates);
+        return parsed;
     }
 
     private VideoInfo parsePipedItem(JSONObject j) {
         if (j == null) return null;
+        String type = j.getString("type", "stream");
+        if (type.length() > 0
+                && !"stream".equalsIgnoreCase(type)
+                && !"short".equalsIgnoreCase(type)
+                && !"shortVideo".equalsIgnoreCase(type)
+                && !"video".equalsIgnoreCase(type)) {
+            return null;
+        }
         String url = j.getString("url", "");
+        if (url.startsWith("/channel/") || url.startsWith("/playlist")) {
+            return null;
+        }
         String videoId = extractVideoIdFromPipedUrl(url);
         if (videoId.length() == 0) return null;
 
@@ -496,7 +536,7 @@ class Piped implements Metadata, VideoStream, RegionalMetadata {
         );
     }
 
-    private static String extractVideoIdFromPipedUrl(String url) {
+    static String extractVideoIdFromPipedUrl(String url) {
         if (url == null) return "";
         int idx = url.indexOf("v=");
         if (idx >= 0) {
@@ -506,9 +546,18 @@ class Piped implements Metadata, VideoStream, RegionalMetadata {
         int shortsIdx = url.indexOf("/shorts/");
         if (shortsIdx >= 0) {
             String rest = url.substring(shortsIdx + 8);
+            int end = rest.length();
             int q = rest.indexOf('?');
-            return q >= 0 ? rest.substring(0, q) : rest;
+            int amp = rest.indexOf('&');
+            int slash = rest.indexOf('/');
+            if (q >= 0 && q < end) end = q;
+            if (amp >= 0 && amp < end) end = amp;
+            if (slash >= 0 && slash < end) end = slash;
+            return rest.substring(0, end);
         }
-        return url.length() > 9 ? url.substring(9) : "";
+        if (url.startsWith("/watch/")) {
+            return url.substring(7);
+        }
+        return "";
     }
 }

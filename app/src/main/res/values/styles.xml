@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Base Flat Dark-First Application Theme -->
     <style name="AppTheme" parent="@android:style/Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/orca_bg</item>
         <item name="android:colorBackground">@color/orca_bg</item>
@@ -14,6 +15,7 @@
         <item name="android:colorControlNormal">@color/orca_text_secondary</item>
         <item name="android:colorControlActivated">@color/orca_accent</item>
         <item name="android:colorControlHighlight">@color/orca_ripple</item>
+        <item name="android:fontFamily">@font/inter</item>
         <item name="android:alertDialogTheme">@style/OrcaDialogTheme</item>
         <item name="android:popupMenuStyle">@style/OrcaPopupMenu</item>
         <item name="android:dropDownListViewStyle">@style/OrcaDropDownList</item>
@@ -21,9 +23,11 @@
 
     <style name="OrcaDialogTheme" parent="@android:style/Theme.Material.Dialog.Alert">
         <item name="android:colorBackground">@color/orca_surface</item>
+        <item name="android:windowBackground">@drawable/bg_orca_card</item>
         <item name="android:colorAccent">@color/orca_accent</item>
         <item name="android:textColorPrimary">@color/orca_text_primary</item>
         <item name="android:textColorSecondary">@color/orca_text_secondary</item>
+        <item name="android:fontFamily">@font/inter</item>
     </style>
 
     <style name="OrcaPopupMenu" parent="@android:style/Widget.Material.PopupMenu">
@@ -36,46 +40,169 @@
         <item name="android:dividerHeight">1dp</item>
     </style>
 
-    <style name="OrcaSectionHeader">
+    <!-- ================================================================== -->
+    <!-- Typography Hierarchy (Inter LTR / IBM Plex Sans Arabic RTL)        -->
+    <!-- ================================================================== -->
+    <style name="OrcaText">
         <item name="android:textColor">@color/orca_text_primary</item>
-        <item name="android:textSize">18sp</item>
+        <item name="android:includeFontPadding">false</item>
+    </style>
+
+    <style name="OrcaText.Display" parent="OrcaText">
+        <item name="android:textSize">@dimen/orca_text_display</item>
         <item name="android:textStyle">bold</item>
+        <item name="android:letterSpacing">-0.01</item>
+    </style>
+
+    <style name="OrcaText.Heading" parent="OrcaText">
+        <item name="android:textSize">@dimen/orca_text_heading</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="OrcaText.Title" parent="OrcaText">
+        <item name="android:textSize">@dimen/orca_text_title</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:lineSpacingExtra">2dp</item>
+    </style>
+
+    <style name="OrcaText.Body" parent="OrcaText">
+        <item name="android:textSize">@dimen/orca_text_body</item>
+        <item name="android:lineSpacingExtra">2dp</item>
+    </style>
+
+    <style name="OrcaText.Caption" parent="OrcaText">
+        <item name="android:textColor">@color/orca_text_secondary</item>
+        <item name="android:textSize">@dimen/orca_text_caption</item>
+    </style>
+
+    <style name="OrcaText.Metadata" parent="OrcaText">
+        <item name="android:textColor">@color/orca_text_secondary</item>
+        <item name="android:textSize">@dimen/orca_text_meta</item>
+    </style>
+
+    <!-- Existing Alias Preserved -->
+    <style name="OrcaSectionHeader" parent="OrcaText.Title">
+        <item name="android:textSize">18sp</item>
         <item name="android:letterSpacing">0.01</item>
     </style>
 
-    <style name="OrcaPillButtonWhite">
+    <!-- ================================================================== -->
+    <!-- Unified Buttons (Primary, Secondary, Icon)                         -->
+    <!-- ================================================================== -->
+    <style name="OrcaButton">
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:minHeight">@dimen/orca_button_height</item>
+        <item name="android:stateListAnimator">@null</item>
+        <item name="android:elevation">0dp</item>
+        <item name="android:gravity">center</item>
+    </style>
+
+    <style name="OrcaButton.Primary" parent="OrcaButton">
         <item name="android:background">@drawable/bg_pill_white</item>
         <item name="android:textColor">@color/orca_on_accent</item>
-        <item name="android:textSize">14sp</item>
-        <item name="android:textStyle">bold</item>
-        <item name="android:textAllCaps">false</item>
-        <item name="android:minHeight">44dp</item>
+        <item name="android:textSize">@dimen/orca_text_body</item>
+        <item name="android:paddingStart">22dp</item>
+        <item name="android:paddingEnd">22dp</item>
+    </style>
+
+    <style name="OrcaButton.Secondary" parent="OrcaButton">
+        <item name="android:background">@drawable/bg_pill_outlined</item>
+        <item name="android:textColor">@color/orca_text_primary</item>
+        <item name="android:textSize">@dimen/orca_text_body</item>
         <item name="android:paddingStart">20dp</item>
         <item name="android:paddingEnd">20dp</item>
-        <item name="android:stateListAnimator">@null</item>
     </style>
 
-    <style name="OrcaPillButtonElevated">
+    <style name="OrcaButton.Elevated" parent="OrcaButton">
         <item name="android:background">@drawable/bg_pill_elevated</item>
         <item name="android:textColor">@color/orca_text_primary</item>
-        <item name="android:textSize">14sp</item>
-        <item name="android:textStyle">bold</item>
-        <item name="android:textAllCaps">false</item>
-        <item name="android:minHeight">44dp</item>
+        <item name="android:textSize">@dimen/orca_text_body</item>
         <item name="android:paddingStart">18dp</item>
         <item name="android:paddingEnd">18dp</item>
-        <item name="android:stateListAnimator">@null</item>
     </style>
 
-    <style name="OrcaPillButtonOutlined">
-        <item name="android:background">@drawable/bg_pill_outlined</item>
+    <style name="OrcaButton.Icon">
+        <item name="android:layout_width">@dimen/orca_touch_target</item>
+        <item name="android:layout_height">@dimen/orca_touch_target</item>
+        <item name="android:background">?android:attr/selectableItemBackgroundBorderless</item>
+        <item name="android:scaleType">centerInside</item>
+        <item name="android:tint">@color/orca_text_primary</item>
+        <item name="android:padding">12dp</item>
+    </style>
+
+    <!-- Legacy Style Aliases (zero breaking changes) -->
+    <style name="OrcaPillButtonWhite" parent="OrcaButton.Primary" />
+    <style name="OrcaPillButtonElevated" parent="OrcaButton.Elevated" />
+    <style name="OrcaPillButtonOutlined" parent="OrcaButton.Secondary" />
+
+    <!-- ================================================================== -->
+    <!-- Chips & Tags                                                       -->
+    <!-- ================================================================== -->
+    <style name="OrcaChip">
+        <item name="android:background">@drawable/bg_chip_unselected</item>
         <item name="android:textColor">@color/orca_text_primary</item>
         <item name="android:textSize">13sp</item>
         <item name="android:textStyle">bold</item>
-        <item name="android:textAllCaps">false</item>
-        <item name="android:minHeight">40dp</item>
-        <item name="android:paddingStart">18dp</item>
-        <item name="android:paddingEnd">18dp</item>
-        <item name="android:stateListAnimator">@null</item>
+        <item name="android:gravity">center</item>
+        <item name="android:paddingStart">16dp</item>
+        <item name="android:paddingEnd">16dp</item>
+        <item name="android:minHeight">@dimen/orca_chip_height</item>
+        <item name="android:singleLine">true</item>
+    </style>
+
+    <style name="OrcaChip.Selected" parent="OrcaChip">
+        <item name="android:background">@drawable/bg_chip_selected</item>
+        <item name="android:textColor">@color/orca_on_accent</item>
+    </style>
+
+    <style name="OrcaTag">
+        <item name="android:background">@drawable/bg_tag_pill</item>
+        <item name="android:textColor">@color/orca_text_primary</item>
+        <item name="android:textSize">@dimen/orca_text_meta</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:paddingStart">10dp</item>
+        <item name="android:paddingEnd">10dp</item>
+        <item name="android:minHeight">@dimen/orca_tag_height</item>
+        <item name="android:drawablePadding">5dp</item>
+        <item name="android:singleLine">true</item>
+    </style>
+
+    <!-- ================================================================== -->
+    <!-- Cards & Menu Items                                                 -->
+    <!-- ================================================================== -->
+    <style name="OrcaCard">
+        <item name="android:background">@drawable/bg_orca_card</item>
+        <item name="android:elevation">0dp</item>
+    </style>
+
+    <style name="OrcaMenuItem">
+        <item name="android:minHeight">@dimen/orca_menu_item_height</item>
+        <item name="android:paddingStart">16dp</item>
+        <item name="android:paddingEnd">14dp</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:background">?android:attr/selectableItemBackground</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+    </style>
+
+    <!-- ================================================================== -->
+    <!-- Progress Bars & SeekBar                                            -->
+    <!-- ================================================================== -->
+    <style name="OrcaProgressBar" parent="@android:style/Widget.Material.ProgressBar.Horizontal">
+        <item name="android:minHeight">@dimen/orca_progress_height</item>
+        <item name="android:maxHeight">@dimen/orca_progress_height</item>
+        <item name="android:progressDrawable">@drawable/bg_progress_horizontal</item>
+    </style>
+
+    <style name="OrcaSeekBar" parent="@android:style/Widget.Material.SeekBar">
+        <item name="android:progressDrawable">@drawable/bg_seekbar_track</item>
+        <item name="android:thumb">@drawable/bg_seekbar_thumb</item>
+        <item name="android:splitTrack">false</item>
+        <item name="android:minHeight">28dp</item>
+        <item name="android:maxHeight">28dp</item>
+        <item name="android:paddingStart">8dp</item>
+        <item name="android:paddingEnd">8dp</item>
     </style>
 </resources>

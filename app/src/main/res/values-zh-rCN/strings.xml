@@ -67,9 +67,9 @@
     <string name="conversion_">如果设备不支持H.264，且MX Player播放卡顿或无法使用的话，可以尝试转码呢~只有yt2009和YtAPILegacy实例支持转码。<b>如果视频能正常播放，大约就不用开启了。</b></string>
     <string name="convert_videos">对视频转码</string>
     <string name="video_codec">视频编码</string>
-    <string name="setting_footer">ORCA v1.1.0 · GNU GPL v3.0\nCopyright © 2026 Malek Hassan Ashour. Licensed under GPL-3.0-only.\n基于 notPipe (WTFPL v2) 与 NNJSON (MIT)。</string>
+    <string name="setting_footer">ORCA v1.2.0 · GNU GPL v3.0\nCopyright © 2026 Malek Hassan Ashour. Licensed under GPL-3.0-only.\n基于 notPipe (WTFPL v2) 与 NNJSON (MIT)。</string>
     <string name="loading">正在加载</string>
-    <string name="about_">应用：ORCA\n开发者：Malek Hassan Ashour\n版本：v1.1.0\n许可证：GNU General Public License v3.0 (GPL-3.0)\n目标系统：Android 7.0 – Android 17\n\nCopyright © 2026 Malek Hassan Ashour. Licensed under GPL-3.0-only.\n\n基于 notPipe (WTFPL v2) 并使用 NNJSON 库（MIT 许可证见下文）。</string>
+    <string name="about_">应用：ORCA\n开发者：Malek Hassan Ashour\n版本：v1.2.0\n许可证：GNU General Public License v3.0 (GPL-3.0)\n目标系统：Android 7.0 – Android 17\n\nCopyright © 2026 Malek Hassan Ashour. Licensed under GPL-3.0-only.\n\n基于 notPipe (WTFPL v2) 并使用 NNJSON 库（MIT 许可证见下文）。</string>
     <string name="dead_instance">实例%s不可用，正在切换</string>
     <string name="select_ins">选择实例</string>
     <string name="desc">简介</string>

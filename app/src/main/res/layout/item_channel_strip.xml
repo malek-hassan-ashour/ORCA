@@ -5,30 +5,33 @@
     android:layout_height="wrap_content"
     android:orientation="vertical"
     android:gravity="center_horizontal"
-    android:paddingStart="4dip"
-    android:paddingEnd="4dip"
-    android:paddingTop="2dip"
-    android:paddingBottom="4dip"
+    android:paddingStart="6dp"
+    android:paddingEnd="6dp"
+    android:paddingTop="4dp"
+    android:paddingBottom="4dp"
     android:clickable="true"
-    android:background="@android:drawable/list_selector_background">
+    android:focusable="true"
+    android:background="?android:attr/selectableItemBackgroundBorderless">
 
     <ImageView
         android:id="@+id/channel_thumb"
-        android:layout_width="50dip"
-        android:layout_height="50dip"
-        android:padding="2dip"
+        android:layout_width="52dp"
+        android:layout_height="52dp"
+        android:padding="2dp"
         android:scaleType="centerCrop"
-        android:background="@drawable/channel_thumb_border"
-        tools:src="@android:color/white" />
+        android:background="@drawable/bg_avatar_circle"
+        android:clipToOutline="true"
+        android:contentDescription="@null"
+        tools:src="@drawable/ic_orca_profile" />
 
     <TextView
         android:id="@+id/channel_title"
-        android:layout_width="52dip"
+        style="@style/OrcaText.Metadata"
+        android:layout_width="58dp"
         android:layout_height="wrap_content"
-        android:layout_marginTop="4dip"
+        android:layout_marginTop="5dp"
         android:gravity="center"
-        android:textSize="11sp"
-        android:textColor="#CCCCCC"
+        android:textColor="@color/orca_text_secondary"
         android:singleLine="true"
         android:ellipsize="end"
         tools:text="Channel" />

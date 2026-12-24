@@ -330,6 +330,7 @@ public class Manager {
      */
     public List<ShortVideoItem> fetchShortsCandidates(String regionCode, int page) throws IOException {
         List<ShortVideoItem> combined = new ArrayList<ShortVideoItem>();
+        Throwable lastError = null;
         if (regionalInstances != null && !regionalInstances.isEmpty()) {
             List<RegionalMetadata> pool = new ArrayList<RegionalMetadata>(regionalInstances);
             java.util.Collections.shuffle(pool, random);
@@ -342,6 +343,7 @@ public class Manager {
                         break;
                     }
                 } catch (Exception e) {
+                    lastError = e;
                     if (isDeadInstanceError(e)) {
                         removeDeadInstance(instance);
                     }
@@ -359,24 +361,46 @@ public class Manager {
                             combined.addAll(legacy);
                             break;
                         }
-                    } catch (Exception ignored) {}
+                    } catch (Exception e) {
+                        lastError = e;
+                        if (isDeadInstanceError(e)) {
+                            removeDeadInstance(m);
+                        }
+                    }
                 }
             }
         }
 
         if (combined.isEmpty() && metadataInstances != null && !metadataInstances.isEmpty()) {
-            String query = page > 1 ? "#youtubeshorts" : "#shorts";
-            List<VideoInfo> fallbackSearch = getMetadata().search(query);
-            for (int i = 0; i < fallbackSearch.size(); i++) {
-                ShortVideoItem verified = ShortsDetector.verifyCandidate(
-                        fallbackSearch.get(i), false, "", true, "GLOBAL", "Metadata");
-                if (verified != null) {
-                    combined.add(verified);
+            String[] queries = page > 1
+                    ? new String[] { "#youtubeshorts", "trending shorts" }
+                    : new String[] { "#shorts", "#youtubeshorts" };
+            for (int qIdx = 0; qIdx < queries.length && combined.isEmpty(); qIdx++) {
+                try {
+                    List<VideoInfo> fallbackSearch = getMetadata().search(queries[qIdx]);
+                    if (fallbackSearch != null) {
+                        for (int i = 0; i < fallbackSearch.size(); i++) {
+                            ShortVideoItem verified = ShortsDetector.verifyCandidate(
+                                    fallbackSearch.get(i), false, "", true, "GLOBAL", "Metadata");
+                            if (verified != null) {
+                                combined.add(verified);
+                            }
+                        }
+                    }
+                } catch (Exception e) {
+                    lastError = e;
                 }
             }
         }
 
-        return ShortsDetector.deduplicate(combined);
+        List<ShortVideoItem> result = ShortsDetector.deduplicate(combined);
+        if (result.isEmpty() && lastError != null) {
+            if (lastError instanceof IOException) {
+                throw (IOException) lastError;
+            }
+            throw new IOException(lastError.getMessage(), lastError);
+        }
+        return result;
     }
 
     public VideoStream getVideoStream() {
@@ -405,7 +429,12 @@ public class Manager {
     }
 
     public String getVideoUrl(String videoId, String quality, int timeout, VideoStream[] successfulInstance, InstanceAttemptListener attemptListener) throws IOException {
-        boolean is360 = "360".equals(quality);
+        return getVideoUrl(videoId, quality, timeout, successfulInstance, attemptListener, null);
+    }
+
+    public String getVideoUrl(String videoId, String quality, int timeout, VideoStream[] successfulInstance, InstanceAttemptListener attemptListener, Set<String> excludedHosts) throws IOException {
+        String normalizedQuality = (quality != null && quality.trim().length() > 0) ? quality.trim() : "360";
+        boolean is360 = "360".equals(normalizedQuality);
         List<VideoStream> primaryPool = is360
                 ? new ArrayList<VideoStream>(videoInstances)
                 : new ArrayList<VideoStream>(hqInstances);
@@ -422,16 +451,22 @@ public class Manager {
         java.util.Collections.shuffle(fallbackPool, random);
 
         Set<String> attemptedHosts = new HashSet<String>();
+        if (excludedHosts != null && !excludedHosts.isEmpty()) {
+            attemptedHosts.addAll(excludedHosts);
+        }
         Throwable lastError = null;
 
         // Try the requested quality pool first (preserving HQ routing when available)
         for (int i = 0; i < primaryPool.size(); i++) {
             VideoStream currentInstance = primaryPool.get(i);
             String host = safeHost(currentInstance);
+            if (host != null && attemptedHosts.contains(host)) {
+                continue;
+            }
             if (host != null) attemptedHosts.add(host);
             if (attemptListener != null) attemptListener.onInstanceAttempt(currentInstance);
             try {
-                String url = currentInstance.getVideoUrl(videoId, quality, timeout);
+                String url = currentInstance.getVideoUrl(videoId, normalizedQuality, timeout);
                 if (successfulInstance != null && successfulInstance.length > 0) {
                     successfulInstance[0] = currentInstance;
                 }

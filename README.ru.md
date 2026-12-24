@@ -14,7 +14,7 @@
 
 ## Обзор
 
-**ORCA** (`applicationId: com.malekhassan.orca`, `namespace: io.github.gohoski.orca`, версия `v1.1.0` / `versionCode 3`) — минималистичный Android-видеоклиент с тёмным монохромным интерфейсом, основанный на проекте [**notPipe**](LICENSE-NOTPIPE) (WTFPL v2) с доработками ORCA под лицензией [**GNU GPL v3.0 (`GPL-3.0-only`)**](LICENSE).
+**ORCA** (`applicationId: com.malekhassan.orca`, `namespace: io.github.gohoski.orca`, версия `v1.2.0` / `versionCode 5`) — минималистичный Android-видеоклиент с тёмным монохромным интерфейсом, основанный на проекте [**notPipe**](LICENSE-NOTPIPE) (WTFPL v2) с доработками ORCA под лицензией [**GNU GPL v3.0 (`GPL-3.0-only`)**](LICENSE).
 
 Приложение ориентировано на **Android 7.0 (`minSdk 24`) — `compileSdk / targetSdk 36`**, работает с несколькими бэкендами YouTube (**Invidious**, **yt2009**, **Piped**, **TypeType**, **YtAPILegacy**) со случайной балансировкой и отказоустойчивостью (`Manager`), поддерживает **ORCA Regional Discovery**, **ORCA Shorts**, **арабский язык и RTL-интерфейс**, Scoped Storage и подписанное HTTPS-обновление списка инстансов.
 

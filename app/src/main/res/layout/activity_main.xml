@@ -140,8 +140,8 @@
 
                         <ImageButton
                             android:id="@+id/search_btn"
-                            android:layout_width="44dp"
-                            android:layout_height="44dp"
+                            android:layout_width="48dp"
+                            android:layout_height="48dp"
                             android:background="?android:attr/selectableItemBackgroundBorderless"
                             android:contentDescription="@android:string/search_go"
                             android:src="@drawable/ic_orca_search"
@@ -182,8 +182,16 @@
                             android:padding="20dp"
                             android:background="@drawable/bg_orca_card"
                             android:layout_margin="20dp"
+                            android:gravity="center_horizontal"
                             android:orientation="vertical"
                             android:visibility="gone">
+                            <ImageView
+                                android:layout_width="32dp"
+                                android:layout_height="32dp"
+                                android:layout_marginBottom="10dp"
+                                android:contentDescription="@null"
+                                android:src="@drawable/ic_orca_no_internet"
+                                android:tint="@color/orca_text_secondary" />
                             <TextView
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
@@ -411,7 +419,9 @@
                                         android:layout_width="48dp"
                                         android:layout_height="48dp"
                                         android:scaleType="centerCrop"
-                                        android:background="@color/orca_card" />
+                                        android:clipToOutline="true"
+                                        android:contentDescription="@null"
+                                        android:background="@drawable/bg_avatar_circle" />
 
                                     <TextView
                                         android:id="@+id/me_channel_title"
@@ -674,13 +684,13 @@
         <LinearLayout
             android:id="@+id/orca_bottom_nav"
             android:layout_width="match_parent"
-            android:layout_height="60dp"
+            android:layout_height="@dimen/orca_bottom_nav_height"
             android:layout_gravity="bottom|center_horizontal"
             android:layout_marginStart="20dp"
             android:layout_marginEnd="20dp"
             android:layout_marginBottom="16dp"
             android:background="@drawable/bg_floating_nav"
-            android:elevation="12dp"
+            android:elevation="0dp"
             android:gravity="center"
             android:orientation="horizontal"
             android:paddingStart="8dp"

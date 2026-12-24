@@ -50,7 +50,7 @@ public class VideoAdapter extends ArrayAdapter<VideoInfo> implements ChannelIcon
         this.inflater = ((Activity) context).getLayoutInflater();
         this.isInChannelActivity = isInChannelActivity;
         this.itemHorizontalPadding = (int) TypedValue.applyDimension(
-                TypedValue.COMPLEX_UNIT_DIP, 24, context.getResources().getDisplayMetrics());
+                TypedValue.COMPLEX_UNIT_DIP, 16, context.getResources().getDisplayMetrics());
         this.gridItemHeight = (int) TypedValue.applyDimension(
                 TypedValue.COMPLEX_UNIT_DIP, this.isFullLayout ? 250 : 220, context.getResources().getDisplayMetrics());
     }
@@ -68,12 +68,14 @@ public class VideoAdapter extends ArrayAdapter<VideoInfo> implements ChannelIcon
 
         if (row == null) {
             row = inflater.inflate(layoutResource, parent, false);
+            OrcaTypography.apply(row, context);
             holder = new ViewHolder();
             holder.videoTitle = (TextView) row.findViewById(R.id.video_title);
             holder.channelTitle = (TextView) row.findViewById(R.id.channel_title);
             holder.videoThumb = (ImageView) row.findViewById(R.id.video_thumbnail);
             holder.channelThumb = (ImageView) row.findViewById(R.id.channel_thumbnail);
             holder.duration = (TextView) row.findViewById(R.id.duration);
+            holder.moreButton = row.findViewById(R.id.video_more);
             row.setTag(holder);
         } else {
             holder = (ViewHolder) row.getTag();
@@ -108,6 +110,15 @@ public class VideoAdapter extends ArrayAdapter<VideoInfo> implements ChannelIcon
             }
         }
 
+        if (holder.moreButton != null) {
+            holder.moreButton.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View anchor) {
+                    showVideoOptionsMenu(anchor, video);
+                }
+            });
+        }
+
         boolean sameVideo = holder.video == video
                 || (holder.video != null && video.id != null && video.id.equals(holder.video.id));
         boolean sameThumb = video.thumbnail != null
@@ -138,6 +149,60 @@ public class VideoAdapter extends ArrayAdapter<VideoInfo> implements ChannelIcon
         return row;
     }
 
+    private void showVideoOptionsMenu(View anchor, final VideoInfo video) {
+        if (video == null) return;
+        android.widget.PopupMenu menu = new android.widget.PopupMenu(context, anchor);
+        final int ID_WATCH = 1;
+        final int ID_CHANNEL = 2;
+        final int ID_SHARE = 3;
+        final int ID_COPY = 4;
+        if (video.id != null && video.id.length() > 0) {
+            menu.getMenu().add(0, ID_WATCH, 0, R.string.menu_watch);
+        }
+        if (video.channelId != null && video.channelId.length() > 0) {
+            menu.getMenu().add(0, ID_CHANNEL, 1, R.string.menu_open_channel);
+        }
+        if (video.id != null && video.id.length() > 0) {
+            menu.getMenu().add(0, ID_SHARE, 2, R.string.menu_share);
+            menu.getMenu().add(0, ID_COPY, 3, R.string.copy_link);
+        }
+        menu.setOnMenuItemClickListener(new android.widget.PopupMenu.OnMenuItemClickListener() {
+            @Override
+            public boolean onMenuItemClick(android.view.MenuItem item) {
+                int id = item.getItemId();
+                if (id == ID_WATCH) {
+                    android.content.Intent intent = new android.content.Intent(context, io.github.gohoski.orca.VideoActivity.class);
+                    intent.putExtra("ID", video.id);
+                    context.startActivity(intent);
+                    return true;
+                } else if (id == ID_CHANNEL) {
+                    android.content.Intent intent = new android.content.Intent(context, io.github.gohoski.orca.ChannelActivity.class);
+                    intent.putExtra("ID", video.channelId);
+                    context.startActivity(intent);
+                    return true;
+                } else if (id == ID_SHARE) {
+                    String url = "https://www.youtube.com/watch?v=" + video.id;
+                    android.content.Intent shareIntent = new android.content.Intent(android.content.Intent.ACTION_SEND);
+                    shareIntent.setType("text/plain");
+                    shareIntent.putExtra(android.content.Intent.EXTRA_SUBJECT, video.title);
+                    shareIntent.putExtra(android.content.Intent.EXTRA_TEXT, url);
+                    context.startActivity(android.content.Intent.createChooser(shareIntent, context.getString(R.string.share_menu_title)));
+                    return true;
+                } else if (id == ID_COPY) {
+                    String url = "https://www.youtube.com/watch?v=" + video.id;
+                    android.content.ClipboardManager cm = (android.content.ClipboardManager) context.getSystemService(Context.CLIPBOARD_SERVICE);
+                    if (cm != null) {
+                        cm.setPrimaryClip(android.content.ClipData.newPlainText("ORCA", url));
+                        android.widget.Toast.makeText(context, R.string.link_copied, android.widget.Toast.LENGTH_SHORT).show();
+                    }
+                    return true;
+                }
+                return false;
+            }
+        });
+        menu.show();
+    }
+
     /**
      * Builds the secondary text of a row: channel name, view count and publish date.
      * Views and date are shown independently whenever either is available.
@@ -156,7 +221,8 @@ public class VideoAdapter extends ArrayAdapter<VideoInfo> implements ChannelIcon
 
         if (isFullLayout) {
             String views = video.views > 0 ? context.getString(R.string.views, Utils.formatNumber(context, video.views)) : null;
-            return join(" · ", video.channel, views, ago);
+            String firstLine = join(" · ", video.channel, views);
+            return ago != null && ago.length() > 0 ? join("\n", firstLine, ago) : firstLine;
         }
 
         return video.channel;
@@ -237,6 +303,7 @@ public class VideoAdapter extends ArrayAdapter<VideoInfo> implements ChannelIcon
         TextView duration;
         ImageView videoThumb;
         ImageView channelThumb;
+        View moreButton;
         VideoInfo video;
         boolean imagesLoaded;
     }

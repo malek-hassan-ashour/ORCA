@@ -2,6 +2,13 @@
 
 All notable changes to **ORCA** are documented in this file.
 
+## [1.2.0] - 2026-12-24
+
+### Changed
+- Bumped version identity to `v1.2.0` (`versionCode 5`, `versionName "1.2.0"`) across `app/build.gradle`, localized app strings (`values`, `values-ar`, `values-es`, `values-ru`, `values-zh-rCN`, `values-zh-rTW`), and project documentation.
+- Updated bundled default backend server pools (`res/raw/default_instances.json`, `instances.json`) with verified Invidious and Piped HTTPS endpoints, v1-to-v2 upgrade migration, safer thread-safe failover with HQ-to-360p fallback, improved Invidious/Piped muxed stream selection, and in-app **Test Servers** / **Reset Defaults** controls in Settings.
+- Added fallback feed URL handling in `Config` / `InstancesUpdater` (`FALLBACK_INSTANCES_UPDATE_URL`).
+
 ## [1.1.1] - 2026-12-24
 
 ### Added

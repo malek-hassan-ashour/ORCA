@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Reusable ORCA Playlist Card matching reference design -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/playlist_card_root"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/bg_orca_card"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:padding="12dp">
+
+    <FrameLayout
+        android:layout_width="@dimen/orca_thumb_playlist_w"
+        android:layout_height="wrap_content"
+        android:background="@drawable/bg_orca_card"
+        android:clipToOutline="true">
+
+        <io.github.gohoski.orca.ui.AspectRatioImageView
+            android:id="@+id/playlist_thumbnail"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:contentDescription="@null"
+            android:scaleType="centerCrop"
+            tools:src="@color/orca_card" />
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom|end"
+            android:layout_margin="6dp"
+            android:background="@drawable/bg_duration_badge"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="6dp"
+            android:paddingTop="3dp"
+            android:paddingEnd="6dp"
+            android:paddingBottom="3dp">
+
+            <ImageView
+                android:layout_width="12dp"
+                android:layout_height="12dp"
+                android:layout_marginEnd="4dp"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_orca_playlist_count"
+                android:tint="@color/orca_text_primary" />
+
+            <TextView
+                android:id="@+id/playlist_count_badge"
+                style="@style/OrcaText.Metadata"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="@color/orca_text_primary"
+                android:textStyle="bold"
+                tools:text="24" />
+        </LinearLayout>
+    </FrameLayout>
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="14dp"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/playlist_title"
+            style="@style/OrcaText.Title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="2"
+            android:textSize="15sp"
+            tools:text="My Playlist" />
+
+        <TextView
+            android:id="@+id/playlist_meta"
+            style="@style/OrcaText.Caption"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            tools:text="24 videos" />
+    </LinearLayout>
+
+    <ImageButton
+        android:id="@+id/playlist_more"
+        style="@style/OrcaButton.Icon"
+        android:contentDescription="@string/video_more_options"
+        android:src="@drawable/ic_orca_more"
+        android:tint="@color/orca_text_primary" />
+</LinearLayout>

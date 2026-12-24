@@ -36,6 +36,7 @@ import android.widget.BaseAdapter;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.MediaController;
@@ -169,6 +170,9 @@ public class VideoActivity extends Activity {
     private Button subscribeButton;
     private Button speedButton;
     private TextView timeTextView;
+    private android.widget.SeekBar playerSeekBar;
+    private ImageButton playerPlayPauseButton;
+    private boolean userSeeking = false;
     private int currentRating = 0;
     private int displayedLikes = 0;
     private boolean ratingTaskRunning = false;
@@ -878,13 +882,32 @@ public class VideoActivity extends Activity {
         if (timeTextView == null) {
             timeTextView = (TextView) findViewById(R.id.tv_player_time);
         }
-        if (timeTextView == null) return;
-        String elapsed = Utils.formatDuration(Math.max(0, posMs / 1000));
-        if (durMs > 0) {
-            String total = Utils.formatDuration(Math.max(0, durMs / 1000));
-            timeTextView.setText(elapsed + " / " + total);
-        } else {
-            timeTextView.setText(elapsed);
+        if (timeTextView != null) {
+            String elapsed = Utils.formatDuration(Math.max(0, posMs / 1000));
+            if (durMs > 0) {
+                String total = Utils.formatDuration(Math.max(0, durMs / 1000));
+                timeTextView.setText(elapsed + " / " + total);
+            } else {
+                timeTextView.setText(elapsed);
+            }
+        }
+        if (playerSeekBar == null) {
+            playerSeekBar = (android.widget.SeekBar) findViewById(R.id.player_seekbar);
+        }
+        if (playerSeekBar != null && !userSeeking && durMs > 0) {
+            int progress = (int) ((Math.max(0L, (long) posMs) * 1000L) / (long) durMs);
+            if (progress > 1000) progress = 1000;
+            playerSeekBar.setProgress(progress);
+        }
+        if (playerPlayPauseButton == null) {
+            playerPlayPauseButton = (ImageButton) findViewById(R.id.btn_player_play_pause);
+        }
+        if (playerPlayPauseButton != null && videoView != null) {
+            try {
+                boolean playing = videoPrepared && videoView.isPlaying();
+                playerPlayPauseButton.setImageResource(playing ? R.drawable.ic_orca_pause : R.drawable.ic_orca_play);
+                playerPlayPauseButton.setContentDescription(getString(playing ? R.string.player_pause : R.string.play_action));
+            } catch (Exception ignored) {}
         }
     }
 
@@ -1954,6 +1977,96 @@ public class VideoActivity extends Activity {
         }
         speedButton = (Button) findViewById(R.id.btn_video_speed);
         timeTextView = (TextView) findViewById(R.id.tv_player_time);
+        playerSeekBar = (android.widget.SeekBar) findViewById(R.id.player_seekbar);
+        playerPlayPauseButton = (ImageButton) findViewById(R.id.btn_player_play_pause);
+        if (playerSeekBar != null) {
+            playerSeekBar.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+                @Override
+                public void onProgressChanged(android.widget.SeekBar seekBar, int progress, boolean fromUser) {
+                    if (fromUser && videoView != null && videoPrepared) {
+                        try {
+                            int dur = videoView.getDuration();
+                            if (dur > 0) {
+                                int target = (int) (((long) progress * (long) dur) / 1000L);
+                                if (timeTextView != null) {
+                                    timeTextView.setText(Utils.formatDuration(target / 1000) + " / " + Utils.formatDuration(dur / 1000));
+                                }
+                            }
+                        } catch (Exception ignored) {}
+                    }
+                }
+
+                @Override
+                public void onStartTrackingTouch(android.widget.SeekBar seekBar) {
+                    userSeeking = true;
+                }
+
+                @Override
+                public void onStopTrackingTouch(android.widget.SeekBar seekBar) {
+                    userSeeking = false;
+                    if (videoView != null && videoPrepared) {
+                        try {
+                            int dur = videoView.getDuration();
+                            if (dur > 0) {
+                                int target = (int) (((long) seekBar.getProgress() * (long) dur) / 1000L);
+                                videoPosition = target;
+                                videoView.seekTo(target);
+                                updateTimeReadout(target, dur);
+                            }
+                        } catch (Exception ignored) {}
+                    }
+                }
+            });
+        }
+        if (playerPlayPauseButton != null) {
+            playerPlayPauseButton.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View view) {
+                    if (videoView == null || !videoPrepared) return;
+                    try {
+                        if (videoView.isPlaying()) {
+                            videoPosition = videoView.getCurrentPosition();
+                            videoView.pause();
+                        } else {
+                            videoView.start();
+                        }
+                        updateTimeReadout(Math.max(0, videoView.getCurrentPosition()), Math.max(0, videoView.getDuration()));
+                    } catch (Exception ignored) {}
+                }
+            });
+        }
+        View rewindBtn = findViewById(R.id.btn_player_rewind_10);
+        if (rewindBtn != null) {
+            rewindBtn.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View view) {
+                    if (videoView == null || !videoPrepared) return;
+                    try {
+                        int target = Math.max(0, videoView.getCurrentPosition() - 10000);
+                        videoPosition = target;
+                        videoView.seekTo(target);
+                        updateTimeReadout(target, Math.max(0, videoView.getDuration()));
+                    } catch (Exception ignored) {}
+                }
+            });
+        }
+        View forwardBtn = findViewById(R.id.btn_player_forward_10);
+        if (forwardBtn != null) {
+            forwardBtn.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View view) {
+                    if (videoView == null || !videoPrepared) return;
+                    try {
+                        int dur = Math.max(0, videoView.getDuration());
+                        int target = videoView.getCurrentPosition() + 10000;
+                        if (dur > 0 && target > dur) target = dur;
+                        videoPosition = target;
+                        videoView.seekTo(target);
+                        updateTimeReadout(target, dur);
+                    } catch (Exception ignored) {}
+                }
+            });
+        }
         if (speedButton != null) {
             speedButton.setText(PlaybackSpeed.formatLabel(playbackSpeed));
             speedButton.setOnClickListener(new View.OnClickListener() {

@@ -5,7 +5,7 @@ Copyright © 2026 Malek Hassan Ashour. Licensed under GPL-3.0-only.
 Developer: Malek Hassan Ashour
 Application ID: com.malekhassan.orca
 Java Namespace: io.github.gohoski.orca
-Version: v1.1.0 (versionCode 3)
+Version: v1.2.0 (versionCode 5)
 License: GNU General Public License v3.0 (GPL-3.0-only)
 Target Android: Android 7.0 – Android 17 (minSdk 24, compileSdk/targetSdk 36)
 

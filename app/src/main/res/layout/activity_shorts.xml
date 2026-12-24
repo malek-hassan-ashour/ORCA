@@ -112,7 +112,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_gravity="top"
-            android:background="#66050505"
+            android:background="@color/orca_overlay_bar"
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:paddingStart="6dp"
@@ -367,7 +367,8 @@
                     android:id="@+id/shorts_channel_avatar"
                     android:layout_width="36dp"
                     android:layout_height="36dp"
-                    android:background="@color/orca_card"
+                    android:background="@drawable/bg_avatar_circle"
+                    android:clipToOutline="true"
                     android:contentDescription="@null"
                     android:scaleType="centerCrop" />
 
@@ -433,7 +434,7 @@
             android:layout_gravity="bottom"
             android:max="1000"
             android:progress="0"
-            android:progressBackgroundTint="#33FFFFFF"
+            android:progressBackgroundTint="@color/orca_progress_track_overlay"
             android:progressTint="@color/orca_text_primary" />
     </FrameLayout>
 </FrameLayout>
