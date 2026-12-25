@@ -331,7 +331,10 @@ public class VideoActivity extends Activity {
         if (uri == null) {
             videoId = intent.getStringExtra("ID");
         } else {
-            videoId = uri.getHost().contains("youtube.com") ? uri.getQueryParameter("v") : uri.getLastPathSegment();
+            String host = uri.getHost();
+            videoId = (host != null && host.contains("youtube.com"))
+                    ? uri.getQueryParameter("v")
+                    : uri.getLastPathSegment();
         }
 
         relatedAdapter = new VideoAdapter(this, R.layout.item_video, relatedVideos);
@@ -803,6 +806,15 @@ public class VideoActivity extends Activity {
 
     private void hideSystemUI() {
         try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                android.view.WindowInsetsController controller = getWindow().getInsetsController();
+                if (controller != null) {
+                    controller.setSystemBarsBehavior(
+                            android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                    controller.hide(android.view.WindowInsets.Type.systemBars());
+                    return;
+                }
+            }
             View decorView = getWindow().getDecorView();
             if (OrcaApp.SDK >= 14) {
                 int flags = 1 | 4; // SYSTEM_UI_FLAG_LOW_PROFILE | SYSTEM_UI_FLAG_FULLSCREEN
@@ -810,7 +822,7 @@ public class VideoActivity extends Activity {
                     flags |= 2; // SYSTEM_UI_FLAG_HIDE_NAVIGATION
                 }
                 if (OrcaApp.SDK >= 19) {
-                    flags |= 4096; // SYSTEM_UI_FLAG_IMMERSIVE_STICKY (Better than standard IMMERSIVE)
+                    flags |= 4096; // SYSTEM_UI_FLAG_IMMERSIVE_STICKY
                 }
                 decorView.getClass().getMethod("setSystemUiVisibility", int.class).invoke(decorView, flags);
             } else if (OrcaApp.SDK >= 11) {
@@ -821,11 +833,36 @@ public class VideoActivity extends Activity {
 
     private void showSystemUI() {
         try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                android.view.WindowInsetsController controller = getWindow().getInsetsController();
+                if (controller != null) {
+                    controller.show(android.view.WindowInsets.Type.systemBars());
+                    return;
+                }
+            }
             View decorView = getWindow().getDecorView();
             if (OrcaApp.SDK >= 11) {
                 decorView.getClass().getMethod("setSystemUiVisibility", int.class).invoke(decorView, 0);
             }
         } catch (Exception ignored) {}
+    }
+
+    private void ensurePortraitVideoFrameHeight() {
+        if (isFullscreenMode || videoFrame == null) return;
+        videoFrame.post(new Runnable() {
+            @Override
+            public void run() {
+                if (isFinishing() || isFullscreenMode || videoFrame == null) return;
+                int w = videoFrame.getWidth();
+                if (w > 0 && videoFrame.getHeight() < w / 3) {
+                    ViewGroup.LayoutParams lp = videoFrame.getLayoutParams();
+                    if (lp != null) {
+                        lp.height = (w * 9) / 16;
+                        videoFrame.setLayoutParams(lp);
+                    }
+                }
+            }
+        });
     }
 
     private void hideDummyTab() {
@@ -2142,13 +2179,17 @@ public class VideoActivity extends Activity {
             orcaPlayerView.setLayoutParams(videoParams);
             orcaPlayerView.requestLayout();
         }
-        videoView.setLayoutParams(videoParams);
-        ((AspectRatioVideoView) videoView).setFullscreen(true);
+        if (videoView != null) {
+            videoView.setLayoutParams(videoParams);
+            if (videoView instanceof AspectRatioVideoView) {
+                ((AspectRatioVideoView) videoView).setFullscreen(true);
+            }
+        }
 
         // Fix for the Action Bar Gap & SurfaceView bug.
         // Wait ~300ms for the Action Bar hide animation to finish, then force the layout to snap to the new bounds.
-        if (OrcaApp.SDK >= 11) {
-            videoView.postDelayed(new Runnable() {
+        if (OrcaApp.SDK >= 11 && videoFrame != null) {
+            videoFrame.postDelayed(new Runnable() {
                 @Override
                 public void run() {
                     if (videoLayout != null) {
@@ -2163,9 +2204,13 @@ public class VideoActivity extends Activity {
                         orcaPlayerView.requestLayout();
                         orcaPlayerView.invalidate();
                     }
-                    videoView.requestLayout();
-                    videoView.invalidate();
-                    ((AspectRatioVideoView) videoView).forceLayoutUpdate();
+                    if (videoView != null) {
+                        videoView.requestLayout();
+                        videoView.invalidate();
+                        if (videoView instanceof AspectRatioVideoView) {
+                            ((AspectRatioVideoView) videoView).forceLayoutUpdate();
+                        }
+                    }
                 }
             }, 300);
         }
@@ -2192,7 +2237,12 @@ public class VideoActivity extends Activity {
         }
         FrameLayout.LayoutParams videoParams = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.FILL_PARENT, ViewGroup.LayoutParams.FILL_PARENT);
         videoParams.gravity = android.view.Gravity.CENTER;
-        videoView.setLayoutParams(videoParams);
+        if (orcaPlayerView != null) {
+            orcaPlayerView.setLayoutParams(videoParams);
+        }
+        if (videoView != null) {
+            videoView.setLayoutParams(videoParams);
+        }
         Runnable updateLayout = new Runnable() {
             @Override
             public void run() {
@@ -2200,24 +2250,37 @@ public class VideoActivity extends Activity {
                     videoLayout.requestLayout();
                     videoLayout.invalidate();
                 }
-                videoView.requestLayout();
-                videoView.invalidate();
-                ((AspectRatioVideoView) videoView).forceLayoutUpdate();
+                if (orcaPlayerView != null) {
+                    orcaPlayerView.requestLayout();
+                    orcaPlayerView.invalidate();
+                }
+                if (videoView != null) {
+                    videoView.requestLayout();
+                    videoView.invalidate();
+                    if (videoView instanceof AspectRatioVideoView) {
+                        ((AspectRatioVideoView) videoView).forceLayoutUpdate();
+                    }
+                }
+                ensurePortraitVideoFrameHeight();
             }
         };
-        if (isOpencore) {
-            videoView.post(updateLayout);
-        } else {
-            // Force re-layout after Action Bar expands so bounds snap properly
-            videoView.postDelayed(updateLayout, 300);
-        }
-        ((AspectRatioVideoView) videoView).setFullscreen(false);
-        videoView.postDelayed(new Runnable() {
-            @Override
-            public void run() {
-                if (!isActivityStopped) setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+        if (videoFrame != null) {
+            if (isOpencore) {
+                videoFrame.post(updateLayout);
+            } else {
+                // Force re-layout after Action Bar expands so bounds snap properly
+                videoFrame.postDelayed(updateLayout, 300);
             }
-        }, 3000);
+            videoFrame.postDelayed(new Runnable() {
+                @Override
+                public void run() {
+                    if (!isActivityStopped) setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+                }
+            }, 3000);
+        }
+        if (videoView instanceof AspectRatioVideoView) {
+            ((AspectRatioVideoView) videoView).setFullscreen(false);
+        }
     }
 
     private void setupViewReferences() {
@@ -2249,6 +2312,42 @@ public class VideoActivity extends Activity {
         overlayResizeBtn = (Button) findViewById(R.id.btn_overlay_resize);
 
         setupOverlayListeners();
+        applyEdgeToEdgeInsets();
+    }
+
+    private void applyEdgeToEdgeInsets() {
+        final View topBar = findViewById(R.id.orca_overlay_top_bar);
+        final View bottomBar = findViewById(R.id.orca_overlay_bottom_bar);
+        if (overlayRoot == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return;
+        final int topBaseStart = topBar != null ? topBar.getPaddingStart() : 0;
+        final int topBaseTop = topBar != null ? topBar.getPaddingTop() : 0;
+        final int topBaseEnd = topBar != null ? topBar.getPaddingEnd() : 0;
+        final int topBaseBottom = topBar != null ? topBar.getPaddingBottom() : 0;
+        final int botBaseStart = bottomBar != null ? bottomBar.getPaddingStart() : 0;
+        final int botBaseTop = bottomBar != null ? bottomBar.getPaddingTop() : 0;
+        final int botBaseEnd = bottomBar != null ? bottomBar.getPaddingEnd() : 0;
+        final int botBaseBottom = bottomBar != null ? bottomBar.getPaddingBottom() : 0;
+        overlayRoot.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+            @Override
+            public android.view.WindowInsets onApplyWindowInsets(View v, android.view.WindowInsets insets) {
+                android.graphics.Insets safe = insets.getInsets(
+                        android.view.WindowInsets.Type.systemBars()
+                                | android.view.WindowInsets.Type.displayCutout());
+                if (topBar != null) {
+                    int padTop = isFullscreenMode ? Math.max(topBaseTop, safe.top) : topBaseTop;
+                    int padStart = isFullscreenMode ? Math.max(topBaseStart, safe.left) : topBaseStart;
+                    int padEnd = isFullscreenMode ? Math.max(topBaseEnd, safe.right) : topBaseEnd;
+                    topBar.setPaddingRelative(padStart, padTop, padEnd, topBaseBottom);
+                }
+                if (bottomBar != null) {
+                    int padBottom = isFullscreenMode ? Math.max(botBaseBottom, safe.bottom) : botBaseBottom;
+                    int padStart = isFullscreenMode ? Math.max(botBaseStart, safe.left) : botBaseStart;
+                    int padEnd = isFullscreenMode ? Math.max(botBaseEnd, safe.right) : botBaseEnd;
+                    bottomBar.setPaddingRelative(padStart, botBaseTop, padEnd, padBottom);
+                }
+                return insets;
+            }
+        });
     }
 
     private void setupOverlayListeners() {
@@ -3020,6 +3119,9 @@ public class VideoActivity extends Activity {
         videoTimeoutRunnable = new Runnable() {
             @Override
             public void run() {
+                if (isFinishing() || (internalPlayer != null && (internalPlayer.isPlaying() || internalPlayer.isReady()))) {
+                    return;
+                }
                 final boolean isOffline = !Utils.hasConnection(context);
                 Object instanceToRemove = isUsingMetadataUrl ? api : videoStream;
                 if (instanceToRemove != null && !isOffline)
@@ -3179,6 +3281,7 @@ public class VideoActivity extends Activity {
         internalPlayer.setSpeed(playbackSpeed);
         internalPlayer.setResizeMode(resizeMode);
         internalPlayer.load(source, Math.max(0L, videoPosition), true);
+        ensurePortraitVideoFrameHeight();
         setupVideoTimeout();
     }
 
@@ -3912,7 +4015,12 @@ public class VideoActivity extends Activity {
     private void registerNoisyReceiver() {
         if (noisyReceiverRegistered) return;
         try {
-            registerReceiver(becomingNoisyReceiver, new IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY));
+            IntentFilter filter = new IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY);
+            if (Build.VERSION.SDK_INT >= 33) {
+                registerReceiver(becomingNoisyReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+            } else {
+                registerReceiver(becomingNoisyReceiver, filter);
+            }
             noisyReceiverRegistered = true;
         } catch (Exception ignored) {}
     }

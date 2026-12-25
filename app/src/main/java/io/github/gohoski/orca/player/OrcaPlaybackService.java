@@ -223,7 +223,15 @@ public class OrcaPlaybackService extends Service {
             } else {
                 mediaPlayer.setAudioStreamType(AudioManager.STREAM_MUSIC);
             }
-            mediaPlayer.setDataSource(this, Uri.parse(streamUrl));
+            Uri parsedUri = Uri.parse(streamUrl);
+            String scheme = parsedUri.getScheme();
+            if ("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme)) {
+                java.util.Map<String, String> headers = new java.util.HashMap<String, String>();
+                headers.put("User-Agent", io.github.gohoski.orca.http.HttpClient.USER_AGENT);
+                mediaPlayer.setDataSource(this, parsedUri, headers);
+            } else {
+                mediaPlayer.setDataSource(this, parsedUri);
+            }
             mediaPlayer.setOnPreparedListener(new MediaPlayer.OnPreparedListener() {
                 @Override
                 public void onPrepared(MediaPlayer mp) {
@@ -474,10 +482,14 @@ public class OrcaPlaybackService extends Service {
 
     private void startForegroundWithNotification(boolean playing) {
         Notification notification = buildNotification(playing);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
-        } else {
-            startForeground(NOTIFICATION_ID, notification);
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
+            } else {
+                startForeground(NOTIFICATION_ID, notification);
+            }
+        } catch (Exception ignored) {
+            stopSelf();
         }
     }
 
@@ -491,7 +503,12 @@ public class OrcaPlaybackService extends Service {
     private void registerNoisyReceiver() {
         if (noisyReceiverRegistered) return;
         try {
-            registerReceiver(becomingNoisyReceiver, new IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY));
+            IntentFilter filter = new IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY);
+            if (Build.VERSION.SDK_INT >= 33) {
+                registerReceiver(becomingNoisyReceiver, filter, android.content.Context.RECEIVER_NOT_EXPORTED);
+            } else {
+                registerReceiver(becomingNoisyReceiver, filter);
+            }
             noisyReceiverRegistered = true;
         } catch (Exception ignored) {}
     }
@@ -509,7 +526,7 @@ public class OrcaPlaybackService extends Service {
         running = false;
         releasePlayer();
         abandonAudioFocus();
-        stopForeground(true);
+        stopForeground(STOP_FOREGROUND_REMOVE);
         stopSelf();
     }
 

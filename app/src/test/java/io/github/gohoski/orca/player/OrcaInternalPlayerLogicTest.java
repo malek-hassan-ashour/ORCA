@@ -141,6 +141,46 @@ public class OrcaInternalPlayerLogicTest {
                 PlaybackErrorMapper.classify(PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT, 0, "timeout");
         assertEquals(PlaybackErrorMapper.Category.NETWORK, network.category);
         assertTrue(network.shouldRefreshSource);
+
+        PlaybackErrorMapper.MappedError decodingFailed =
+                PlaybackErrorMapper.classify(PlaybackException.ERROR_CODE_DECODING_FAILED, 0, "");
+        assertEquals(PlaybackErrorMapper.Category.UNSUPPORTED_FORMAT, decodingFailed.category);
+        assertTrue(decodingFailed.recoverable);
+        assertTrue(PlaybackErrorMapper.isCodecOrDecoderError(PlaybackException.ERROR_CODE_DECODING_FAILED));
+        assertTrue(PlaybackErrorMapper.isCodecOrDecoderError(PlaybackException.ERROR_CODE_DECODER_INIT_FAILED));
+
+        PlaybackErrorMapper.MappedError malformedContainer =
+                PlaybackErrorMapper.classify(PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED, 0, "");
+        assertEquals(PlaybackErrorMapper.Category.UNSUPPORTED_FORMAT, malformedContainer.category);
+        assertTrue(PlaybackErrorMapper.shouldRetryWithoutMime(PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED));
+        assertTrue(PlaybackErrorMapper.shouldRetryWithoutMime(PlaybackException.ERROR_CODE_PARSING_MANIFEST_UNSUPPORTED));
+        assertFalse(PlaybackErrorMapper.shouldRetryWithoutMime(PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT));
+
+        PlaybackErrorMapper.MappedError missingFile =
+                PlaybackErrorMapper.classify(PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND, 0, "");
+        assertEquals(PlaybackErrorMapper.Category.NOT_FOUND, missingFile.category);
+        assertFalse(missingFile.shouldRefreshSource);
+    }
+
+    @Test
+    public void internalPlayer_autoSniffsProgressiveMimeTypesAndIsolatesHeaders() {
+        assertNull(OrcaInternalPlayer.resolveMediaItemMimeType(PlaybackSource.MIME_MP4, true));
+        assertNull(OrcaInternalPlayer.resolveMediaItemMimeType(PlaybackSource.MIME_WEBM, true));
+        assertEquals("application/x-mpegURL", OrcaInternalPlayer.resolveMediaItemMimeType(PlaybackSource.MIME_HLS, true));
+        assertEquals("application/dash+xml", OrcaInternalPlayer.resolveMediaItemMimeType(PlaybackSource.MIME_DASH, true));
+        assertNull(OrcaInternalPlayer.resolveMediaItemMimeType(PlaybackSource.MIME_HLS, false));
+
+        Map<String, String> empty = Collections.emptyMap();
+        Map<String, String> refererA = Collections.singletonMap("Referer", "https://a.example.org/");
+        Map<String, String> refererB = Collections.singletonMap("Referer", "https://b.example.org/");
+
+        assertTrue(OrcaInternalPlayer.shouldRebuildPlayer(false, empty, empty, false, false));
+        assertFalse(OrcaInternalPlayer.shouldRebuildPlayer(true, empty, empty, false, false));
+        assertFalse(OrcaInternalPlayer.shouldRebuildPlayer(true, refererA, refererA, false, false));
+        // Must rebuild when switching from custom headers back to empty headers (prevents stale header leak!).
+        assertTrue(OrcaInternalPlayer.shouldRebuildPlayer(true, refererA, empty, false, false));
+        assertTrue(OrcaInternalPlayer.shouldRebuildPlayer(true, refererA, refererB, false, false));
+        assertTrue(OrcaInternalPlayer.shouldRebuildPlayer(true, empty, empty, false, true));
     }
 
     @Test

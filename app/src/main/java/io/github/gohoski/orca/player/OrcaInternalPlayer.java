@@ -6,6 +6,7 @@
 package io.github.gohoski.orca.player;
 
 import android.content.Context;
+import android.graphics.Color;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
@@ -25,10 +26,13 @@ import androidx.media3.common.util.UnstableApi;
 import androidx.media3.datasource.DefaultDataSource;
 import androidx.media3.datasource.DefaultHttpDataSource;
 import androidx.media3.exoplayer.DefaultLoadControl;
+import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.ui.PlayerView;
 
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -37,8 +41,9 @@ import io.github.gohoski.orca.http.HttpClient;
 /**
  * Reusable internal video player built on AndroidX Media3 ExoPlayer.
  * Supports Progressive (MP4/WebM), HLS (.m3u8), MPEG-DASH (.mpd), and local URIs,
- * with safe HTTP header forwarding, conservative memory buffering, real track selection,
- * accurate non-buffering watch-time tracking, and strict lifecycle cleanup.
+ * with safe HTTP header isolation, hardware decoder fallback and synchronous codec
+ * fallback for Samsung/Android 16 compatibility, auto-sniffed progressive containers,
+ * real track selection, non-buffering watch-time tracking, and strict lifecycle cleanup.
  */
 @UnstableApi
 public class OrcaInternalPlayer {
@@ -66,12 +71,17 @@ public class OrcaInternalPlayer {
     private ExoPlayer exoPlayer;
     private PlayerView attachedView;
     private PlaybackSource currentSource;
+    private Map<String, String> currentHeaders = Collections.emptyMap();
     private PlaybackResizeMode resizeMode = PlaybackResizeMode.FIT;
     private float currentSpeed = PlaybackSpeed.DEFAULT_SPEED;
     private float currentVolume = 1.0f;
     private float lastNonZeroVolume = 1.0f;
+    private int repeatMode = Player.REPEAT_MODE_OFF;
     private boolean released = false;
     private boolean buffering = false;
+    private boolean usingSyncCodecFallback = false;
+    private boolean retriedWithoutMime = false;
+    private boolean retriedWithSyncCodecs = false;
 
     private final Runnable progressRunnable = new Runnable() {
         @Override
@@ -153,9 +163,40 @@ public class OrcaInternalPlayer {
             buffering = false;
             watchTimeTracker.updatePlayingState(false, SystemClock.elapsedRealtime());
             stopProgressUpdates();
+
+            int errorCode = error != null ? error.errorCode : PlaybackException.ERROR_CODE_UNSPECIFIED;
+            long resumePos = safePositionMs();
+            boolean resumePlay = exoPlayer == null || exoPlayer.getPlayWhenReady();
+
+            // Retry once without an explicit manifest MIME if a URL/Content-Type hint misled ExoPlayer.
+            if (currentSource != null && !retriedWithoutMime
+                    && resolveMediaItemMimeType(currentSource.mimeType, true) != null
+                    && PlaybackErrorMapper.shouldRetryWithoutMime(errorCode)) {
+                retriedWithoutMime = true;
+                Log.w(TAG, "Retrying without forced MIME after code=" + errorCode
+                        + " source=" + currentSource.toSafeDebugString());
+                loadInternal(currentSource, resumePos, resumePlay, false, usingSyncCodecFallback);
+                return;
+            }
+
+            // Retry once with synchronous MediaCodec queueing on vendor codec init/decode failures
+            // (seen on some Samsung Exynos/Snapdragon Android 16 builds).
+            if (currentSource != null && !retriedWithSyncCodecs
+                    && !usingSyncCodecFallback
+                    && PlaybackErrorMapper.isCodecOrDecoderError(errorCode)) {
+                retriedWithSyncCodecs = true;
+                usingSyncCodecFallback = true;
+                Log.w(TAG, "Retrying with synchronous MediaCodec fallback after code=" + errorCode
+                        + " source=" + currentSource.toSafeDebugString());
+                loadInternal(currentSource, resumePos, resumePlay, !retriedWithoutMime, true);
+                return;
+            }
+
             PlaybackErrorMapper.MappedError mapped = PlaybackErrorMapper.fromException(error);
-            Log.w(TAG, "Playback error: category=" + mapped.category
+            Log.w(TAG, "Playback error: code=" + mapped.errorCode
+                    + " category=" + mapped.category
                     + " http=" + mapped.httpStatusCode
+                    + " syncFallback=" + usingSyncCodecFallback
                     + " source=" + (currentSource != null ? currentSource.toSafeDebugString() : "none"));
             if (listener != null) {
                 listener.onError(mapped);
@@ -172,6 +213,7 @@ public class OrcaInternalPlayer {
         this.attachedView = playerView;
         if (playerView != null) {
             playerView.setUseController(false);
+            playerView.setShutterBackgroundColor(Color.BLACK);
             playerView.setResizeMode(resizeMode.toMedia3ResizeMode());
             if (exoPlayer != null) {
                 playerView.setPlayer(exoPlayer);
@@ -206,17 +248,38 @@ public class OrcaInternalPlayer {
         currentSource = source;
         if (!sameSource) {
             watchTimeTracker.reset();
+            retriedWithoutMime = false;
+            retriedWithSyncCodecs = false;
         }
-        rebuildPlayerForHeaders(source.headers);
+        loadInternal(source, startPositionMs, autoPlay, true, usingSyncCodecFallback);
+    }
 
-        MediaItem mediaItem = buildMediaItem(source);
+    private void loadInternal(
+            PlaybackSource source,
+            long startPositionMs,
+            boolean autoPlay,
+            boolean allowExplicitMime,
+            boolean forceSyncCodecs) {
+        Map<String, String> targetHeaders = source.headers != null
+                ? source.headers
+                : Collections.<String, String>emptyMap();
+        rebuildPlayerIfNeeded(targetHeaders, forceSyncCodecs);
+
+        // Stop previous media before swapping to prevent Media3 timeline/codec races during rapid switches.
+        if (exoPlayer.getMediaItemCount() > 0) {
+            exoPlayer.stop();
+        }
+        MediaItem mediaItem = buildMediaItem(source, allowExplicitMime);
+        exoPlayer.setRepeatMode(repeatMode);
         exoPlayer.setMediaItem(mediaItem, Math.max(0L, startPositionMs));
         exoPlayer.setPlaybackParameters(new PlaybackParameters(currentSpeed));
         exoPlayer.setVolume(currentVolume);
         exoPlayer.setPlayWhenReady(autoPlay);
         exoPlayer.prepare();
         scheduleProgressUpdates();
-        Log.d(TAG, "Loading " + source.toSafeDebugString());
+        Log.d(TAG, "Loading " + source.toSafeDebugString()
+                + " allowExplicitMime=" + allowExplicitMime
+                + " syncCodecs=" + forceSyncCodecs);
     }
 
     public void switchSourceKeepingPosition(PlaybackSource newSource) {
@@ -225,9 +288,25 @@ public class OrcaInternalPlayer {
         load(newSource, pos, wasPlaying);
     }
 
-    private void rebuildPlayerForHeaders(Map<String, String> headers) {
-        if (exoPlayer != null && headers.isEmpty()) {
-            // Reuse existing ExoPlayer instance cleanly when no custom headers are required.
+    /**
+     * Determines whether the ExoPlayer instance must be recreated to guarantee HTTP header
+     * isolation (never leaking Referer/Cookie headers from a previous stream) or codec mode changes.
+     */
+    static boolean shouldRebuildPlayer(
+            boolean hasPlayer,
+            Map<String, String> previousHeaders,
+            Map<String, String> nextHeaders,
+            boolean previousSyncCodecs,
+            boolean nextSyncCodecs) {
+        if (!hasPlayer) return true;
+        if (previousSyncCodecs != nextSyncCodecs) return true;
+        Map<String, String> prev = previousHeaders != null ? previousHeaders : Collections.<String, String>emptyMap();
+        Map<String, String> next = nextHeaders != null ? nextHeaders : Collections.<String, String>emptyMap();
+        return !prev.equals(next);
+    }
+
+    private void rebuildPlayerIfNeeded(Map<String, String> headers, boolean forceSyncCodecs) {
+        if (!shouldRebuildPlayer(exoPlayer != null, currentHeaders, headers, usingSyncCodecFallback, forceSyncCodecs)) {
             if (attachedView != null && attachedView.getPlayer() != exoPlayer) {
                 attachedView.setPlayer(exoPlayer);
             }
@@ -243,9 +322,21 @@ public class OrcaInternalPlayer {
         if (!headers.isEmpty()) {
             httpFactory.setDefaultRequestProperties(headers);
         }
+        currentHeaders = headers.isEmpty()
+                ? Collections.<String, String>emptyMap()
+                : Collections.unmodifiableMap(new LinkedHashMap<String, String>(headers));
+        usingSyncCodecFallback = forceSyncCodecs;
 
         DefaultDataSource.Factory dataSourceFactory = new DefaultDataSource.Factory(appContext, httpFactory);
         DefaultMediaSourceFactory mediaSourceFactory = new DefaultMediaSourceFactory(dataSourceFactory);
+
+        // Enable decoder fallback so Samsung/Android 16 vendor decoder errors fall back cleanly.
+        DefaultRenderersFactory renderersFactory = new DefaultRenderersFactory(appContext)
+                .setEnableDecoderFallback(true)
+                .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_OFF);
+        if (forceSyncCodecs) {
+            renderersFactory.forceDisableMediaCodecAsynchronousQueueing();
+        }
 
         DefaultLoadControl loadControl = new DefaultLoadControl.Builder()
                 .setBufferDurationsMs(15000, 50000, 2000, 4000)
@@ -256,38 +347,50 @@ public class OrcaInternalPlayer {
                 .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
                 .build();
 
-        exoPlayer = new ExoPlayer.Builder(appContext)
+        exoPlayer = new ExoPlayer.Builder(appContext, renderersFactory)
                 .setMediaSourceFactory(mediaSourceFactory)
                 .setLoadControl(loadControl)
                 .setAudioAttributes(audioAttributes, true)
                 .setHandleAudioBecomingNoisy(true)
                 .build();
+        exoPlayer.setRepeatMode(repeatMode);
         exoPlayer.addListener(playerListener);
         if (attachedView != null) {
+            attachedView.setUseController(false);
+            attachedView.setShutterBackgroundColor(Color.BLACK);
             attachedView.setPlayer(exoPlayer);
             attachedView.setResizeMode(resizeMode.toMedia3ResizeMode());
         }
     }
 
-    private MediaItem buildMediaItem(PlaybackSource source) {
+    private MediaItem buildMediaItem(PlaybackSource source, boolean allowExplicitMime) {
         Uri uri = source.url.startsWith("/")
                 ? Uri.fromFile(new java.io.File(source.url))
                 : Uri.parse(source.url);
         MediaItem.Builder builder = new MediaItem.Builder().setUri(uri);
-        String mime = normalizeMimeType(source.mimeType);
+        String mime = resolveMediaItemMimeType(source.mimeType, allowExplicitMime);
         if (mime != null) {
             builder.setMimeType(mime);
         }
         return builder.build();
     }
 
-    private String normalizeMimeType(String mimeType) {
-        if (mimeType == null || mimeType.trim().length() == 0) return null;
-        if (PlaybackSource.MIME_HLS.equalsIgnoreCase(mimeType)) return MimeTypes.APPLICATION_M3U8;
-        if (PlaybackSource.MIME_DASH.equalsIgnoreCase(mimeType)) return MimeTypes.APPLICATION_MPD;
-        if (PlaybackSource.MIME_WEBM.equalsIgnoreCase(mimeType)) return MimeTypes.VIDEO_WEBM;
-        if (PlaybackSource.MIME_MP4.equalsIgnoreCase(mimeType)) return MimeTypes.VIDEO_MP4;
-        return mimeType;
+    /**
+     * Only sets explicit MediaItem MIME types for adaptive manifests (HLS/DASH).
+     * Progressive streams (MP4/WebM/unknown) are left unset so ExoPlayer auto-sniffs containers
+     * cleanly, preventing parsing failures on proxy URLs with misleading extensions or query hints.
+     */
+    static String resolveMediaItemMimeType(String mimeType, boolean allowExplicitMime) {
+        if (!allowExplicitMime || mimeType == null || mimeType.trim().length() == 0) {
+            return null;
+        }
+        if (PlaybackSource.MIME_HLS.equalsIgnoreCase(mimeType)) {
+            return MimeTypes.APPLICATION_M3U8;
+        }
+        if (PlaybackSource.MIME_DASH.equalsIgnoreCase(mimeType)) {
+            return MimeTypes.APPLICATION_MPD;
+        }
+        return null;
     }
 
     private boolean updateWatchTimeFromPlayer() {
@@ -348,6 +451,13 @@ public class OrcaInternalPlayer {
         if (exoPlayer != null) {
             exoPlayer.stop();
             exoPlayer.clearMediaItems();
+        }
+    }
+
+    public void setRepeatMode(int mode) {
+        this.repeatMode = mode;
+        if (exoPlayer != null) {
+            exoPlayer.setRepeatMode(mode);
         }
     }
 
@@ -485,10 +595,14 @@ public class OrcaInternalPlayer {
             exoPlayer.release();
             exoPlayer = null;
         }
+        currentHeaders = Collections.emptyMap();
     }
 
     public void release() {
         released = true;
+        usingSyncCodecFallback = false;
+        retriedWithoutMime = false;
+        retriedWithSyncCodecs = false;
         watchTimeTracker.updatePlayingState(false, SystemClock.elapsedRealtime());
         releasePlayerInstanceOnly();
         attachedView = null;

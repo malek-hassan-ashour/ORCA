@@ -32,6 +32,7 @@ public final class PlaybackErrorMapper {
         public final Category category;
         public final int messageResId;
         public final int httpStatusCode;
+        public final int errorCode;
         public final boolean shouldRefreshSource;
         public final boolean recoverable;
 
@@ -41,9 +42,20 @@ public final class PlaybackErrorMapper {
                 int httpStatusCode,
                 boolean shouldRefreshSource,
                 boolean recoverable) {
+            this(category, messageResId, httpStatusCode, 0, shouldRefreshSource, recoverable);
+        }
+
+        public MappedError(
+                Category category,
+                int messageResId,
+                int httpStatusCode,
+                int errorCode,
+                boolean shouldRefreshSource,
+                boolean recoverable) {
             this.category = category;
             this.messageResId = messageResId;
             this.httpStatusCode = httpStatusCode;
+            this.errorCode = errorCode;
             this.shouldRefreshSource = shouldRefreshSource;
             this.recoverable = recoverable;
         }
@@ -77,6 +89,27 @@ public final class PlaybackErrorMapper {
     }
 
     /**
+     * Returns true when a manifest or container parsing error may succeed by retrying
+     * without an explicit MediaItem MIME type so ExoPlayer can auto-sniff the stream.
+     */
+    public static boolean shouldRetryWithoutMime(int errorCode) {
+        return errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED
+                || errorCode == PlaybackException.ERROR_CODE_PARSING_MANIFEST_UNSUPPORTED
+                || errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED
+                || errorCode == PlaybackException.ERROR_CODE_PARSING_MANIFEST_MALFORMED;
+    }
+
+    /**
+     * Returns true when a failure came from codec/decoder initialization or runtime decoding,
+     * which can often recover on Samsung / Android 16 devices with synchronous queueing.
+     */
+    public static boolean isCodecOrDecoderError(int errorCode) {
+        return errorCode == PlaybackException.ERROR_CODE_DECODER_INIT_FAILED
+                || errorCode == PlaybackException.ERROR_CODE_DECODING_FAILED
+                || errorCode == PlaybackException.ERROR_CODE_DECODER_QUERY_FAILED;
+    }
+
+    /**
      * Pure classification method suitable for unit testing without Android framework dependencies.
      */
     public static MappedError classify(int errorCode, int httpStatusCode, String message) {
@@ -87,6 +120,7 @@ public final class PlaybackErrorMapper {
                     Category.EXPIRED_OR_FORBIDDEN,
                     R.string.player_err_expired,
                     httpStatusCode,
+                    errorCode,
                     true,
                     true);
         }
@@ -95,6 +129,7 @@ public final class PlaybackErrorMapper {
                     Category.NOT_FOUND,
                     R.string.player_err_not_found,
                     httpStatusCode,
+                    errorCode,
                     true,
                     true);
         }
@@ -103,8 +138,19 @@ public final class PlaybackErrorMapper {
                     Category.SERVER_ERROR,
                     R.string.player_err_server,
                     httpStatusCode,
+                    errorCode,
                     true,
                     true);
+        }
+
+        if (errorCode == PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND) {
+            return new MappedError(
+                    Category.NOT_FOUND,
+                    R.string.player_err_not_found,
+                    httpStatusCode,
+                    errorCode,
+                    false,
+                    false);
         }
 
         if (errorCode == PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED
@@ -115,20 +161,34 @@ public final class PlaybackErrorMapper {
                     Category.AUDIO_ERROR,
                     R.string.player_err_audio,
                     httpStatusCode,
+                    errorCode,
                     false,
+                    true);
+        }
+
+        if (errorCode == PlaybackException.ERROR_CODE_DECODING_FAILED
+                || errorCode == PlaybackException.ERROR_CODE_DECODER_INIT_FAILED
+                || errorCode == PlaybackException.ERROR_CODE_DECODER_QUERY_FAILED) {
+            return new MappedError(
+                    Category.UNSUPPORTED_FORMAT,
+                    R.string.unsupported_format,
+                    httpStatusCode,
+                    errorCode,
+                    true,
                     true);
         }
 
         if (errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED
                 || errorCode == PlaybackException.ERROR_CODE_PARSING_MANIFEST_UNSUPPORTED
-                || errorCode == PlaybackException.ERROR_CODE_DECODER_INIT_FAILED
-                || errorCode == PlaybackException.ERROR_CODE_DECODER_QUERY_FAILED
+                || errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED
+                || errorCode == PlaybackException.ERROR_CODE_PARSING_MANIFEST_MALFORMED
                 || errorCode == PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED
                 || errorCode == PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES) {
             return new MappedError(
                     Category.UNSUPPORTED_FORMAT,
                     R.string.unsupported_format,
                     httpStatusCode,
+                    errorCode,
                     false,
                     false);
         }
@@ -136,6 +196,7 @@ public final class PlaybackErrorMapper {
         if (errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED
                 || errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT
                 || errorCode == PlaybackException.ERROR_CODE_IO_CLEARTEXT_NOT_PERMITTED
+                || errorCode == PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE
                 || errorCode == PlaybackException.ERROR_CODE_IO_UNSPECIFIED
                 || lower.contains("timeout")
                 || lower.contains("network")
@@ -144,6 +205,7 @@ public final class PlaybackErrorMapper {
                     Category.NETWORK,
                     R.string.player_err_network,
                     httpStatusCode,
+                    errorCode,
                     true,
                     true);
         }
@@ -153,6 +215,7 @@ public final class PlaybackErrorMapper {
                     Category.EXPIRED_OR_FORBIDDEN,
                     R.string.player_err_expired,
                     httpStatusCode,
+                    errorCode,
                     true,
                     true);
         }
@@ -161,6 +224,7 @@ public final class PlaybackErrorMapper {
                 Category.UNKNOWN,
                 R.string.player_err_generic,
                 httpStatusCode,
+                errorCode,
                 false,
                 true);
     }

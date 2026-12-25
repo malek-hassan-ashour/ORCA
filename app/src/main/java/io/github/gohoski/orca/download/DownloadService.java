@@ -248,7 +248,7 @@ public class DownloadService extends Service {
                 notifyUiChanged(this, id);
             }
             if (!processingQueue) {
-                stopForeground(true);
+                stopForeground(STOP_FOREGROUND_REMOVE);
                 stopSelf();
             }
             return START_NOT_STICKY;
@@ -263,7 +263,7 @@ public class DownloadService extends Service {
                 notifyUiChanged(this, id);
             }
             if (!processingQueue) {
-                stopForeground(true);
+                stopForeground(STOP_FOREGROUND_REMOVE);
                 stopSelf();
             }
             return START_NOT_STICKY;
@@ -289,7 +289,7 @@ public class DownloadService extends Service {
                 } finally {
                     processingQueue = false;
                     activeDownloadId = null;
-                    stopForeground(true);
+                    stopForeground(STOP_FOREGROUND_REMOVE);
                     stopSelf();
                 }
             }

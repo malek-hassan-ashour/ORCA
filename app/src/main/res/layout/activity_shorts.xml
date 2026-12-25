@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -85,11 +86,15 @@
             android:layout_height="match_parent"
             android:background="@color/orca_bg_deep">
 
-            <io.github.gohoski.orca.ui.AspectRatioVideoView
+            <androidx.media3.ui.PlayerView
                 android:id="@+id/shorts_video_view"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:layout_gravity="center" />
+                android:layout_gravity="center"
+                app:resize_mode="zoom"
+                app:shutter_background_color="@color/orca_bg_deep"
+                app:surface_type="texture_view"
+                app:use_controller="false" />
 
             <ImageView
                 android:id="@+id/shorts_poster_image"
@@ -109,6 +114,7 @@
 
         <!-- Top Overlay Bar -->
         <LinearLayout
+            android:id="@+id/shorts_top_bar"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_gravity="top"
