@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+
+# Sitemap for the ORCA landing page. Note that this file is served from
+# /ORCA/robots.txt on a shared github.io domain, so crawlers only read the
+# Sitemap line below when it is also referenced from the page or Search Console.
+Sitemap: https://malek-hassan-ashour.github.io/ORCA/sitemap.xml
