@@ -480,4 +480,30 @@
     <string name="intel_channel_excluded_toast">Channel excluded from recommendations</string>
     <string name="intel_sync_partial">Some channels could not refresh. Showing cached videos.</string>
     <string name="intel_sync_offline">Offline — could not refresh subscriptions right now.</string>
+
+    <!-- v1.3.0 Playback Upgrade — Internal Media3 Player -->
+    <string name="player_settings">Playback settings</string>
+    <string name="player_quality_auto">Auto</string>
+    <string name="player_audio_tracks">Audio track</string>
+    <string name="player_audio_single">Single audio track</string>
+    <string name="player_subtitles">Subtitles</string>
+    <string name="player_subtitles_off">Off</string>
+    <string name="player_subtitles_none">No subtitles available</string>
+    <string name="player_resize_mode">Aspect ratio</string>
+    <string name="player_resize_fit">Fit</string>
+    <string name="player_resize_fill">Fill</string>
+    <string name="player_resize_zoom">Zoom</string>
+    <string name="player_volume">Volume</string>
+    <string name="player_mute">Mute</string>
+    <string name="player_unmute">Unmute</string>
+    <string name="player_retry">Retry</string>
+    <string name="player_open_external">Open externally</string>
+    <string name="player_no_external_app">No external video player found</string>
+    <string name="player_err_network">Network connection interrupted. Check your connection and retry.</string>
+    <string name="player_err_expired">Stream link expired or denied. Tap Retry to refresh.</string>
+    <string name="player_err_not_found">Video stream was not found on this server.</string>
+    <string name="player_err_server">Server error while loading stream.</string>
+    <string name="player_err_audio">Audio playback error. Try retrying or switching track.</string>
+    <string name="player_err_generic">Unable to play this video right now.</string>
 </resources>
+

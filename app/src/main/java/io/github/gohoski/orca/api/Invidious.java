@@ -28,7 +28,7 @@ import io.github.gohoski.orca.Utils;
  * Implementation of Invidious API (https://docs.invidious.io/api/)
  */
 
-class Invidious implements Metadata, VideoStream, RegionalMetadata {
+class Invidious implements Metadata, VideoStream, RegionalMetadata, SourceProvider {
     private String baseUrl;
     private static final int VIDEO_THUMB = 4;
     private static final int AUTHOR_THUMB = 2;
@@ -135,6 +135,105 @@ class Invidious implements Metadata, VideoStream, RegionalMetadata {
         } catch (JSONException ignored) {}
         JSONArray formatStreams = json.getNullableArray("formatStreams");
         return Utils.parseUrl(baseUrl, selectBestFormatStream(formatStreams, quality));
+    }
+
+    /**
+     * Resolves a rich PlaybackSource containing real selectable muxed qualities and optional
+     * HLS/DASH manifest URLs from this Invidious instance without fabricating fake qualities.
+     */
+    public io.github.gohoski.orca.player.PlaybackSource resolveSource(String id, String quality, int timeout) throws IOException {
+        HttpRequest req = new HttpRequest(baseUrl, "/api/v1/videos/" + id + "?local=true");
+        String body = timeout > 0
+                ? HttpClient.executeToString(req, timeout)
+                : HttpClient.executeToString(req);
+        JSONObject json = JSON.getObject(body);
+        try {
+            String error = json.getString("error", "");
+            if (error.length() > 0) {
+                if (!Utils.isYouTubeBlockingError(error)) {
+                    throw new ContentUnavailableException(error);
+                }
+                throw new IOException(error);
+            }
+        } catch (JSONException ignored) {}
+        return parsePlaybackSource(baseUrl, getHost(), json, quality);
+    }
+
+    static io.github.gohoski.orca.player.PlaybackSource parsePlaybackSource(
+            String baseUrl,
+            String host,
+            JSONObject json,
+            String preferredQuality) throws IOException {
+        List<io.github.gohoski.orca.player.PlaybackSource.QualityOption> qualities =
+                new ArrayList<io.github.gohoski.orca.player.PlaybackSource.QualityOption>();
+
+        String hlsUrl = "";
+        try {
+            String rawHls = json.getString("hlsUrl", "");
+            if (rawHls != null && rawHls.trim().length() > 0) {
+                hlsUrl = Utils.parseUrl(baseUrl, rawHls.trim());
+            }
+        } catch (JSONException ignored) {}
+
+        String dashUrl = "";
+        try {
+            String rawDash = json.getString("dashUrl", "");
+            if (rawDash != null && rawDash.trim().length() > 0) {
+                dashUrl = Utils.parseUrl(baseUrl, rawDash.trim());
+            }
+        } catch (JSONException ignored) {}
+
+        boolean isLive = false;
+        try {
+            isLive = json.getBoolean("liveNow", false);
+        } catch (JSONException ignored) {}
+
+        JSONArray formatStreams = json.getNullableArray("formatStreams");
+        String selectedUrl = null;
+        String selectedMime = null;
+        if (formatStreams != null) {
+            for (int i = 0; i < formatStreams.size(); i++) {
+                JSONObject stream;
+                try {
+                    stream = formatStreams.getObject(i);
+                } catch (Exception ignored) {
+                    continue;
+                }
+                if (stream == null) continue;
+                String rawUrl = stream.getString("url", "");
+                if (rawUrl == null || rawUrl.trim().length() == 0) continue;
+                String fullUrl = Utils.parseUrl(baseUrl, rawUrl.trim());
+                String qLabel = stream.getString("qualityLabel", "");
+                int height = io.github.gohoski.orca.player.PlaybackSource.parseHeightFromLabel(qLabel);
+                String label = (qLabel != null && qLabel.trim().length() > 0)
+                        ? qLabel.trim()
+                        : (height > 0 ? height + "p" : "MP4");
+                String type = stream.getString("type", "");
+                String mime = io.github.gohoski.orca.player.PlaybackSource.detectMimeType(fullUrl, type);
+                qualities.add(new io.github.gohoski.orca.player.PlaybackSource.QualityOption(
+                        label, height, fullUrl, mime, false));
+            }
+            try {
+                selectedUrl = Utils.parseUrl(baseUrl, selectBestFormatStream(formatStreams, preferredQuality));
+                selectedMime = io.github.gohoski.orca.player.PlaybackSource.detectMimeType(selectedUrl, null);
+            } catch (IOException ignored) {}
+        }
+
+        // Prefer adaptive HLS for live streams or when muxed streams are unavailable.
+        if ((selectedUrl == null || selectedUrl.length() == 0 || isLive) && hlsUrl.length() > 0) {
+            selectedUrl = hlsUrl;
+            selectedMime = io.github.gohoski.orca.player.PlaybackSource.MIME_HLS;
+        } else if ((selectedUrl == null || selectedUrl.length() == 0) && dashUrl.length() > 0) {
+            selectedUrl = dashUrl;
+            selectedMime = io.github.gohoski.orca.player.PlaybackSource.MIME_DASH;
+        }
+
+        if (selectedUrl == null || selectedUrl.length() == 0) {
+            throw new IOException("No valid stream URL returned by Invidious instance");
+        }
+
+        return new io.github.gohoski.orca.player.PlaybackSource(
+                selectedUrl, selectedMime, null, host, false, isLive, qualities);
     }
 
     /**

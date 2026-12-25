@@ -952,9 +952,10 @@ public class SettingsActivity extends Activity implements InstancesUpdater.OnIns
                     public void onClick(DialogInterface dialog, int which) {
                         File selected = downloadedFiles.get(which);
                         try {
-                            Intent playIntent = new Intent(Intent.ACTION_VIEW);
                             Uri contentUri = VideoStorage.getVideoUri(SettingsActivity.this, selected);
-                            playIntent.setDataAndType(contentUri, "video/mp4");
+                            Intent playIntent = new Intent(SettingsActivity.this, VideoActivity.class);
+                            playIntent.putExtra(VideoActivity.EXTRA_LOCAL_URI, contentUri.toString());
+                            playIntent.putExtra(VideoActivity.EXTRA_LOCAL_TITLE, selected.getName());
                             playIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                             startActivity(playIntent);
                         } catch (Exception e) {

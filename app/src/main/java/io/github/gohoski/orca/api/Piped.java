@@ -24,7 +24,7 @@ import io.github.gohoski.orca.http.HttpRequest;
 /**
  * Created by Gleb on 05.06.2026.
  */
-class Piped implements Metadata, VideoStream, RegionalMetadata {
+class Piped implements Metadata, VideoStream, RegionalMetadata, SourceProvider {
     private String baseUrl, proxyUrl;
     Piped(String baseUrl, String proxyUrl) {
         this.baseUrl = baseUrl;
@@ -130,6 +130,99 @@ class Piped implements Metadata, VideoStream, RegionalMetadata {
         } catch (JSONException ignored) {}
         JSONArray videoStreams = json.getNullableArray("videoStreams");
         return resolveMediaUrl(selectBestMuxedStream(videoStreams, quality));
+    }
+
+    /**
+     * Resolves a rich PlaybackSource containing real selectable muxed qualities and optional
+     * HLS/DASH manifest URLs from this Piped instance without inventing fake qualities.
+     */
+    public io.github.gohoski.orca.player.PlaybackSource resolveSource(String id, String quality, int timeout) throws IOException {
+        HttpRequest req = new HttpRequest(baseUrl, "/streams/" + id);
+        String body = timeout > 0
+                ? HttpClient.executeToString(req, timeout)
+                : HttpClient.executeToString(req);
+        JSONObject json = JSON.getObject(body);
+        try {
+            String error = json.getString("error", "");
+            String message = json.getString("message", "");
+            if (error.length() > 0 && !Utils.isYouTubeBlockingError(message)) {
+                throw new ContentUnavailableException(message.length() > 0 ? message : error);
+            } else if (error.length() > 0) {
+                throw new IOException(message.length() > 0 ? message : error);
+            }
+        } catch (JSONException ignored) {}
+
+        List<io.github.gohoski.orca.player.PlaybackSource.QualityOption> qualities =
+                new ArrayList<io.github.gohoski.orca.player.PlaybackSource.QualityOption>();
+
+        String hlsUrl = "";
+        try {
+            String rawHls = json.getString("hls", "");
+            if (rawHls != null && rawHls.trim().length() > 0 && !"null".equalsIgnoreCase(rawHls.trim())) {
+                hlsUrl = resolveMediaUrl(rawHls.trim());
+            }
+        } catch (JSONException ignored) {}
+
+        String dashUrl = "";
+        try {
+            String rawDash = json.getString("dash", "");
+            if (rawDash != null && rawDash.trim().length() > 0 && !"null".equalsIgnoreCase(rawDash.trim())) {
+                dashUrl = resolveMediaUrl(rawDash.trim());
+            }
+        } catch (JSONException ignored) {}
+
+        boolean isLive = false;
+        try {
+            isLive = json.getBoolean("livestream", false);
+        } catch (JSONException ignored) {}
+
+        JSONArray videoStreams = json.getNullableArray("videoStreams");
+        String selectedUrl = null;
+        String selectedMime = null;
+        if (videoStreams != null) {
+            for (int i = 0; i < videoStreams.size(); i++) {
+                JSONObject stream;
+                try {
+                    stream = videoStreams.getObject(i);
+                } catch (Exception ignored) {
+                    continue;
+                }
+                if (stream == null) continue;
+                boolean videoOnly = stream.getBoolean("videoOnly", false);
+                if (videoOnly) continue; // Only expose muxed streams with audio to avoid silent playback
+                String rawUrl = stream.getString("url", "");
+                if (rawUrl == null || rawUrl.trim().length() == 0) continue;
+                String fullUrl = resolveMediaUrl(rawUrl.trim());
+                String qLabel = stream.getString("quality", "");
+                int height = io.github.gohoski.orca.player.PlaybackSource.parseHeightFromLabel(qLabel);
+                String label = (qLabel != null && qLabel.trim().length() > 0)
+                        ? qLabel.trim()
+                        : (height > 0 ? height + "p" : "MP4");
+                String mimeType = stream.getString("mimeType", "");
+                String mime = io.github.gohoski.orca.player.PlaybackSource.detectMimeType(fullUrl, mimeType);
+                qualities.add(new io.github.gohoski.orca.player.PlaybackSource.QualityOption(
+                        label, height, fullUrl, mime, false));
+            }
+            try {
+                selectedUrl = resolveMediaUrl(selectBestMuxedStream(videoStreams, quality));
+                selectedMime = io.github.gohoski.orca.player.PlaybackSource.detectMimeType(selectedUrl, null);
+            } catch (IOException ignored) {}
+        }
+
+        if ((selectedUrl == null || selectedUrl.length() == 0 || isLive) && hlsUrl.length() > 0) {
+            selectedUrl = hlsUrl;
+            selectedMime = io.github.gohoski.orca.player.PlaybackSource.MIME_HLS;
+        } else if ((selectedUrl == null || selectedUrl.length() == 0) && dashUrl.length() > 0) {
+            selectedUrl = dashUrl;
+            selectedMime = io.github.gohoski.orca.player.PlaybackSource.MIME_DASH;
+        }
+
+        if (selectedUrl == null || selectedUrl.length() == 0) {
+            throw new IOException("No valid stream URL returned by Piped instance");
+        }
+
+        return new io.github.gohoski.orca.player.PlaybackSource(
+                selectedUrl, selectedMime, null, getHost(), false, isLive, qualities);
     }
 
     /**

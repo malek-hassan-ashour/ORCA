@@ -86,10 +86,21 @@ import io.github.gohoski.orca.util.LegacyTask;
 import android.util.Rational;
 import io.github.gohoski.orca.data.LocalSubscription;
 import io.github.gohoski.orca.download.DownloadService;
+import androidx.media3.common.Player;
+import androidx.media3.common.Tracks;
+import androidx.media3.common.util.UnstableApi;
+import androidx.media3.ui.PlayerView;
+import io.github.gohoski.orca.player.OrcaInternalPlayer;
 import io.github.gohoski.orca.player.OrcaPlaybackService;
+import io.github.gohoski.orca.player.PlaybackErrorMapper;
+import io.github.gohoski.orca.player.PlaybackResizeMode;
+import io.github.gohoski.orca.player.PlaybackSource;
 import io.github.gohoski.orca.player.PlaybackSpeed;
+import io.github.gohoski.orca.player.StreamSourceResolver;
+import io.github.gohoski.orca.player.TrackSelectionHelper;
 import io.github.gohoski.orca.util.LocaleHelper;
 
+@UnstableApi
 public class VideoActivity extends Activity {
     String videoId;
     LinearLayout videoLayout;
@@ -187,6 +198,38 @@ public class VideoActivity extends Activity {
 
     private float playbackSpeed = PlaybackSpeed.DEFAULT_SPEED;
     private MediaPlayer activeMediaPlayer = null;
+    private OrcaInternalPlayer internalPlayer = null;
+    private PlayerView orcaPlayerView = null;
+    private PlaybackSource currentPlaybackSource = null;
+    private PlaybackResizeMode resizeMode = PlaybackResizeMode.FIT;
+    private boolean hasAttemptedSourceRefresh = false;
+
+    // ORCA Player Overlay references
+    private View overlayRoot = null;
+    private View overlayControls = null;
+    private View overlayErrorPanel = null;
+    private TextView overlayTitleText = null;
+    private TextView overlayCurrentTimeText = null;
+    private TextView overlayTotalTimeText = null;
+    private TextView overlayErrorText = null;
+    private android.widget.SeekBar overlaySeekBar = null;
+    private ImageButton overlayPlayPauseBtn = null;
+    private ImageButton overlayVolumeBtn = null;
+    private Button overlaySpeedBtn = null;
+    private Button overlayResizeBtn = null;
+    private boolean overlayVisible = true;
+    private boolean overlayUserSeeking = false;
+    private final Handler overlayHideHandler = new Handler();
+    private final Runnable overlayHideRunnable = new Runnable() {
+        @Override
+        public void run() {
+            if (internalPlayer != null && internalPlayer.isPlaying()
+                    && !internalPlayer.isBuffering() && !isErrorPanelVisible()) {
+                setOverlayControlsVisible(false);
+            }
+        }
+    };
+
     private AudioManager audioManager;
     private AudioFocusRequest audioFocusRequest;
     private boolean noisyReceiverRegistered = false;
@@ -199,6 +242,20 @@ public class VideoActivity extends Activity {
             new AudioManager.OnAudioFocusChangeListener() {
                 @Override
                 public void onAudioFocusChange(int focusChange) {
+                    if (internalPlayer != null) {
+                        if (focusChange == AudioManager.AUDIOFOCUS_LOSS
+                                || focusChange == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
+                            if (internalPlayer.isPlaying()) {
+                                videoPosition = (int) internalPlayer.getCurrentPosition();
+                                internalPlayer.pause();
+                            }
+                        } else if (focusChange == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK) {
+                            internalPlayer.setVolume(0.3f);
+                        } else if (focusChange == AudioManager.AUDIOFOCUS_GAIN) {
+                            internalPlayer.setVolume(1.0f);
+                        }
+                        return;
+                    }
                     if (focusChange == AudioManager.AUDIOFOCUS_LOSS
                             || focusChange == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
                         if (videoView != null && videoPrepared) {
@@ -225,7 +282,11 @@ public class VideoActivity extends Activity {
         @Override
         public void onReceive(Context ctx, Intent intent) {
             if (AudioManager.ACTION_AUDIO_BECOMING_NOISY.equals(intent.getAction())) {
-                if (videoView != null && videoPrepared) {
+                if (internalPlayer != null && internalPlayer.isPlaying()) {
+                    videoPosition = (int) internalPlayer.getCurrentPosition();
+                    internalPlayer.pause();
+                    videoPlaying = false;
+                } else if (videoView != null && videoPrepared) {
                     try {
                         if (videoView.isPlaying()) {
                             videoPosition = videoView.getCurrentPosition();
@@ -338,10 +399,14 @@ public class VideoActivity extends Activity {
             if (channelRow != null) channelRow.setVisibility(View.GONE);
             restoreSavedPlaybackPosition();
             videoUrl = localPlaybackUri;
+            currentPlaybackSource = PlaybackSource.fromSingleUrl(localPlaybackUri, getString(R.string.downloads_title), true);
             updatePlaybackViaText(getString(R.string.downloads_title));
+            if (overlayTitleText != null && localTitle != null) {
+                overlayTitleText.setText(localTitle);
+            }
             videoPlaying = true;
             showVideoLoadingUI();
-            videoView.setVisibility(View.VISIBLE);
+            if (orcaPlayerView != null) orcaPlayerView.setVisibility(View.VISIBLE);
             attachVideoListeners();
             loadVideoUri(videoUrl);
             isVideoViewNeedsReload = false;
@@ -534,7 +599,14 @@ public class VideoActivity extends Activity {
     private Runnable positionTrackRunnable = new Runnable() {
         @Override
         public void run() {
-            if (videoView != null && videoPrepared) {
+            if (internalPlayer != null && internalPlayer.isInitialized()) {
+                int pos = (int) internalPlayer.getCurrentPosition();
+                int dur = (int) internalPlayer.getDuration();
+                if (pos > 0) {
+                    videoPosition = pos;
+                }
+                updateTimeReadout(Math.max(0, pos), Math.max(0, dur));
+            } else if (videoView != null && videoPrepared) {
                 try {
                     int pos = videoView.getCurrentPosition();
                     int dur = videoView.getDuration();
@@ -614,11 +686,18 @@ public class VideoActivity extends Activity {
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         cancelVideoTimeout();
         stopPositionTracking();
+        overlayHideHandler.removeCallbacks(overlayHideRunnable);
+        if (internalPlayer != null) {
+            internalPlayer.stop();
+        }
         if (videoView != null) {
             videoView.stopPlayback();
             videoView.setVideoURI(null);
             videoView.setMediaController(null);
         }
+        hideErrorPanel();
+        if (overlayRoot != null) overlayRoot.setVisibility(View.GONE);
+        if (orcaPlayerView != null) orcaPlayerView.setVisibility(View.GONE);
         videoPlaying = false;
         videoPrepared = false;
         videoUrl = null;
@@ -919,13 +998,80 @@ public class VideoActivity extends Activity {
         if (playerPlayPauseButton == null) {
             playerPlayPauseButton = (ImageButton) findViewById(R.id.btn_player_play_pause);
         }
-        if (playerPlayPauseButton != null && videoView != null) {
-            try {
-                boolean playing = videoPrepared && videoView.isPlaying();
-                playerPlayPauseButton.setImageResource(playing ? R.drawable.ic_orca_pause : R.drawable.ic_orca_play);
-                playerPlayPauseButton.setContentDescription(getString(playing ? R.string.player_pause : R.string.play_action));
-            } catch (Exception ignored) {}
+        boolean playing = (internalPlayer != null && internalPlayer.isInitialized())
+                ? internalPlayer.isPlaying()
+                : (videoPrepared && videoView != null && safeVideoViewPlaying());
+        if (playerPlayPauseButton != null) {
+            playerPlayPauseButton.setImageResource(playing ? R.drawable.ic_orca_pause : R.drawable.ic_orca_play);
+            playerPlayPauseButton.setContentDescription(getString(playing ? R.string.player_pause : R.string.play_action));
         }
+        if (overlayCurrentTimeText != null) {
+            overlayCurrentTimeText.setText(Utils.formatDuration(Math.max(0, posMs / 1000)));
+        }
+        if (overlayTotalTimeText != null) {
+            overlayTotalTimeText.setText(durMs > 0 ? Utils.formatDuration(Math.max(0, durMs / 1000)) : "0:00");
+        }
+        if (overlaySeekBar != null && !overlayUserSeeking && durMs > 0) {
+            int progress = (int) ((Math.max(0L, (long) posMs) * 1000L) / (long) durMs);
+            if (progress > 1000) progress = 1000;
+            overlaySeekBar.setProgress(progress);
+            if (internalPlayer != null) {
+                long bufferedMs = internalPlayer.getBufferedPosition();
+                int bufProgress = (int) ((Math.max(0L, bufferedMs) * 1000L) / (long) durMs);
+                if (bufProgress > 1000) bufProgress = 1000;
+                overlaySeekBar.setSecondaryProgress(bufProgress);
+            }
+        }
+        if (overlayPlayPauseBtn != null) {
+            overlayPlayPauseBtn.setImageResource(playing ? R.drawable.ic_orca_pause : R.drawable.ic_orca_play);
+            overlayPlayPauseBtn.setContentDescription(getString(playing ? R.string.player_pause : R.string.play_action));
+        }
+        if (overlayVolumeBtn != null && internalPlayer != null) {
+            boolean muted = internalPlayer.isMuted();
+            overlayVolumeBtn.setImageResource(muted ? R.drawable.ic_orca_volume_off : R.drawable.ic_orca_volume);
+            overlayVolumeBtn.setContentDescription(getString(muted ? R.string.player_unmute : R.string.player_mute));
+        }
+        if (overlaySpeedBtn != null) {
+            overlaySpeedBtn.setText(PlaybackSpeed.formatLabel(playbackSpeed));
+        }
+        if (overlayResizeBtn != null) {
+            overlayResizeBtn.setText(resizeMode.labelResId);
+        }
+    }
+
+    private boolean safeVideoViewPlaying() {
+        try {
+            return videoView != null && videoView.isPlaying();
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    private int getActivePositionMs() {
+        if (internalPlayer != null && internalPlayer.isInitialized()) {
+            return (int) internalPlayer.getCurrentPosition();
+        }
+        if (videoView != null && videoPrepared) {
+            try { return Math.max(0, videoView.getCurrentPosition()); } catch (Exception ignored) {}
+        }
+        return Math.max(0, videoPosition);
+    }
+
+    private int getActiveDurationMs() {
+        if (internalPlayer != null && internalPlayer.isInitialized()) {
+            return (int) internalPlayer.getDuration();
+        }
+        if (videoView != null && videoPrepared) {
+            try { return Math.max(0, videoView.getDuration()); } catch (Exception ignored) {}
+        }
+        return 0;
+    }
+
+    private boolean isActivePlayerPlaying() {
+        if (internalPlayer != null && internalPlayer.isInitialized()) {
+            return internalPlayer.isPlaying();
+        }
+        return safeVideoViewPlaying();
     }
 
     /**
@@ -1072,7 +1218,197 @@ public class VideoActivity extends Activity {
         }
     }
 
+    private void ensureInternalPlayer() {
+        if (internalPlayer != null) {
+            if (orcaPlayerView != null) {
+                internalPlayer.attachPlayerView(orcaPlayerView);
+            }
+            return;
+        }
+        internalPlayer = new OrcaInternalPlayer(this, new OrcaInternalPlayer.Listener() {
+            @Override
+            public void onStateChanged(int playbackState, boolean isBuffering) {
+                if (isFinishing()) return;
+                if (isBuffering) {
+                    View loading = findViewById(R.id.video_loading);
+                    if (loading != null) loading.setVisibility(View.VISIBLE);
+                    overlayHideHandler.removeCallbacks(overlayHideRunnable);
+                } else if (playbackState == Player.STATE_READY) {
+                    cancelVideoTimeout();
+                    hasAttemptedSourceRefresh = false;
+                    streamRetryCount = 0;
+                    videoPrepared = true;
+                    hideErrorPanel();
+                    View loading = findViewById(R.id.video_loading);
+                    if (loading != null) loading.setVisibility(View.GONE);
+                    if (thumbnail != null) thumbnail.setVisibility(View.INVISIBLE);
+                    if (play != null) play.setVisibility(View.GONE);
+                    if (orcaPlayerView != null) orcaPlayerView.setVisibility(View.VISIBLE);
+                    if (overlayRoot != null) overlayRoot.setVisibility(View.VISIBLE);
+                    if (overlayTitleText != null && video != null && video.title != null) {
+                        overlayTitleText.setText(video.title);
+                    }
+                    if (!resumedToastShown && videoPosition >= 3000) {
+                        resumedToastShown = true;
+                        String label = Utils.formatDuration(videoPosition / 1000);
+                        Toast.makeText(context, getString(R.string.player_resumed_at, label), Toast.LENGTH_SHORT).show();
+                    }
+                    boolean inPip = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && isInPictureInPictureMode();
+                    if (!inPip && !userExitedFullscreen && !isFullscreenMode) {
+                        enterFullscreenMode();
+                    }
+                    if (internalPlayer.isPlaying()) {
+                        scheduleOverlayAutoHide();
+                    }
+                }
+            }
+
+            @Override
+            public void onIsPlayingChanged(boolean isPlaying) {
+                videoPlaying = isPlaying;
+                updateTimeReadout(getActivePositionMs(), getActiveDurationMs());
+                if (isPlaying) {
+                    getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                    startPositionTracking();
+                    scheduleOverlayAutoHide();
+                    addToHistory();
+                } else {
+                    getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                    overlayHideHandler.removeCallbacks(overlayHideRunnable);
+                    if (videoPrepared && !isErrorPanelVisible()) {
+                        setOverlayControlsVisible(true);
+                    }
+                }
+            }
+
+            @Override
+            public void onFirstPlaybackStarted() {
+                playbackStartedAtMs = System.currentTimeMillis();
+                if (behaviorSessionKey.length() == 0) {
+                    behaviorSessionKey = "v-" + playbackStartedAtMs;
+                }
+                if (OrcaDatabaseManager.isInitialized() && videoId != null && videoId.length() > 0) {
+                    BehaviorAnalyzer analyzer = BehaviorAnalyzer.getDefault();
+                    if (analyzer != null) {
+                        analyzer.recordVideoOpenedAsync(
+                                videoId,
+                                video != null ? video.channelId : "",
+                                video != null ? video.channel : "",
+                                video != null ? video.title : "",
+                                "",
+                                "player",
+                                behaviorSessionKey);
+                    }
+                }
+            }
+
+            @Override
+            public void onProgress(long positionMs, long durationMs, long bufferedPositionMs, long activeWatchedMs) {
+                if (positionMs > 0L) {
+                    videoPosition = (int) positionMs;
+                }
+                updateTimeReadout((int) Math.max(0L, positionMs), (int) Math.max(0L, durationMs));
+                if (durationMs > 0L && internalPlayer != null) {
+                    int bucket = internalPlayer.getWatchTimeTracker().consumeMilestoneBucket(positionMs, durationMs);
+                    if (bucket > 0 && OrcaDatabaseManager.isInitialized() && videoId != null && videoId.length() > 0) {
+                        BehaviorAnalyzer analyzer = BehaviorAnalyzer.getDefault();
+                        if (analyzer != null) {
+                            float pct = Math.min(100f, (positionMs * 100f) / durationMs);
+                            analyzer.recordWatchMilestoneAsync(
+                                    videoId,
+                                    video != null ? video.channelId : "",
+                                    video != null ? video.channel : "",
+                                    video != null ? video.title : "",
+                                    "",
+                                    Math.max(0L, activeWatchedMs / 1000L),
+                                    pct,
+                                    "player",
+                                    behaviorSessionKey.length() > 0 ? behaviorSessionKey : "default");
+                        }
+                    }
+                }
+            }
+
+            @Override
+            public void onTracksChanged(Tracks tracks) {
+                // Tracks are inspected lazily when opening Quality / Audio / Subtitles dialogs.
+            }
+
+            @Override
+            public void onVideoSizeChanged(int width, int height) {
+                // Media3 PlayerView handles aspect ratio dynamically.
+            }
+
+            @Override
+            public void onEnded(long finalPositionMs, long durationMs, long activeWatchedMs) {
+                cancelVideoTimeout();
+                videoPlaying = false;
+                getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                int pos = (int) Math.max(0L, finalPositionMs);
+                int dur = (int) Math.max(0L, durationMs > 0L ? durationMs : finalPositionMs);
+                if (pos > 0) {
+                    videoPosition = pos;
+                    lastWatchtimePosition = pos;
+                    updateWatchtime(pos, true);
+                    if (OrcaDatabaseManager.isInitialized() && videoId != null && videoId.length() > 0) {
+                        String title = video != null && video.title != null ? video.title : "";
+                        String channel = video != null && video.channel != null ? video.channel : "";
+                        String chId = video != null && video.channelId != null ? video.channelId : "";
+                        OrcaDatabaseManager.getInstance().savePlaybackPositionAsync(videoId, title, channel, "", pos, dur);
+                        if (internalPlayer != null && internalPlayer.getWatchTimeTracker().consumeCompleted()) {
+                            BehaviorAnalyzer analyzer = BehaviorAnalyzer.getDefault();
+                            if (analyzer != null) {
+                                analyzer.recordWatchMilestoneAsync(
+                                        videoId, chId, channel, title, "",
+                                        Math.max(0L, activeWatchedMs / 1000L), 100f, "player",
+                                        behaviorSessionKey.length() > 0 ? behaviorSessionKey : "default");
+                            }
+                        }
+                    }
+                }
+                videoPosition = 0;
+                setOverlayControlsVisible(true);
+            }
+
+            @Override
+            public void onError(PlaybackErrorMapper.MappedError error) {
+                cancelVideoTimeout();
+                getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                View loading = findViewById(R.id.video_loading);
+                if (loading != null) loading.setVisibility(View.GONE);
+                if (internalPlayer != null) {
+                    int pos = (int) internalPlayer.getCurrentPosition();
+                    if (pos > 0) videoPosition = pos;
+                }
+                // Automatic single silent refresh for expired/forbidden or recoverable network errors.
+                if (error.shouldRefreshSource && !hasAttemptedSourceRefresh && !localPlaybackMode
+                        && videoId != null && videoId.length() > 0 && Utils.hasConnection(context)) {
+                    hasAttemptedSourceRefresh = true;
+                    Object dead = isUsingMetadataUrl ? api : videoStream;
+                    if (dead != null) {
+                        Manager.getInstance().removeDeadInstance(dead);
+                    }
+                    isUsingMetadataUrl = false;
+                    VideoCache.clearAll();
+                    showVideoLoadingUI();
+                    resolveStreamTask = new ResolveStreamTask(null);
+                    resolveStreamTask.execute(videoId);
+                    return;
+                }
+                // Never auto-launch external player — display in-player monochrome error UI with Retry.
+                showErrorPanel(error.messageResId);
+            }
+        });
+        internalPlayer.setSpeed(playbackSpeed);
+        internalPlayer.setResizeMode(resizeMode);
+        if (orcaPlayerView != null) {
+            internalPlayer.attachPlayerView(orcaPlayerView);
+        }
+    }
+
     private void attachVideoListeners() {
+        ensureInternalPlayer();
+        if (videoView == null) return;
         videoView.setOnPreparedListener(new MediaPlayer.OnPreparedListener() {
             @Override
             public void onPrepared(final MediaPlayer mp) {
@@ -1301,21 +1637,19 @@ public class VideoActivity extends Activity {
         outState.putString("videoId", videoId);
 
         // Save the exact position and actual playing state before destroying layout bounds
-        if (videoView != null && videoPrepared) {
-            try {
-                int pos = videoView.getCurrentPosition();
-                if (pos > 0) {
-                    videoPosition = pos;
-                }
-                if (videoView.isPlaying()) {
-                    videoPlaying = true;
-                }
-            } catch (Exception ignored) {}
+        int livePos = getActivePositionMs();
+        if (livePos > 0) {
+            videoPosition = livePos;
+        }
+        if (isActivePlayerPlaying()) {
+            videoPlaying = true;
         }
 
         outState.putInt("videoPosition", videoPosition);
         outState.putBoolean("videoPlaying", videoPlaying);
         outState.putBoolean("videoPrepared", videoPrepared);
+        outState.putFloat("playbackSpeed", playbackSpeed);
+        outState.putInt("resizeModeId", resizeMode.id);
         outState.putBoolean("isUsingMetadataUrl", isUsingMetadataUrl);
         outState.putBoolean("isTabletFullscreen", isTabletFullscreen);
         outState.putBoolean("isFullscreenMode", isFullscreenMode);
@@ -1343,6 +1677,8 @@ public class VideoActivity extends Activity {
         videoPosition = savedInstanceState.getInt("videoPosition");
         videoPlaying = savedInstanceState.getBoolean("videoPlaying");
         videoPrepared = savedInstanceState.getBoolean("videoPrepared");
+        playbackSpeed = PlaybackSpeed.clamp(savedInstanceState.getFloat("playbackSpeed", PlaybackSpeed.DEFAULT_SPEED));
+        resizeMode = PlaybackResizeMode.fromId(savedInstanceState.getInt("resizeModeId", PlaybackResizeMode.FIT.id));
         isUsingMetadataUrl = savedInstanceState.getBoolean("isUsingMetadataUrl", false);
         videoUrl = savedInstanceState.getString("videoUrl");
         isTabletFullscreen = savedInstanceState.getBoolean("isTabletFullscreen", false);
@@ -1355,6 +1691,11 @@ public class VideoActivity extends Activity {
         currentRating = savedInstanceState.getInt("currentRating", 0);
         isSubscribedState = savedInstanceState.getBoolean("isSubscribedState", false);
         authStateLoaded = savedInstanceState.getBoolean("authStateLoaded", false);
+
+        if (internalPlayer != null) {
+            internalPlayer.setSpeed(playbackSpeed);
+            internalPlayer.setResizeMode(resizeMode);
+        }
 
         if (isFullscreenMode) {
             enterFullscreenMode();
@@ -1391,6 +1732,7 @@ public class VideoActivity extends Activity {
     protected void onDestroy() {
         super.onDestroy();
         systemUiHandler.removeCallbacks(hideSystemUiRunnable);
+        overlayHideHandler.removeCallbacks(overlayHideRunnable);
         scrollHandler.removeCallbacks(scrollCheckRunnable);
         externalPlayerHandler.removeCallbacks(externalPlayerRestoreRunnable);
         if (retryRunnable != null) {
@@ -1411,6 +1753,10 @@ public class VideoActivity extends Activity {
         if (loadRatingTask != null) loadRatingTask.cancel(true);
         if (loadSubscriptionTask != null) loadSubscriptionTask.cancel(true);
         if (subscribeTask != null) subscribeTask.cancel(true);
+        if (internalPlayer != null) {
+            internalPlayer.release();
+            internalPlayer = null;
+        }
         abandonPlayerAudioFocus();
         unregisterNoisyReceiver();
     }
@@ -1421,45 +1767,49 @@ public class VideoActivity extends Activity {
         boolean inPip = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && isInPictureInPictureMode();
         if (!inPip) {
             stopPositionTracking();
+            overlayHideHandler.removeCallbacks(overlayHideRunnable);
         }
-        if (videoView != null && !inPip && !handingOffToBackground) {
-            try {
-                if (videoPrepared) {
+        if (!inPip && !handingOffToBackground) {
+            if (internalPlayer != null && internalPlayer.isInitialized()) {
+                int pos = (int) internalPlayer.getCurrentPosition();
+                if (pos > 0) videoPosition = pos;
+                if (internalPlayer.isPlaying()) {
+                    videoPlaying = true;
+                    internalPlayer.pause();
+                }
+            } else if (videoView != null && videoPrepared) {
+                try {
                     int pos = videoView.getCurrentPosition();
-                    if (pos > 0) {
-                        videoPosition = pos;
-                    }
+                    if (pos > 0) videoPosition = pos;
                     if (videoView.isPlaying()) {
                         videoPlaying = true;
                         videoView.pause();
                     }
-                }
-            } catch (Exception ignored) {}
+                } catch (Exception ignored) {}
+            }
         }
         if (videoPrepared && videoPosition > 0 && videoPosition != lastWatchtimePosition) {
             lastWatchtimePosition = videoPosition;
             updateWatchtime(videoPosition, true);
-            int totalMs = 0;
-            try {
-                if (videoView != null) totalMs = videoView.getDuration();
-            } catch (Exception ignored) {}
-            recordLocalWatchHistory(videoPosition, totalMs);
-            if (isFinishing() && totalMs > 0 && OrcaDatabaseManager.isInitialized()) {
-                float pct = Math.min(100f, (videoPosition * 100f) / totalMs);
-                long watchedSec = Math.max(0L, videoPosition / 1000L);
-                if (pct < 30f && watchedSec < 30L) {
-                    BehaviorAnalyzer analyzer = BehaviorAnalyzer.getDefault();
-                    if (analyzer != null) {
-                        analyzer.recordVideoSkippedAsync(
-                                videoId,
-                                video != null ? video.channelId : "",
-                                video != null ? video.channel : "",
-                                video != null ? video.title : "",
-                                "",
-                                watchedSec,
-                                pct,
-                                "player",
-                                behaviorSessionKey.length() > 0 ? behaviorSessionKey : "default");
+            int totalMs = getActiveDurationMs();
+            if (OrcaDatabaseManager.isInitialized() && videoId != null && videoId.length() > 0) {
+                String title = video != null && video.title != null ? video.title : "";
+                String channel = video != null && video.channel != null ? video.channel : "";
+                String chId = video != null && video.channelId != null ? video.channelId : "";
+                OrcaDatabaseManager.getInstance().savePlaybackPositionAsync(
+                        videoId, title, channel, "", Math.max(0L, videoPosition), Math.max(0L, totalMs));
+                if (isFinishing() && totalMs > 0 && internalPlayer != null) {
+                    long nowMs = android.os.SystemClock.elapsedRealtime();
+                    if (internalPlayer.getWatchTimeTracker().consumeSkipped(videoPosition, totalMs, nowMs)) {
+                        float pct = Math.min(100f, (videoPosition * 100f) / totalMs);
+                        long watchedSec = internalPlayer.getWatchTimeTracker().getActiveWatchedSec(nowMs);
+                        BehaviorAnalyzer analyzer = BehaviorAnalyzer.getDefault();
+                        if (analyzer != null) {
+                            analyzer.recordVideoSkippedAsync(
+                                    videoId, chId, channel, title, "",
+                                    watchedSec, pct, "player",
+                                    behaviorSessionKey.length() > 0 ? behaviorSessionKey : "default");
+                        }
                     }
                 }
             }
@@ -1482,10 +1832,15 @@ public class VideoActivity extends Activity {
         releaseImageViews();
 
         boolean inPip = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && isInPictureInPictureMode();
-        if (!inPip && !handingOffToBackground && videoView != null && videoUrl != null) {
-            videoView.stopPlayback();
+        if (!inPip && !handingOffToBackground && videoUrl != null) {
+            if (internalPlayer != null) {
+                internalPlayer.stop();
+            }
+            if (videoView != null) {
+                videoView.stopPlayback();
+                videoView.setVisibility(View.GONE);
+            }
             activeMediaPlayer = null;
-            videoView.setVisibility(View.GONE);
             isVideoViewNeedsReload = true;
             videoPrepared = false;
         }
@@ -1495,11 +1850,9 @@ public class VideoActivity extends Activity {
     protected void onUserLeaveHint() {
         super.onUserLeaveHint();
         if (!handingOffToBackground && videoPrepared && videoPlaying && !isChangingConfigurations()) {
-            try {
-                if (videoView != null && videoView.isPlaying()) {
-                    enterPipMode(true);
-                }
-            } catch (Exception ignored) {}
+            if (isActivePlayerPlaying()) {
+                enterPipMode(true);
+            }
         }
     }
 
@@ -1514,6 +1867,7 @@ public class VideoActivity extends Activity {
             if (quickBar != null) quickBar.setVisibility(View.GONE);
             if (quickDiv != null) quickDiv.setVisibility(View.GONE);
             if (scrollView != null) scrollView.setVisibility(View.GONE);
+            setOverlayControlsVisible(false);
             if (videoFrame != null) {
                 videoFrame.setLayoutParams(new LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, 1.0f));
@@ -1550,14 +1904,12 @@ public class VideoActivity extends Activity {
                 ImageLoader.loadImage(video.channelThumbnail, channelThumbnail, false);
             }
         }
-        if (videoUrl != null && !config.isUseExternalPlayer()) {
-            if (config.isStreamPlayback() || VideoStorage.isCachedVideoPath(this, videoUrl)) {
+        if (videoUrl != null) {
+            if (config.isStreamPlayback() || VideoStorage.isCachedVideoPath(this, videoUrl) || localPlaybackMode) {
                 if (isVideoViewNeedsReload) {
                     showVideoLoadingUI();
-
                     updateProgressMessage(resolvedQuality);
-                    applyOpenCoreLayoutFix();
-                    videoView.setVisibility(View.VISIBLE);
+                    if (orcaPlayerView != null) orcaPlayerView.setVisibility(View.VISIBLE);
                     attachVideoListeners();
                     loadVideoUri(videoUrl);
                     isVideoViewNeedsReload = false;
@@ -1786,6 +2138,10 @@ public class VideoActivity extends Activity {
 
         FrameLayout.LayoutParams videoParams = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.FILL_PARENT, ViewGroup.LayoutParams.FILL_PARENT);
         videoParams.gravity = android.view.Gravity.CENTER;
+        if (orcaPlayerView != null) {
+            orcaPlayerView.setLayoutParams(videoParams);
+            orcaPlayerView.requestLayout();
+        }
         videoView.setLayoutParams(videoParams);
         ((AspectRatioVideoView) videoView).setFullscreen(true);
 
@@ -1802,6 +2158,10 @@ public class VideoActivity extends Activity {
                     if (videoFrame != null) {
                         videoFrame.requestLayout();
                         videoFrame.invalidate();
+                    }
+                    if (orcaPlayerView != null) {
+                        orcaPlayerView.requestLayout();
+                        orcaPlayerView.invalidate();
                     }
                     videoView.requestLayout();
                     videoView.invalidate();
@@ -1862,6 +2222,7 @@ public class VideoActivity extends Activity {
 
     private void setupViewReferences() {
         videoView = (VideoView) findViewById(R.id.video);
+        orcaPlayerView = (PlayerView) findViewById(R.id.orca_player_view);
         videoLayout = (LinearLayout) findViewById(R.id.video_layout);
         videoFrame = (FrameLayout) findViewById(R.id.video_frame);
         thumbnail = (ImageView) findViewById(R.id.thumbnail);
@@ -1873,6 +2234,253 @@ public class VideoActivity extends Activity {
         commentsLoading = (ProgressBar) findViewById(R.id.comments_loading);
         scrollView = (ScrollView) findViewById(R.id.scroll_view);
         tabsScrollView = findViewById(R.id.tabs_scroll_view);
+
+        overlayRoot = findViewById(R.id.orca_player_overlay_root);
+        overlayControls = findViewById(R.id.orca_overlay_controls);
+        overlayErrorPanel = findViewById(R.id.orca_player_error_panel);
+        overlayTitleText = (TextView) findViewById(R.id.tv_overlay_title);
+        overlayCurrentTimeText = (TextView) findViewById(R.id.tv_overlay_current_time);
+        overlayTotalTimeText = (TextView) findViewById(R.id.tv_overlay_total_time);
+        overlayErrorText = (TextView) findViewById(R.id.tv_player_error_message);
+        overlaySeekBar = (android.widget.SeekBar) findViewById(R.id.overlay_seekbar);
+        overlayPlayPauseBtn = (ImageButton) findViewById(R.id.btn_overlay_play_pause);
+        overlayVolumeBtn = (ImageButton) findViewById(R.id.btn_overlay_volume);
+        overlaySpeedBtn = (Button) findViewById(R.id.btn_overlay_speed);
+        overlayResizeBtn = (Button) findViewById(R.id.btn_overlay_resize);
+
+        setupOverlayListeners();
+    }
+
+    private void setupOverlayListeners() {
+        View.OnClickListener toggleOverlayListener = new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (isErrorPanelVisible()) return;
+                setOverlayControlsVisible(!overlayVisible);
+                if (overlayVisible && internalPlayer != null && internalPlayer.isPlaying()) {
+                    scheduleOverlayAutoHide();
+                }
+            }
+        };
+        if (orcaPlayerView != null) {
+            orcaPlayerView.setUseController(false);
+            orcaPlayerView.setOnClickListener(toggleOverlayListener);
+        }
+        if (overlayControls != null) {
+            overlayControls.setOnClickListener(toggleOverlayListener);
+        }
+        View backBtn = findViewById(R.id.btn_overlay_back);
+        if (backBtn != null) {
+            backBtn.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    if (isFullscreenMode) {
+                        userExitedFullscreen = true;
+                        exitFullscreenMode();
+                    } else {
+                        onBackPressed();
+                    }
+                }
+            });
+        }
+        View settingsBtn = findViewById(R.id.btn_overlay_settings);
+        if (settingsBtn != null) {
+            settingsBtn.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    showPlaybackSettingsDialog();
+                }
+            });
+        }
+        View.OnClickListener toggleFsListener = new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (isFullscreenMode) {
+                    userExitedFullscreen = true;
+                    exitFullscreenMode();
+                } else {
+                    enterFullscreenByConfig();
+                }
+            }
+        };
+        View fsTop = findViewById(R.id.btn_overlay_fullscreen_top);
+        if (fsTop != null) fsTop.setOnClickListener(toggleFsListener);
+        View fsBottom = findViewById(R.id.btn_overlay_fullscreen);
+        if (fsBottom != null) fsBottom.setOnClickListener(toggleFsListener);
+
+        if (overlayPlayPauseBtn != null) {
+            overlayPlayPauseBtn.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    if (internalPlayer != null && internalPlayer.isInitialized()) {
+                        internalPlayer.togglePlayPause();
+                        scheduleOverlayAutoHide();
+                    }
+                }
+            });
+        }
+        View rewBtn = findViewById(R.id.btn_overlay_rewind_10);
+        if (rewBtn != null) {
+            rewBtn.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    if (internalPlayer != null && internalPlayer.isInitialized()) {
+                        internalPlayer.seekBy(-10000L);
+                        updateTimeReadout(getActivePositionMs(), getActiveDurationMs());
+                        scheduleOverlayAutoHide();
+                    }
+                }
+            });
+        }
+        View fwdBtn = findViewById(R.id.btn_overlay_forward_10);
+        if (fwdBtn != null) {
+            fwdBtn.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    if (internalPlayer != null && internalPlayer.isInitialized()) {
+                        internalPlayer.seekBy(10000L);
+                        updateTimeReadout(getActivePositionMs(), getActiveDurationMs());
+                        scheduleOverlayAutoHide();
+                    }
+                }
+            });
+        }
+        if (overlayVolumeBtn != null) {
+            overlayVolumeBtn.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    if (internalPlayer != null) {
+                        internalPlayer.toggleMute();
+                        updateTimeReadout(getActivePositionMs(), getActiveDurationMs());
+                        scheduleOverlayAutoHide();
+                    }
+                }
+            });
+        }
+        if (overlaySpeedBtn != null) {
+            overlaySpeedBtn.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    showPlaybackSpeedDialog();
+                }
+            });
+        }
+        if (overlayResizeBtn != null) {
+            overlayResizeBtn.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    cycleResizeMode();
+                }
+            });
+        }
+        if (overlaySeekBar != null) {
+            overlaySeekBar.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+                @Override
+                public void onProgressChanged(android.widget.SeekBar seekBar, int progress, boolean fromUser) {
+                    if (fromUser) {
+                        int dur = getActiveDurationMs();
+                        if (dur > 0 && overlayCurrentTimeText != null) {
+                            int target = (int) (((long) progress * (long) dur) / 1000L);
+                            overlayCurrentTimeText.setText(Utils.formatDuration(target / 1000));
+                        }
+                    }
+                }
+
+                @Override
+                public void onStartTrackingTouch(android.widget.SeekBar seekBar) {
+                    overlayUserSeeking = true;
+                    overlayHideHandler.removeCallbacks(overlayHideRunnable);
+                }
+
+                @Override
+                public void onStopTrackingTouch(android.widget.SeekBar seekBar) {
+                    overlayUserSeeking = false;
+                    int dur = getActiveDurationMs();
+                    if (dur > 0) {
+                        int target = (int) (((long) seekBar.getProgress() * (long) dur) / 1000L);
+                        videoPosition = target;
+                        if (internalPlayer != null && internalPlayer.isInitialized()) {
+                            internalPlayer.seekTo(target);
+                        }
+                        updateTimeReadout(target, dur);
+                    }
+                    scheduleOverlayAutoHide();
+                }
+            });
+        }
+        View retryBtn = findViewById(R.id.btn_player_error_retry);
+        if (retryBtn != null) {
+            retryBtn.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    hideErrorPanel();
+                    hasAttemptedSourceRefresh = false;
+                    if (localPlaybackMode && localPlaybackUri != null) {
+                        showVideoLoadingUI();
+                        loadVideoUri(localPlaybackUri);
+                    } else if (videoId != null && videoId.length() > 0) {
+                        showVideoLoadingUI();
+                        resolveStreamTask = new ResolveStreamTask(null);
+                        resolveStreamTask.execute(videoId);
+                    }
+                }
+            });
+        }
+        View externalBtn = findViewById(R.id.btn_player_error_external);
+        if (externalBtn != null) {
+            externalBtn.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    if (videoUrl != null && videoUrl.length() > 0) {
+                        launchExternalPlayer(Uri.parse(videoUrl));
+                    } else if (currentPlaybackSource != null && currentPlaybackSource.url.length() > 0) {
+                        launchExternalPlayer(Uri.parse(currentPlaybackSource.url));
+                    } else {
+                        Toast.makeText(context, R.string.wait_for_load, Toast.LENGTH_SHORT).show();
+                    }
+                }
+            });
+        }
+    }
+
+    private void setOverlayControlsVisible(boolean visible) {
+        overlayVisible = visible;
+        if (overlayControls != null) {
+            overlayControls.setVisibility(visible ? View.VISIBLE : View.GONE);
+        }
+    }
+
+    private void scheduleOverlayAutoHide() {
+        overlayHideHandler.removeCallbacks(overlayHideRunnable);
+        overlayHideHandler.postDelayed(overlayHideRunnable, 3500L);
+    }
+
+    private void showErrorPanel(int messageResId) {
+        if (overlayRoot != null) overlayRoot.setVisibility(View.VISIBLE);
+        if (overlayControls != null) overlayControls.setVisibility(View.GONE);
+        if (overlayErrorPanel != null) overlayErrorPanel.setVisibility(View.VISIBLE);
+        if (overlayErrorText != null) overlayErrorText.setText(messageResId);
+        overlayHideHandler.removeCallbacks(overlayHideRunnable);
+    }
+
+    private void hideErrorPanel() {
+        if (overlayErrorPanel != null) overlayErrorPanel.setVisibility(View.GONE);
+    }
+
+    private boolean isErrorPanelVisible() {
+        return overlayErrorPanel != null && overlayErrorPanel.getVisibility() == View.VISIBLE;
+    }
+
+    private void cycleResizeMode() {
+        resizeMode = resizeMode.next();
+        if (internalPlayer != null) {
+            internalPlayer.setResizeMode(resizeMode);
+        }
+        if (overlayResizeBtn != null) {
+            overlayResizeBtn.setText(resizeMode.labelResId);
+        }
+        Toast.makeText(context, resizeMode.labelResId, Toast.LENGTH_SHORT).show();
+        scheduleOverlayAutoHide();
     }
 
     private void setupAdapters() {
@@ -2050,16 +2658,12 @@ public class VideoActivity extends Activity {
             playerSeekBar.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
                 @Override
                 public void onProgressChanged(android.widget.SeekBar seekBar, int progress, boolean fromUser) {
-                    if (fromUser && videoView != null && videoPrepared) {
-                        try {
-                            int dur = videoView.getDuration();
-                            if (dur > 0) {
-                                int target = (int) (((long) progress * (long) dur) / 1000L);
-                                if (timeTextView != null) {
-                                    timeTextView.setText(Utils.formatDuration(target / 1000) + " / " + Utils.formatDuration(dur / 1000));
-                                }
-                            }
-                        } catch (Exception ignored) {}
+                    if (fromUser) {
+                        int dur = getActiveDurationMs();
+                        if (dur > 0 && timeTextView != null) {
+                            int target = (int) (((long) progress * (long) dur) / 1000L);
+                            timeTextView.setText(Utils.formatDuration(target / 1000) + " / " + Utils.formatDuration(dur / 1000));
+                        }
                     }
                 }
 
@@ -2071,16 +2675,16 @@ public class VideoActivity extends Activity {
                 @Override
                 public void onStopTrackingTouch(android.widget.SeekBar seekBar) {
                     userSeeking = false;
-                    if (videoView != null && videoPrepared) {
-                        try {
-                            int dur = videoView.getDuration();
-                            if (dur > 0) {
-                                int target = (int) (((long) seekBar.getProgress() * (long) dur) / 1000L);
-                                videoPosition = target;
-                                videoView.seekTo(target);
-                                updateTimeReadout(target, dur);
-                            }
-                        } catch (Exception ignored) {}
+                    int dur = getActiveDurationMs();
+                    if (dur > 0) {
+                        int target = (int) (((long) seekBar.getProgress() * (long) dur) / 1000L);
+                        videoPosition = target;
+                        if (internalPlayer != null && internalPlayer.isInitialized()) {
+                            internalPlayer.seekTo(target);
+                        } else if (videoView != null && videoPrepared) {
+                            try { videoView.seekTo(target); } catch (Exception ignored) {}
+                        }
+                        updateTimeReadout(target, dur);
                     }
                 }
             });
@@ -2089,6 +2693,11 @@ public class VideoActivity extends Activity {
             playerPlayPauseButton.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View view) {
+                    if (internalPlayer != null && internalPlayer.isInitialized()) {
+                        internalPlayer.togglePlayPause();
+                        updateTimeReadout(getActivePositionMs(), getActiveDurationMs());
+                        return;
+                    }
                     if (videoView == null || !videoPrepared) return;
                     try {
                         if (videoView.isPlaying()) {
@@ -2107,6 +2716,11 @@ public class VideoActivity extends Activity {
             rewindBtn.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View view) {
+                    if (internalPlayer != null && internalPlayer.isInitialized()) {
+                        internalPlayer.seekBy(-10000L);
+                        updateTimeReadout(getActivePositionMs(), getActiveDurationMs());
+                        return;
+                    }
                     if (videoView == null || !videoPrepared) return;
                     try {
                         int target = Math.max(0, videoView.getCurrentPosition() - 10000);
@@ -2122,6 +2736,11 @@ public class VideoActivity extends Activity {
             forwardBtn.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View view) {
+                    if (internalPlayer != null && internalPlayer.isInitialized()) {
+                        internalPlayer.seekBy(10000L);
+                        updateTimeReadout(getActivePositionMs(), getActiveDurationMs());
+                        return;
+                    }
                     if (videoView == null || !videoPrepared) return;
                     try {
                         int dur = Math.max(0, videoView.getDuration());
@@ -2231,13 +2850,11 @@ public class VideoActivity extends Activity {
                                     videoStream = info.instance;
                                     updatePlaybackViaText(info.host);
 
-                                    if (!config.isUseExternalPlayer()) {
-                                        thumbnail.setVisibility(View.INVISIBLE);
-                                        play.setVisibility(View.GONE);
-                                    }
+                                    thumbnail.setVisibility(View.INVISIBLE);
+                                    play.setVisibility(View.GONE);
                                     findViewById(R.id.video_loading).setVisibility(View.VISIBLE);
 
-                                    if (videoView != null && videoPlaying && !config.isUseExternalPlayer()) {
+                                    if (videoPlaying || (internalPlayer != null && internalPlayer.isInitialized())) {
                                         resetVideo();
                                     }
                                     findViewById(R.id.video_loading).setVisibility(View.VISIBLE);
@@ -2532,52 +3149,37 @@ public class VideoActivity extends Activity {
     }
 
     private void loadVideoUri(final String targetUrl) {
-        Log.d("VideoActivity", targetUrl);
-        if (config.isAsyncSetVideoUri()) {
-            boolean surfaceReady = false;
-            try {
-                android.view.Surface surface = videoView.getHolder().getSurface();
-                if (surface != null) {
-                    if (OrcaApp.SDK >= 9) {
-                        surfaceReady = (Boolean) surface.getClass().getMethod("isValid").invoke(surface);
-                    } else {
-                        surfaceReady = true; // For archaic devices, assuming non-null surface is ready
-                    }
-                }
-            } catch (Exception ignored) {}
-
-            if (surfaceReady) {
-                // Surface is fully ready right now, safe to run async
-                executeAsyncSetVideoUri(targetUrl);
-            } else {
-                // If the surface isn't ready, wait for surfaceCreated first
-                videoView.getHolder().addCallback(new android.view.SurfaceHolder.Callback() {
-                    @Override
-                    public void surfaceCreated(android.view.SurfaceHolder holder) {
-                        videoView.getHolder().removeCallback(this);
-                        // Post inside UI queue to guarantee VideoView's own surfaceCreated finishes first
-                        videoView.post(new Runnable() {
-                            @Override
-                            public void run() {
-                                executeAsyncSetVideoUri(targetUrl);
-                            }
-                        });
-                    }
-
-                    @Override
-                    public void surfaceChanged(android.view.SurfaceHolder holder, int format, int width, int height) {}
-
-                    @Override
-                    public void surfaceDestroyed(android.view.SurfaceHolder holder) {}
-                });
-            }
-        } else {
-            videoView.setVideoURI(Uri.parse(targetUrl));
-            videoView.requestFocus(0);
-            setupVideoTimeout();
-            videoView.requestLayout();
-            videoView.invalidate();
+        if (targetUrl == null || targetUrl.length() == 0) return;
+        ensureInternalPlayer();
+        hideErrorPanel();
+        if (videoView != null) {
+            videoView.setVisibility(View.GONE);
         }
+        if (orcaPlayerView != null) {
+            orcaPlayerView.setVisibility(View.VISIBLE);
+        }
+        if (overlayRoot != null) {
+            overlayRoot.setVisibility(View.VISIBLE);
+        }
+        if (overlayTitleText != null) {
+            if (video != null && video.title != null) {
+                overlayTitleText.setText(video.title);
+            }
+        }
+
+        PlaybackSource source = currentPlaybackSource;
+        if (source == null || !targetUrl.equals(source.url)) {
+            boolean isLocal = localPlaybackMode || PlaybackSource.isLocalUri(targetUrl);
+            String host = isLocal ? getString(R.string.downloads_title)
+                    : (videoStream != null ? videoStream.getHost() : (api != null ? api.getHost() : ""));
+            source = PlaybackSource.fromSingleUrl(targetUrl, host, isLocal);
+            currentPlaybackSource = source;
+        }
+        Log.d("VideoActivity", "Loading internal Media3 player: " + source.toSafeDebugString());
+        internalPlayer.setSpeed(playbackSpeed);
+        internalPlayer.setResizeMode(resizeMode);
+        internalPlayer.load(source, Math.max(0L, videoPosition), true);
+        setupVideoTimeout();
     }
 
     /**
@@ -3053,6 +3655,141 @@ public class VideoActivity extends Activity {
         Toast.makeText(context, R.string.downloads_queued_toast, Toast.LENGTH_SHORT).show();
     }
 
+    private void showPlaybackSettingsDialog() {
+        final List<String> labels = new ArrayList<String>();
+        final List<Runnable> actions = new ArrayList<Runnable>();
+
+        labels.add(getString(R.string.video_quality));
+        actions.add(new Runnable() { @Override public void run() { showQualityDialog(); } });
+
+        labels.add(getString(R.string.player_speed) + " (" + PlaybackSpeed.formatLabel(playbackSpeed) + ")");
+        actions.add(new Runnable() { @Override public void run() { showPlaybackSpeedDialog(); } });
+
+        labels.add(getString(R.string.player_audio_tracks));
+        actions.add(new Runnable() { @Override public void run() { showAudioTrackDialog(); } });
+
+        labels.add(getString(R.string.player_subtitles));
+        actions.add(new Runnable() { @Override public void run() { showSubtitleDialog(); } });
+
+        labels.add(getString(R.string.player_resize_mode) + " (" + getString(resizeMode.labelResId) + ")");
+        actions.add(new Runnable() { @Override public void run() { cycleResizeMode(); } });
+
+        labels.add(getString(R.string.player_volume));
+        actions.add(new Runnable() { @Override public void run() { showVolumeDialog(); } });
+
+        if (videoUrl != null && videoUrl.length() > 0) {
+            labels.add(getString(R.string.player_open_external));
+            actions.add(new Runnable() {
+                @Override
+                public void run() {
+                    launchExternalPlayer(Uri.parse(videoUrl));
+                }
+            });
+        }
+
+        new AlertDialog.Builder(context)
+                .setTitle(R.string.player_settings)
+                .setItems(labels.toArray(new CharSequence[0]), new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        if (which >= 0 && which < actions.size()) {
+                            actions.get(which).run();
+                        }
+                    }
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    private void showAudioTrackDialog() {
+        if (internalPlayer == null || !internalPlayer.isInitialized()) {
+            Toast.makeText(context, R.string.wait_for_load, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        final List<TrackSelectionHelper.TrackOption> tracks = internalPlayer.getAudioTracks();
+        if (tracks.size() <= 1) {
+            Toast.makeText(context, R.string.player_audio_single, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        CharSequence[] items = new CharSequence[tracks.size()];
+        int checked = 0;
+        for (int i = 0; i < tracks.size(); i++) {
+            items[i] = tracks.get(i).label;
+            if (tracks.get(i).isSelected) checked = i;
+        }
+        new AlertDialog.Builder(context)
+                .setTitle(R.string.player_audio_tracks)
+                .setSingleChoiceItems(items, checked, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        dialog.dismiss();
+                        internalPlayer.applyAudioTrack(tracks.get(which));
+                    }
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    private void showSubtitleDialog() {
+        if (internalPlayer == null || !internalPlayer.isInitialized()) {
+            Toast.makeText(context, R.string.wait_for_load, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        final List<TrackSelectionHelper.TrackOption> tracks =
+                internalPlayer.getSubtitleTracks(getString(R.string.player_subtitles_off));
+        if (tracks.isEmpty()) {
+            Toast.makeText(context, R.string.player_subtitles_none, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        CharSequence[] items = new CharSequence[tracks.size()];
+        int checked = 0;
+        for (int i = 0; i < tracks.size(); i++) {
+            items[i] = tracks.get(i).label;
+            if (tracks.get(i).isSelected) checked = i;
+        }
+        new AlertDialog.Builder(context)
+                .setTitle(R.string.player_subtitles)
+                .setSingleChoiceItems(items, checked, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        dialog.dismiss();
+                        internalPlayer.applySubtitleTrack(tracks.get(which));
+                    }
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    private void showVolumeDialog() {
+        if (internalPlayer == null) return;
+        int pad = (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 20f, getResources().getDisplayMetrics());
+        LinearLayout box = new LinearLayout(context);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(pad, pad, pad, pad / 2);
+
+        final android.widget.SeekBar slider = new android.widget.SeekBar(context);
+        slider.setMax(100);
+        slider.setProgress(Math.round(internalPlayer.getVolume() * 100f));
+        slider.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(android.widget.SeekBar seekBar, int progress, boolean fromUser) {
+                if (fromUser && internalPlayer != null) {
+                    internalPlayer.setVolume(progress / 100f);
+                    updateTimeReadout(getActivePositionMs(), getActiveDurationMs());
+                }
+            }
+            @Override public void onStartTrackingTouch(android.widget.SeekBar seekBar) {}
+            @Override public void onStopTrackingTouch(android.widget.SeekBar seekBar) {}
+        });
+        box.addView(slider);
+
+        new AlertDialog.Builder(context)
+                .setTitle(R.string.player_volume)
+                .setView(box)
+                .setPositiveButton(android.R.string.ok, null)
+                .show();
+    }
+
     private void showPlaybackSpeedDialog() {
         final String[] labels = PlaybackSpeed.getDisplayLabels();
         int checked = PlaybackSpeed.closestPresetIndex(playbackSpeed);
@@ -3065,6 +3802,12 @@ public class VideoActivity extends Activity {
                         playbackSpeed = PlaybackSpeed.SUPPORTED_SPEEDS[which];
                         if (speedButton != null) {
                             speedButton.setText(PlaybackSpeed.formatLabel(playbackSpeed));
+                        }
+                        if (overlaySpeedBtn != null) {
+                            overlaySpeedBtn.setText(PlaybackSpeed.formatLabel(playbackSpeed));
+                        }
+                        if (internalPlayer != null) {
+                            internalPlayer.setSpeed(playbackSpeed);
                         }
                         if (activeMediaPlayer != null && videoPrepared) {
                             boolean wasPlaying = false;
@@ -3116,11 +3859,12 @@ public class VideoActivity extends Activity {
             Toast.makeText(context, R.string.wait_for_load, Toast.LENGTH_SHORT).show();
             return;
         }
-        int pos = videoPosition;
-        if (videoView != null && videoPrepared) {
+        int pos = getActivePositionMs();
+        videoPosition = pos;
+        if (internalPlayer != null && internalPlayer.isPlaying()) {
+            internalPlayer.pause();
+        } else if (videoView != null && videoPrepared) {
             try {
-                pos = Math.max(0, videoView.getCurrentPosition());
-                videoPosition = pos;
                 if (videoView.isPlaying()) {
                     videoView.pause();
                 }
@@ -3435,6 +4179,64 @@ public class VideoActivity extends Activity {
      * and duration restriction validations based on standard player behavior.
      */
     private void showQualityDialog() {
+        // First prefer real adaptive tracks exposed by Media3 (HLS/DASH) when available.
+        if (internalPlayer != null && internalPlayer.isInitialized()) {
+            final List<TrackSelectionHelper.QualityItem> media3Qualities =
+                    internalPlayer.getVideoQualities(getString(R.string.player_quality_auto));
+            if (media3Qualities.size() > 1) {
+                CharSequence[] labels = new CharSequence[media3Qualities.size()];
+                int checked = 0;
+                for (int i = 0; i < media3Qualities.size(); i++) {
+                    labels[i] = media3Qualities.get(i).label;
+                    if (media3Qualities.get(i).isSelected) checked = i;
+                }
+                new AlertDialog.Builder(context)
+                        .setTitle(R.string.select_quality)
+                        .setSingleChoiceItems(labels, checked, new DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(DialogInterface dialog, int which) {
+                                dialog.dismiss();
+                                internalPlayer.applyVideoQuality(media3Qualities.get(which));
+                            }
+                        })
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .show();
+                return;
+            }
+        }
+
+        // Next prefer real extracted stream qualities from Invidious/Piped (never invent fake qualities!).
+        if (currentPlaybackSource != null && currentPlaybackSource.qualities.size() > 1) {
+            final List<PlaybackSource.QualityOption> realOpts = currentPlaybackSource.qualities;
+            CharSequence[] labels = new CharSequence[realOpts.size()];
+            int checked = 0;
+            for (int i = 0; i < realOpts.size(); i++) {
+                PlaybackSource.QualityOption opt = realOpts.get(i);
+                labels[i] = opt.label;
+                if (opt.url.equals(currentPlaybackSource.url)) {
+                    checked = i;
+                }
+            }
+            new AlertDialog.Builder(context)
+                    .setTitle(R.string.select_quality)
+                    .setSingleChoiceItems(labels, checked, new DialogInterface.OnClickListener() {
+                        @Override
+                        public void onClick(DialogInterface dialog, int which) {
+                            dialog.dismiss();
+                            PlaybackSource.QualityOption chosen = realOpts.get(which);
+                            if (chosen.url.equals(currentPlaybackSource.url)) return;
+                            currentPlaybackSource = currentPlaybackSource.withSelectedQuality(chosen);
+                            videoUrl = chosen.url;
+                            if (internalPlayer != null) {
+                                internalPlayer.switchSourceKeepingPosition(currentPlaybackSource);
+                            }
+                        }
+                    })
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .show();
+            return;
+        }
+
         if (video == null) {
             Toast.makeText(context, R.string.wait_for_load, Toast.LENGTH_SHORT).show();
             return;
@@ -3604,6 +4406,7 @@ public class VideoActivity extends Activity {
     private class ResolveStreamTask extends LegacyTask<String, String, String> {
         private VideoStream targetInstance;
         private VideoStream[] successInstance = new VideoStream[1];
+        private PlaybackSource resolvedSource = null;
         private String errorMessage;
         private boolean isFileNotFound;
         private String requestedQuality;
@@ -3666,15 +4469,13 @@ public class VideoActivity extends Activity {
                             return ((Conversion) targetInstance).getConvUrl(id, Codec.fromIndex(config.getConvertCodec()));
                         }
                         if (isCancelled()) return null;
-                        return targetInstance.getVideoUrl(id, quality, timeout);
+                        resolvedSource = StreamSourceResolver.resolveFromInstance(targetInstance, id, quality, timeout);
+                        return resolvedSource != null ? resolvedSource.url : null;
                     } catch (Exception e) {
                         if (isCancelled()) return null;
-                        // If it is a FileNotFoundException and conversion is NOT enabled,
-                        // it means the video itself is missing (404), so we should rethrow it.
                         if (e instanceof java.io.FileNotFoundException && !config.isConvertVideos()) {
                             throw e;
                         }
-                        // Exclude this instance from conversion list on any failure
                         if (config.isConvertVideos() && targetInstance instanceof Conversion) {
                             Manager.getInstance().getConversion().remove((Conversion) targetInstance);
                         }
@@ -3684,7 +4485,8 @@ public class VideoActivity extends Activity {
                 if (isCancelled()) return null;
                 if (config.isConvertVideos())
                     return Manager.getInstance().getConvUrl(id, quality, Codec.fromIndex(config.getConvertCodec()), successInstance, attemptListener);
-                return Manager.getInstance().getVideoUrl(id, quality, timeout, successInstance, attemptListener);
+                resolvedSource = StreamSourceResolver.resolveWithFallback(id, quality, timeout, successInstance, attemptListener);
+                return resolvedSource != null ? resolvedSource.url : null;
             } catch (java.io.FileNotFoundException e) {
                 isFileNotFound = true;
                 errorMessage = e.getMessage();
@@ -3711,6 +4513,15 @@ public class VideoActivity extends Activity {
             if (resultUrl != null) {
                 if (successInstance[0] != null) {
                     videoStream = successInstance[0];
+                }
+                if (resolvedSource != null) {
+                    currentPlaybackSource = resolvedSource;
+                } else {
+                    boolean isLocal = VideoStorage.isCachedVideoPath(context, resultUrl);
+                    currentPlaybackSource = PlaybackSource.fromSingleUrl(
+                            resultUrl,
+                            videoStream != null ? videoStream.getHost() : "",
+                            isLocal);
                 }
                 VideoCache.putStream(videoId, resultUrl, requestedQuality, videoStream);
                 if (VideoStorage.isCachedVideoPath(context, resultUrl)) {
@@ -3779,16 +4590,17 @@ public class VideoActivity extends Activity {
      */
     private void launchExternalPlayer(Uri data) {
         Intent intent = new Intent(Intent.ACTION_VIEW);
-        intent.setDataAndType(data, "video/mp4");
+        String mime = PlaybackSource.detectMimeType(data != null ? data.toString() : "", null);
+        intent.setDataAndType(data, mime != null ? mime : "video/*");
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         try {
             startActivity(intent);
             addToHistory();
+            externalPlayerHandler.removeCallbacks(externalPlayerRestoreRunnable);
+            externalPlayerHandler.postDelayed(externalPlayerRestoreRunnable, EXTERNAL_PLAYER_RESTORE_DELAY);
         } catch (Exception e) {
-            e.printStackTrace();
+            Toast.makeText(context, R.string.player_no_external_app, Toast.LENGTH_SHORT).show();
         }
-        externalPlayerHandler.removeCallbacks(externalPlayerRestoreRunnable);
-        externalPlayerHandler.postDelayed(externalPlayerRestoreRunnable, EXTERNAL_PLAYER_RESTORE_DELAY);
     }
 
     private void proceedPlay(final String targetUrl) {
@@ -3803,40 +4615,33 @@ public class VideoActivity extends Activity {
         else if (videoStream != null)
             updatePlaybackViaText(videoStream.getHost());
 
-        if (config.isUseExternalPlayer()) {
-            if (shouldStream) {
-                launchExternalPlayer(Uri.parse(playableUrl));
-            } else {
+        // Internal Media3 player is ALWAYS the default for normal playback.
+        // External player is strictly a manual user choice via the player menu.
+        resetVideo();
+        videoPlaying = true;
+
+        if (isActivityStopped) {
+            videoUrl = shouldStream ? playableUrl : null;
+            if (!shouldStream) {
                 downloadVideoTask = new DownloadVideoTask();
                 downloadVideoTask.execute(targetUrl);
             }
+            return;
+        }
+
+        attachVideoListeners();
+
+        if (shouldStream) {
+            videoUrl = playableUrl;
+            if (isLocal) {
+                currentPlaybackSource = PlaybackSource.fromSingleUrl(playableUrl, getString(R.string.cache), true);
+            }
+            if (orcaPlayerView != null) orcaPlayerView.setVisibility(View.VISIBLE);
+            loadVideoUri(playableUrl);
         } else {
-            resetVideo();
-            videoPlaying = true;
-
-            if (isActivityStopped) {
-                // Keep the background resolution running, but do not touch the UI/player yet.
-                // Save the URL, and let onResume handle the playback when the user returns.
-                videoUrl = shouldStream ? playableUrl : null;
-                if (!shouldStream) {
-                    downloadVideoTask = new DownloadVideoTask();
-                    downloadVideoTask.execute(targetUrl);
-                }
-                return;
-            }
-
-            applyOpenCoreLayoutFix();
-            attachVideoListeners();
-
-            if (shouldStream) {
-                videoUrl = playableUrl;
-                videoView.setVisibility(View.VISIBLE);
-                loadVideoUri(playableUrl);
-            } else {
-                videoUrl = null;
-                downloadVideoTask = new DownloadVideoTask();
-                downloadVideoTask.execute(targetUrl);
-            }
+            videoUrl = null;
+            downloadVideoTask = new DownloadVideoTask();
+            downloadVideoTask.execute(targetUrl);
         }
     }
 
@@ -3964,19 +4769,15 @@ public class VideoActivity extends Activity {
 
             if (videoFile != null) {
                 String playableUrl = VideoStorage.toPlayableUri(context, videoFile.getAbsolutePath());
-                if (config.isUseExternalPlayer()) {
-                    launchExternalPlayer(Uri.parse(playableUrl));
-                } else {
-                    resetVideo();
-                    videoUrl = playableUrl;
-                    videoPlaying = true;
-                    if (isActivityStopped) return;
-                    applyOpenCoreLayoutFix();
-                    attachVideoListeners();
+                resetVideo();
+                videoUrl = playableUrl;
+                currentPlaybackSource = PlaybackSource.fromSingleUrl(playableUrl, getString(R.string.cache), true);
+                videoPlaying = true;
+                if (isActivityStopped) return;
+                attachVideoListeners();
 
-                    videoView.setVisibility(View.VISIBLE);
-                    loadVideoUri(videoUrl);
-                }
+                if (orcaPlayerView != null) orcaPlayerView.setVisibility(View.VISIBLE);
+                loadVideoUri(videoUrl);
             } else {
                 boolean isOffline = !Utils.hasConnection(context);
                 Object instanceToRemove = isUsingMetadataUrl ? api : videoStream;

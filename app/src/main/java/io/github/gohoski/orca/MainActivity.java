@@ -2116,9 +2116,10 @@ public class MainActivity extends Activity implements InstancesUpdater.OnInstanc
                     public void onClick(android.content.DialogInterface dialog, int which) {
                         java.io.File selected = downloadedFiles.get(which);
                         try {
-                            Intent playIntent = new Intent(Intent.ACTION_VIEW);
                             android.net.Uri contentUri = VideoStorage.getVideoUri(MainActivity.this, selected);
-                            playIntent.setDataAndType(contentUri, "video/mp4");
+                            Intent playIntent = new Intent(MainActivity.this, VideoActivity.class);
+                            playIntent.putExtra(VideoActivity.EXTRA_LOCAL_URI, contentUri.toString());
+                            playIntent.putExtra(VideoActivity.EXTRA_LOCAL_TITLE, selected.getName());
                             playIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                             startActivity(playIntent);
                         } catch (Exception e) {

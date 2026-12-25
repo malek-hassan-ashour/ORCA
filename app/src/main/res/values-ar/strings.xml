@@ -509,4 +509,30 @@
     <string name="intel_channel_excluded_toast">تم استبعاد القناة من التوصيات</string>
     <string name="intel_sync_partial">تعذّر تحديث بعض القنوات، يتم عرض الفيديوهات المخزّنة.</string>
     <string name="intel_sync_offline">لا يوجد اتصال — تعذّر تحديث الاشتراكات حالياً.</string>
+
+    <!-- ترقية التشغيل v1.3.0 — المشغل الداخلي Media3 -->
+    <string name="player_settings">إعدادات التشغيل</string>
+    <string name="player_quality_auto">تلقائي</string>
+    <string name="player_audio_tracks">مسار الصوت</string>
+    <string name="player_audio_single">مسار صوتي واحد</string>
+    <string name="player_subtitles">الترجمة</string>
+    <string name="player_subtitles_off">إيقاف</string>
+    <string name="player_subtitles_none">لا توجد ترجمة متاحة</string>
+    <string name="player_resize_mode">نسبة العرض</string>
+    <string name="player_resize_fit">ملاءمة</string>
+    <string name="player_resize_fill">تمديد</string>
+    <string name="player_resize_zoom">تكبير</string>
+    <string name="player_volume">مستوى الصوت</string>
+    <string name="player_mute">كتم الصوت</string>
+    <string name="player_unmute">إلغاء الكتم</string>
+    <string name="player_retry">إعادة المحاولة</string>
+    <string name="player_open_external">فتح بمشغل خارجي</string>
+    <string name="player_no_external_app">لم يتم العثور على مشغل فيديو خارجي</string>
+    <string name="player_err_network">انقطع الاتصال بالشبكة. تحقق من الاتصال وأعد المحاولة.</string>
+    <string name="player_err_expired">انتهت صلاحية رابط البث أو تم رفضه. اضغط إعادة المحاولة للتحديث.</string>
+    <string name="player_err_not_found">لم يتم العثور على بث الفيديو على هذا الخادم.</string>
+    <string name="player_err_server">حدث خطأ من الخادم أثناء تحميل البث.</string>
+    <string name="player_err_audio">حدث خطأ في تشغيل الصوت. أعد المحاولة أو بدّل المسار.</string>
+    <string name="player_err_generic">تعذّر تشغيل هذا الفيديو حالياً.</string>
 </resources>
+

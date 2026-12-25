@@ -104,12 +104,20 @@
                 android:background="@color/orca_bg_deep"
                 android:gravity="center">
 
+                <androidx.media3.ui.PlayerView
+                    android:id="@+id/orca_player_view"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:layout_gravity="center"
+                    android:visibility="gone" />
+
                 <io.github.gohoski.orca.ui.AspectRatioVideoView
                     android:id="@+id/video"
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
                     android:layout_gravity="center"
-                    android:scaleType="fitCenter" />
+                    android:scaleType="fitCenter"
+                    android:visibility="gone" />
 
                 <io.github.gohoski.orca.ui.AspectRatioImageView
                     android:id="@+id/thumbnail"
@@ -125,6 +133,8 @@
                     android:padding="18dp"
                     android:src="@drawable/ic_orca_play"
                     android:contentDescription="@string/play_action" />
+
+                <include layout="@layout/orca_player_overlay" />
 
                 <LinearLayout
                     android:id="@+id/video_loading"
