@@ -17,7 +17,7 @@ import android.database.sqlite.SQLiteOpenHelper;
  */
 public class OrcaDatabaseHelper extends SQLiteOpenHelper {
     public static final String DATABASE_NAME = "orca_discovery.db";
-    public static final int DATABASE_VERSION = 3;
+    public static final int DATABASE_VERSION = 4;
 
     public static final String TABLE_REGIONAL_PREFS = "regional_preferences";
     public static final String TABLE_VIDEO_CACHE = "video_cache";
@@ -26,6 +26,11 @@ public class OrcaDatabaseHelper extends SQLiteOpenHelper {
     public static final String TABLE_SEARCH_HISTORY = "search_history";
     public static final String TABLE_LOCAL_SUBSCRIPTIONS = "local_subscriptions";
     public static final String TABLE_DOWNLOADS = "downloads";
+    public static final String TABLE_BEHAVIOR_EVENTS = "behavior_events";
+    public static final String TABLE_INTEREST_PROFILE = "interest_profile";
+    public static final String TABLE_CHANNEL_SYNC_STATE = "channel_sync_state";
+    public static final String TABLE_INTELLIGENCE_META = "intelligence_meta";
+    public static final String TABLE_SUBSCRIPTION_FEED = "subscription_feed";
 
     public OrcaDatabaseHelper(Context context) {
         this(context, DATABASE_NAME);
@@ -40,6 +45,7 @@ public class OrcaDatabaseHelper extends SQLiteOpenHelper {
         createSchemaV1(db);
         applyV2Upgrade(db);
         applyV3Upgrade(db);
+        applyV4Upgrade(db);
     }
 
     @Override
@@ -49,6 +55,9 @@ public class OrcaDatabaseHelper extends SQLiteOpenHelper {
         }
         if (oldVersion < 3) {
             applyV3Upgrade(db);
+        }
+        if (oldVersion < 4) {
+            applyV4Upgrade(db);
         }
     }
 
@@ -175,6 +184,87 @@ public class OrcaDatabaseHelper extends SQLiteOpenHelper {
                 + "ON " + TABLE_DOWNLOADS + " (state, updated_at DESC)");
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_downloads_video_id "
                 + "ON " + TABLE_DOWNLOADS + " (video_id)");
+    }
+
+    /**
+     * Public so automated migration tests can construct a v3 schema directly and verify v3 -> v4 upgrade.
+     */
+    public static void createSchemaV3(SQLiteDatabase db) {
+        createSchemaV1(db);
+        applyV2Upgrade(db);
+        applyV3Upgrade(db);
+    }
+
+    private static void applyV4Upgrade(SQLiteDatabase db) {
+        addColumnIfMissing(db, TABLE_LOCAL_SUBSCRIPTIONS, "is_active", "INTEGER NOT NULL DEFAULT 1");
+        addColumnIfMissing(db, TABLE_LOCAL_SUBSCRIPTIONS, "last_fetched_at", "INTEGER NOT NULL DEFAULT 0");
+        addColumnIfMissing(db, TABLE_LOCAL_SUBSCRIPTIONS, "excluded_from_recs", "INTEGER NOT NULL DEFAULT 0");
+        addColumnIfMissing(db, TABLE_LOCAL_SUBSCRIPTIONS, "description", "TEXT");
+        addColumnIfMissing(db, TABLE_LOCAL_SUBSCRIPTIONS, "last_updated_at", "INTEGER NOT NULL DEFAULT 0");
+
+        db.execSQL("CREATE TABLE IF NOT EXISTS " + TABLE_BEHAVIOR_EVENTS + " ("
+                + "event_id TEXT PRIMARY KEY, "
+                + "entity_id TEXT NOT NULL, "
+                + "entity_type TEXT NOT NULL, "
+                + "event_type TEXT NOT NULL, "
+                + "channel_id TEXT, "
+                + "channel_name TEXT, "
+                + "title TEXT, "
+                + "category TEXT, "
+                + "watch_duration_sec INTEGER NOT NULL DEFAULT 0, "
+                + "completion_pct REAL NOT NULL DEFAULT 0, "
+                + "source TEXT, "
+                + "created_at INTEGER NOT NULL, "
+                + "dedupe_key TEXT UNIQUE ON CONFLICT IGNORE"
+                + ")");
+
+        db.execSQL("CREATE TABLE IF NOT EXISTS " + TABLE_INTEREST_PROFILE + " ("
+                + "topic_key TEXT PRIMARY KEY, "
+                + "topic_label TEXT NOT NULL, "
+                + "score REAL NOT NULL DEFAULT 0, "
+                + "confidence REAL NOT NULL DEFAULT 0, "
+                + "signal_count INTEGER NOT NULL DEFAULT 0, "
+                + "updated_at INTEGER NOT NULL"
+                + ")");
+
+        db.execSQL("CREATE TABLE IF NOT EXISTS " + TABLE_CHANNEL_SYNC_STATE + " ("
+                + "channel_id TEXT PRIMARY KEY, "
+                + "last_attempt_at INTEGER NOT NULL DEFAULT 0, "
+                + "last_success_at INTEGER NOT NULL DEFAULT 0, "
+                + "last_status TEXT NOT NULL DEFAULT 'idle', "
+                + "next_page_token TEXT, "
+                + "error_message TEXT"
+                + ")");
+
+        db.execSQL("CREATE TABLE IF NOT EXISTS " + TABLE_INTELLIGENCE_META + " ("
+                + "key TEXT PRIMARY KEY, "
+                + "value TEXT"
+                + ")");
+
+        db.execSQL("CREATE TABLE IF NOT EXISTS " + TABLE_SUBSCRIPTION_FEED + " ("
+                + "video_id TEXT PRIMARY KEY, "
+                + "channel_id TEXT NOT NULL, "
+                + "channel_name TEXT, "
+                + "title TEXT NOT NULL, "
+                + "thumbnail TEXT, "
+                + "duration TEXT, "
+                + "views INTEGER NOT NULL DEFAULT -1, "
+                + "published_at INTEGER NOT NULL DEFAULT 0, "
+                + "fetched_at INTEGER NOT NULL"
+                + ")");
+
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_local_subs_active "
+                + "ON " + TABLE_LOCAL_SUBSCRIPTIONS + " (is_active, subscribed_at DESC)");
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_behavior_events_time "
+                + "ON " + TABLE_BEHAVIOR_EVENTS + " (created_at DESC)");
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_behavior_events_entity "
+                + "ON " + TABLE_BEHAVIOR_EVENTS + " (entity_id, event_type)");
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_interest_profile_score "
+                + "ON " + TABLE_INTEREST_PROFILE + " (score DESC)");
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_subscription_feed_channel "
+                + "ON " + TABLE_SUBSCRIPTION_FEED + " (channel_id, published_at DESC)");
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_subscription_feed_published "
+                + "ON " + TABLE_SUBSCRIPTION_FEED + " (published_at DESC)");
     }
 
     private static void addColumnIfMissing(SQLiteDatabase db, String table, String column, String definition) {

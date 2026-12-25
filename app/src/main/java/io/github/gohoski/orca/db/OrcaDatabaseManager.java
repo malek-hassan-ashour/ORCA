@@ -13,8 +13,10 @@ import android.database.sqlite.SQLiteDatabase;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -662,13 +664,20 @@ public class OrcaDatabaseManager {
 
     public void addLocalSubscription(LocalSubscription sub) {
         if (sub == null || sub.channelId.trim().length() == 0) return;
+        String id = sub.channelId.trim();
+        long now = System.currentTimeMillis();
         ContentValues cv = new ContentValues();
-        cv.put("channel_id", sub.channelId.trim());
+        cv.put("channel_id", id);
         cv.put("channel_name", sub.channelName != null && sub.channelName.length() > 0
-                ? sub.channelName : sub.channelId.trim());
+                ? sub.channelName : id);
         cv.put("avatar_url", sub.avatarUrl != null ? sub.avatarUrl : "");
         cv.put("subscriber_count", sub.subscriberCount);
-        cv.put("subscribed_at", sub.subscribedAt > 0 ? sub.subscribedAt : System.currentTimeMillis());
+        cv.put("subscribed_at", sub.subscribedAt > 0 ? sub.subscribedAt : now);
+        cv.put("is_active", sub.isActive ? 1 : 0);
+        cv.put("last_fetched_at", sub.lastFetchedAt);
+        cv.put("excluded_from_recs", sub.excludedFromRecs ? 1 : 0);
+        cv.put("description", sub.description != null ? sub.description : "");
+        cv.put("last_updated_at", sub.lastUpdatedAt > 0 ? sub.lastUpdatedAt : now);
 
         SQLiteDatabase db = helper.getWritableDatabase();
         db.insertWithOnConflict(
@@ -678,11 +687,99 @@ public class OrcaDatabaseManager {
                 SQLiteDatabase.CONFLICT_REPLACE);
     }
 
+    /**
+     * Soft-unsubscribe keeps the channel record (with is_active = 0) so watch history
+     * and recommendation exclusions remain intact across resubscriptions.
+     */
+    public void deactivateLocalSubscription(String channelId) {
+        if (channelId == null || channelId.trim().length() == 0) return;
+        ContentValues cv = new ContentValues();
+        cv.put("is_active", 0);
+        cv.put("last_updated_at", System.currentTimeMillis());
+        SQLiteDatabase db = helper.getWritableDatabase();
+        db.update(
+                OrcaDatabaseHelper.TABLE_LOCAL_SUBSCRIPTIONS,
+                cv,
+                "channel_id = ?",
+                new String[] { channelId.trim() });
+    }
+
     public void removeLocalSubscription(String channelId) {
+        deactivateLocalSubscription(channelId);
+    }
+
+    public void deleteLocalSubscriptionHard(String channelId) {
         if (channelId == null || channelId.trim().length() == 0) return;
         SQLiteDatabase db = helper.getWritableDatabase();
         db.delete(
                 OrcaDatabaseHelper.TABLE_LOCAL_SUBSCRIPTIONS,
+                "channel_id = ?",
+                new String[] { channelId.trim() });
+    }
+
+    public void setChannelExcludedFromRecs(String channelId, String channelName, boolean excluded) {
+        if (channelId == null || channelId.trim().length() == 0) return;
+        String id = channelId.trim();
+        SQLiteDatabase db = helper.getWritableDatabase();
+        long now = System.currentTimeMillis();
+        ContentValues updateCv = new ContentValues();
+        updateCv.put("excluded_from_recs", excluded ? 1 : 0);
+        updateCv.put("last_updated_at", now);
+        int updated = db.update(
+                OrcaDatabaseHelper.TABLE_LOCAL_SUBSCRIPTIONS,
+                updateCv,
+                "channel_id = ?",
+                new String[] { id });
+        if (updated == 0 && excluded) {
+            ContentValues insertCv = new ContentValues();
+            insertCv.put("channel_id", id);
+            insertCv.put("channel_name", channelName != null && channelName.trim().length() > 0
+                    ? channelName.trim() : id);
+            insertCv.put("avatar_url", "");
+            insertCv.put("subscriber_count", -1);
+            insertCv.put("subscribed_at", now);
+            insertCv.put("is_active", 0);
+            insertCv.put("last_fetched_at", 0L);
+            insertCv.put("excluded_from_recs", 1);
+            insertCv.put("description", "");
+            insertCv.put("last_updated_at", now);
+            db.insertWithOnConflict(
+                    OrcaDatabaseHelper.TABLE_LOCAL_SUBSCRIPTIONS,
+                    null,
+                    insertCv,
+                    SQLiteDatabase.CONFLICT_REPLACE);
+        }
+    }
+
+    public void updateLocalSubscriptionMetadata(
+            String channelId,
+            String channelName,
+            String avatarUrl,
+            int subscriberCount,
+            String description,
+            long lastFetchedAt) {
+        if (channelId == null || channelId.trim().length() == 0) return;
+        ContentValues cv = new ContentValues();
+        if (channelName != null && channelName.trim().length() > 0) {
+            cv.put("channel_name", channelName.trim());
+        }
+        if (avatarUrl != null && avatarUrl.trim().length() > 0) {
+            cv.put("avatar_url", avatarUrl.trim());
+        }
+        if (subscriberCount >= 0) {
+            cv.put("subscriber_count", subscriberCount);
+        }
+        if (description != null) {
+            cv.put("description", description);
+        }
+        if (lastFetchedAt > 0L) {
+            cv.put("last_fetched_at", lastFetchedAt);
+        }
+        cv.put("last_updated_at", System.currentTimeMillis());
+        SQLiteDatabase db = helper.getWritableDatabase();
+        db.update(
+                OrcaDatabaseHelper.TABLE_LOCAL_SUBSCRIPTIONS,
+                cv,
                 "channel_id = ?",
                 new String[] { channelId.trim() });
     }
@@ -694,7 +791,7 @@ public class OrcaDatabaseManager {
         try {
             cursor = db.rawQuery(
                     "SELECT COUNT(*) FROM " + OrcaDatabaseHelper.TABLE_LOCAL_SUBSCRIPTIONS
-                            + " WHERE channel_id = ?",
+                            + " WHERE channel_id = ? AND is_active = 1",
                     new String[] { channelId.trim() });
             return cursor.moveToFirst() && cursor.getInt(0) > 0;
         } finally {
@@ -704,24 +801,49 @@ public class OrcaDatabaseManager {
         }
     }
 
-    public List<LocalSubscription> getLocalSubscriptions() {
-        List<LocalSubscription> list = new ArrayList<LocalSubscription>();
+    public LocalSubscription getLocalSubscription(String channelId) {
+        if (channelId == null || channelId.trim().length() == 0) return null;
         SQLiteDatabase db = helper.getReadableDatabase();
         Cursor cursor = null;
         try {
             cursor = db.rawQuery(
-                    "SELECT channel_id, channel_name, avatar_url, subscriber_count, subscribed_at "
+                    "SELECT channel_id, channel_name, avatar_url, subscriber_count, subscribed_at, "
+                            + "is_active, last_fetched_at, excluded_from_recs, description, last_updated_at "
                             + "FROM " + OrcaDatabaseHelper.TABLE_LOCAL_SUBSCRIPTIONS
-                            + " ORDER BY subscribed_at DESC",
-                    null);
+                            + " WHERE channel_id = ? LIMIT 1",
+                    new String[] { channelId.trim() });
+            if (cursor.moveToFirst()) {
+                return readLocalSubscription(cursor);
+            }
+            return null;
+        } finally {
+            if (cursor != null) {
+                cursor.close();
+            }
+        }
+    }
+
+    public List<LocalSubscription> getLocalSubscriptions() {
+        return getLocalSubscriptionsInternal(true);
+    }
+
+    public List<LocalSubscription> getAllLocalSubscriptionsIncludingInactive() {
+        return getLocalSubscriptionsInternal(false);
+    }
+
+    private List<LocalSubscription> getLocalSubscriptionsInternal(boolean activeOnly) {
+        List<LocalSubscription> list = new ArrayList<LocalSubscription>();
+        SQLiteDatabase db = helper.getReadableDatabase();
+        Cursor cursor = null;
+        try {
+            String sql = "SELECT channel_id, channel_name, avatar_url, subscriber_count, subscribed_at, "
+                    + "is_active, last_fetched_at, excluded_from_recs, description, last_updated_at "
+                    + "FROM " + OrcaDatabaseHelper.TABLE_LOCAL_SUBSCRIPTIONS
+                    + (activeOnly ? " WHERE is_active = 1" : "")
+                    + " ORDER BY subscribed_at DESC";
+            cursor = db.rawQuery(sql, null);
             while (cursor.moveToNext()) {
-                list.add(new LocalSubscription(
-                        cursor.getString(0),
-                        cursor.getString(1),
-                        cursor.getString(2),
-                        cursor.getInt(3),
-                        cursor.getLong(4)
-                ));
+                list.add(readLocalSubscription(cursor));
             }
         } finally {
             if (cursor != null) {
@@ -731,8 +853,75 @@ public class OrcaDatabaseManager {
         return list;
     }
 
+    public List<LocalSubscription> getExcludedChannels() {
+        List<LocalSubscription> list = new ArrayList<LocalSubscription>();
+        SQLiteDatabase db = helper.getReadableDatabase();
+        Cursor cursor = null;
+        try {
+            cursor = db.rawQuery(
+                    "SELECT channel_id, channel_name, avatar_url, subscriber_count, subscribed_at, "
+                            + "is_active, last_fetched_at, excluded_from_recs, description, last_updated_at "
+                            + "FROM " + OrcaDatabaseHelper.TABLE_LOCAL_SUBSCRIPTIONS
+                            + " WHERE excluded_from_recs = 1 ORDER BY channel_name COLLATE NOCASE ASC",
+                    null);
+            while (cursor.moveToNext()) {
+                list.add(readLocalSubscription(cursor));
+            }
+        } finally {
+            if (cursor != null) {
+                cursor.close();
+            }
+        }
+        return list;
+    }
+
+    public Set<String> getExcludedChannelIds() {
+        Set<String> set = new HashSet<String>();
+        List<LocalSubscription> list = getExcludedChannels();
+        for (int i = 0; i < list.size(); i++) {
+            set.add(list.get(i).channelId);
+        }
+        return set;
+    }
+
+    public Set<String> getActiveSubscribedChannelIds() {
+        Set<String> set = new HashSet<String>();
+        List<LocalSubscription> list = getLocalSubscriptions();
+        for (int i = 0; i < list.size(); i++) {
+            set.add(list.get(i).channelId);
+        }
+        return set;
+    }
+
     public int getLocalSubscriptionCount() {
-        return countRows(OrcaDatabaseHelper.TABLE_LOCAL_SUBSCRIPTIONS);
+        SQLiteDatabase db = helper.getReadableDatabase();
+        Cursor cursor = null;
+        try {
+            cursor = db.rawQuery(
+                    "SELECT COUNT(*) FROM " + OrcaDatabaseHelper.TABLE_LOCAL_SUBSCRIPTIONS
+                            + " WHERE is_active = 1",
+                    null);
+            return cursor.moveToFirst() ? cursor.getInt(0) : 0;
+        } finally {
+            if (cursor != null) {
+                cursor.close();
+            }
+        }
+    }
+
+    private static LocalSubscription readLocalSubscription(Cursor cursor) {
+        return new LocalSubscription(
+                cursor.getString(0),
+                cursor.getString(1),
+                cursor.getString(2),
+                cursor.getInt(3),
+                cursor.getLong(4),
+                cursor.getInt(5) != 0,
+                cursor.getLong(6),
+                cursor.getInt(7) != 0,
+                cursor.getString(8),
+                cursor.getLong(9)
+        );
     }
 
     // --- Background Downloads Queue ---
@@ -959,5 +1148,505 @@ public class OrcaDatabaseManager {
                 cursor.getLong(15),
                 cursor.getLong(16)
         );
+    }
+
+    // --- ORCA Intelligence v1.3.0 (Behavior Events, Interest Profile, Sync State, Feed, Meta) ---
+
+    public static class BehaviorEventRecord {
+        public final String eventId;
+        public final String entityId;
+        public final String entityType;
+        public final String eventType;
+        public final String channelId;
+        public final String channelName;
+        public final String title;
+        public final String category;
+        public final long watchDurationSec;
+        public final float completionPct;
+        public final String source;
+        public final long createdAt;
+        public final String dedupeKey;
+
+        public BehaviorEventRecord(
+                String eventId,
+                String entityId,
+                String entityType,
+                String eventType,
+                String channelId,
+                String channelName,
+                String title,
+                String category,
+                long watchDurationSec,
+                float completionPct,
+                String source,
+                long createdAt,
+                String dedupeKey) {
+            this.eventId = eventId;
+            this.entityId = entityId;
+            this.entityType = entityType;
+            this.eventType = eventType;
+            this.channelId = channelId != null ? channelId : "";
+            this.channelName = channelName != null ? channelName : "";
+            this.title = title != null ? title : "";
+            this.category = category != null ? category : "";
+            this.watchDurationSec = Math.max(0L, watchDurationSec);
+            this.completionPct = Math.max(0f, Math.min(100f, completionPct));
+            this.source = source != null ? source : "";
+            this.createdAt = createdAt;
+            this.dedupeKey = dedupeKey;
+        }
+    }
+
+    public static class InterestProfileEntry {
+        public final String topicKey;
+        public final String topicLabel;
+        public final double score;
+        public final double confidence;
+        public final int signalCount;
+        public final long updatedAt;
+
+        public InterestProfileEntry(
+                String topicKey,
+                String topicLabel,
+                double score,
+                double confidence,
+                int signalCount,
+                long updatedAt) {
+            this.topicKey = topicKey;
+            this.topicLabel = topicLabel;
+            this.score = score;
+            this.confidence = confidence;
+            this.signalCount = signalCount;
+            this.updatedAt = updatedAt;
+        }
+    }
+
+    public static class ChannelSyncState {
+        public final String channelId;
+        public final long lastAttemptAt;
+        public final long lastSuccessAt;
+        public final String lastStatus;
+        public final String nextPageToken;
+        public final String errorMessage;
+
+        public ChannelSyncState(
+                String channelId,
+                long lastAttemptAt,
+                long lastSuccessAt,
+                String lastStatus,
+                String nextPageToken,
+                String errorMessage) {
+            this.channelId = channelId;
+            this.lastAttemptAt = lastAttemptAt;
+            this.lastSuccessAt = lastSuccessAt;
+            this.lastStatus = lastStatus != null ? lastStatus : "idle";
+            this.nextPageToken = nextPageToken != null ? nextPageToken : "";
+            this.errorMessage = errorMessage != null ? errorMessage : "";
+        }
+    }
+
+    public void runAsync(Runnable task) {
+        if (task != null) {
+            writeExecutor.execute(task);
+        }
+    }
+
+    public String getIntelligenceMeta(String key) {
+        if (key == null || key.length() == 0) return null;
+        SQLiteDatabase db = helper.getReadableDatabase();
+        Cursor cursor = null;
+        try {
+            cursor = db.rawQuery(
+                    "SELECT value FROM " + OrcaDatabaseHelper.TABLE_INTELLIGENCE_META
+                            + " WHERE key = ? LIMIT 1",
+                    new String[] { key });
+            return cursor.moveToFirst() ? cursor.getString(0) : null;
+        } finally {
+            if (cursor != null) {
+                cursor.close();
+            }
+        }
+    }
+
+    public void setIntelligenceMeta(String key, String value) {
+        if (key == null || key.length() == 0) return;
+        ContentValues cv = new ContentValues();
+        cv.put("key", key);
+        cv.put("value", value != null ? value : "");
+        SQLiteDatabase db = helper.getWritableDatabase();
+        db.insertWithOnConflict(
+                OrcaDatabaseHelper.TABLE_INTELLIGENCE_META,
+                null,
+                cv,
+                SQLiteDatabase.CONFLICT_REPLACE);
+    }
+
+    /**
+     * Inserts a behavior event, returning true if newly stored or false if ignored by dedupe_key.
+     */
+    public boolean insertBehaviorEvent(BehaviorEventRecord record) {
+        if (record == null || record.eventId == null || record.entityId == null) return false;
+        ContentValues cv = new ContentValues();
+        cv.put("event_id", record.eventId);
+        cv.put("entity_id", record.entityId);
+        cv.put("entity_type", record.entityType);
+        cv.put("event_type", record.eventType);
+        cv.put("channel_id", record.channelId);
+        cv.put("channel_name", record.channelName);
+        cv.put("title", record.title);
+        cv.put("category", record.category);
+        cv.put("watch_duration_sec", record.watchDurationSec);
+        cv.put("completion_pct", record.completionPct);
+        cv.put("source", record.source);
+        cv.put("created_at", record.createdAt);
+        cv.put("dedupe_key", record.dedupeKey);
+
+        SQLiteDatabase db = helper.getWritableDatabase();
+        long rowId = db.insertWithOnConflict(
+                OrcaDatabaseHelper.TABLE_BEHAVIOR_EVENTS,
+                null,
+                cv,
+                SQLiteDatabase.CONFLICT_IGNORE);
+        return rowId != -1L;
+    }
+
+    public List<BehaviorEventRecord> getRecentBehaviorEvents(int limit) {
+        List<BehaviorEventRecord> list = new ArrayList<BehaviorEventRecord>();
+        SQLiteDatabase db = helper.getReadableDatabase();
+        Cursor cursor = null;
+        try {
+            cursor = db.rawQuery(
+                    "SELECT event_id, entity_id, entity_type, event_type, channel_id, channel_name, "
+                            + "title, category, watch_duration_sec, completion_pct, source, created_at, dedupe_key "
+                            + "FROM " + OrcaDatabaseHelper.TABLE_BEHAVIOR_EVENTS
+                            + " ORDER BY created_at DESC LIMIT ?",
+                    new String[] { String.valueOf(Math.max(1, limit)) });
+            while (cursor.moveToNext()) {
+                list.add(new BehaviorEventRecord(
+                        cursor.getString(0),
+                        cursor.getString(1),
+                        cursor.getString(2),
+                        cursor.getString(3),
+                        cursor.getString(4),
+                        cursor.getString(5),
+                        cursor.getString(6),
+                        cursor.getString(7),
+                        cursor.getLong(8),
+                        cursor.getFloat(9),
+                        cursor.getString(10),
+                        cursor.getLong(11),
+                        cursor.getString(12)
+                ));
+            }
+        } finally {
+            if (cursor != null) {
+                cursor.close();
+            }
+        }
+        return list;
+    }
+
+    public int countBehaviorEventsForEntity(String entityId, String eventType) {
+        if (entityId == null || eventType == null) return 0;
+        SQLiteDatabase db = helper.getReadableDatabase();
+        Cursor cursor = null;
+        try {
+            cursor = db.rawQuery(
+                    "SELECT COUNT(*) FROM " + OrcaDatabaseHelper.TABLE_BEHAVIOR_EVENTS
+                            + " WHERE entity_id = ? AND event_type = ?",
+                    new String[] { entityId, eventType });
+            return cursor.moveToFirst() ? cursor.getInt(0) : 0;
+        } finally {
+            if (cursor != null) {
+                cursor.close();
+            }
+        }
+    }
+
+    public int pruneOldBehaviorEvents(int maxRows) {
+        int cap = Math.max(100, maxRows);
+        SQLiteDatabase db = helper.getWritableDatabase();
+        return db.delete(
+                OrcaDatabaseHelper.TABLE_BEHAVIOR_EVENTS,
+                "event_id NOT IN (SELECT event_id FROM " + OrcaDatabaseHelper.TABLE_BEHAVIOR_EVENTS
+                        + " ORDER BY created_at DESC LIMIT ?)",
+                new String[] { String.valueOf(cap) });
+    }
+
+    public InterestProfileEntry getInterestEntry(String topicKey) {
+        if (topicKey == null || topicKey.length() == 0) return null;
+        SQLiteDatabase db = helper.getReadableDatabase();
+        Cursor cursor = null;
+        try {
+            cursor = db.rawQuery(
+                    "SELECT topic_key, topic_label, score, confidence, signal_count, updated_at "
+                            + "FROM " + OrcaDatabaseHelper.TABLE_INTEREST_PROFILE
+                            + " WHERE topic_key = ? LIMIT 1",
+                    new String[] { topicKey });
+            if (cursor.moveToFirst()) {
+                return new InterestProfileEntry(
+                        cursor.getString(0),
+                        cursor.getString(1),
+                        cursor.getDouble(2),
+                        cursor.getDouble(3),
+                        cursor.getInt(4),
+                        cursor.getLong(5)
+                );
+            }
+            return null;
+        } finally {
+            if (cursor != null) {
+                cursor.close();
+            }
+        }
+    }
+
+    public void upsertInterestEntry(InterestProfileEntry entry) {
+        if (entry == null || entry.topicKey == null || entry.topicKey.length() == 0) return;
+        ContentValues cv = new ContentValues();
+        cv.put("topic_key", entry.topicKey);
+        cv.put("topic_label", entry.topicLabel != null ? entry.topicLabel : entry.topicKey);
+        cv.put("score", entry.score);
+        cv.put("confidence", Math.max(0.0, Math.min(1.0, entry.confidence)));
+        cv.put("signal_count", Math.max(0, entry.signalCount));
+        cv.put("updated_at", entry.updatedAt);
+
+        SQLiteDatabase db = helper.getWritableDatabase();
+        db.insertWithOnConflict(
+                OrcaDatabaseHelper.TABLE_INTEREST_PROFILE,
+                null,
+                cv,
+                SQLiteDatabase.CONFLICT_REPLACE);
+    }
+
+    public List<InterestProfileEntry> getAllInterestEntries() {
+        List<InterestProfileEntry> list = new ArrayList<InterestProfileEntry>();
+        SQLiteDatabase db = helper.getReadableDatabase();
+        Cursor cursor = null;
+        try {
+            cursor = db.rawQuery(
+                    "SELECT topic_key, topic_label, score, confidence, signal_count, updated_at "
+                            + "FROM " + OrcaDatabaseHelper.TABLE_INTEREST_PROFILE
+                            + " ORDER BY score DESC",
+                    null);
+            while (cursor.moveToNext()) {
+                list.add(new InterestProfileEntry(
+                        cursor.getString(0),
+                        cursor.getString(1),
+                        cursor.getDouble(2),
+                        cursor.getDouble(3),
+                        cursor.getInt(4),
+                        cursor.getLong(5)
+                ));
+            }
+        } finally {
+            if (cursor != null) {
+                cursor.close();
+            }
+        }
+        return list;
+    }
+
+    public void upsertChannelSyncState(ChannelSyncState state) {
+        if (state == null || state.channelId == null || state.channelId.trim().length() == 0) return;
+        ContentValues cv = new ContentValues();
+        cv.put("channel_id", state.channelId.trim());
+        cv.put("last_attempt_at", state.lastAttemptAt);
+        cv.put("last_success_at", state.lastSuccessAt);
+        cv.put("last_status", state.lastStatus);
+        cv.put("next_page_token", state.nextPageToken);
+        cv.put("error_message", state.errorMessage);
+        SQLiteDatabase db = helper.getWritableDatabase();
+        db.insertWithOnConflict(
+                OrcaDatabaseHelper.TABLE_CHANNEL_SYNC_STATE,
+                null,
+                cv,
+                SQLiteDatabase.CONFLICT_REPLACE);
+    }
+
+    public ChannelSyncState getChannelSyncState(String channelId) {
+        if (channelId == null || channelId.trim().length() == 0) return null;
+        SQLiteDatabase db = helper.getReadableDatabase();
+        Cursor cursor = null;
+        try {
+            cursor = db.rawQuery(
+                    "SELECT channel_id, last_attempt_at, last_success_at, last_status, "
+                            + "next_page_token, error_message "
+                            + "FROM " + OrcaDatabaseHelper.TABLE_CHANNEL_SYNC_STATE
+                            + " WHERE channel_id = ? LIMIT 1",
+                    new String[] { channelId.trim() });
+            if (cursor.moveToFirst()) {
+                return new ChannelSyncState(
+                        cursor.getString(0),
+                        cursor.getLong(1),
+                        cursor.getLong(2),
+                        cursor.getString(3),
+                        cursor.getString(4),
+                        cursor.getString(5)
+                );
+            }
+            return null;
+        } finally {
+            if (cursor != null) {
+                cursor.close();
+            }
+        }
+    }
+
+    public void upsertSubscriptionFeedVideos(String channelId, String fallbackChannelName, List<VideoInfo> videos, long fetchedAt) {
+        if (channelId == null || channelId.trim().length() == 0 || videos == null || videos.isEmpty()) return;
+        String cid = channelId.trim();
+        SQLiteDatabase db = helper.getWritableDatabase();
+        db.beginTransaction();
+        try {
+            for (int i = 0; i < videos.size(); i++) {
+                VideoInfo v = videos.get(i);
+                if (v == null || v.id == null || v.id.trim().length() == 0 || v.title == null) continue;
+                ContentValues cv = new ContentValues();
+                cv.put("video_id", v.id.trim());
+                cv.put("channel_id", (v.channelId != null && v.channelId.trim().length() > 0) ? v.channelId.trim() : cid);
+                String chName = (v.channel != null && v.channel.trim().length() > 0)
+                        ? v.channel.trim()
+                        : (fallbackChannelName != null ? fallbackChannelName.trim() : cid);
+                cv.put("channel_name", chName);
+                cv.put("title", v.title);
+                cv.put("thumbnail", v.thumbnail != null ? v.thumbnail : "");
+                cv.put("duration", v.duration != null ? v.duration : "");
+                cv.put("views", v.views);
+                cv.put("published_at", v.publishedAt != null ? v.publishedAt.getTime() : 0L);
+                cv.put("fetched_at", fetchedAt);
+                db.insertWithOnConflict(
+                        OrcaDatabaseHelper.TABLE_SUBSCRIPTION_FEED,
+                        null,
+                        cv,
+                        SQLiteDatabase.CONFLICT_REPLACE);
+            }
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
+    }
+
+    public List<VideoInfo> getSubscriptionFeedVideos(int limit) {
+        List<VideoInfo> list = new ArrayList<VideoInfo>();
+        SQLiteDatabase db = helper.getReadableDatabase();
+        Cursor cursor = null;
+        try {
+            cursor = db.rawQuery(
+                    "SELECT sf.video_id, sf.title, sf.thumbnail, sf.channel_name, sf.channel_id, "
+                            + "sf.duration, sf.views, sf.published_at "
+                            + "FROM " + OrcaDatabaseHelper.TABLE_SUBSCRIPTION_FEED + " sf "
+                            + "INNER JOIN " + OrcaDatabaseHelper.TABLE_LOCAL_SUBSCRIPTIONS + " ls "
+                            + "ON sf.channel_id = ls.channel_id AND ls.is_active = 1 "
+                            + "ORDER BY CASE WHEN sf.published_at > 0 THEN sf.published_at ELSE sf.fetched_at END DESC "
+                            + "LIMIT ?",
+                    new String[] { String.valueOf(Math.max(1, limit)) });
+            while (cursor.moveToNext()) {
+                long pubMs = cursor.getLong(7);
+                Date pubDate = pubMs > 0L ? new Date(pubMs) : null;
+                list.add(new VideoInfo(
+                        cursor.getString(0),
+                        cursor.getString(1),
+                        cursor.getString(2),
+                        cursor.getString(3),
+                        "",
+                        cursor.getString(4),
+                        cursor.getString(5),
+                        cursor.getLong(6),
+                        pubDate
+                ));
+            }
+        } finally {
+            if (cursor != null) {
+                cursor.close();
+            }
+        }
+        return list;
+    }
+
+    public void clearBehaviorEvents() {
+        SQLiteDatabase db = helper.getWritableDatabase();
+        db.delete(OrcaDatabaseHelper.TABLE_BEHAVIOR_EVENTS, null, null);
+    }
+
+    public void clearUserInteractions() {
+        SQLiteDatabase db = helper.getWritableDatabase();
+        db.delete(OrcaDatabaseHelper.TABLE_USER_INTERACTIONS, null, null);
+    }
+
+    public void resetInterestProfile() {
+        SQLiteDatabase db = helper.getWritableDatabase();
+        db.delete(OrcaDatabaseHelper.TABLE_INTEREST_PROFILE, null, null);
+    }
+
+    public void clearInteractionHistory() {
+        SQLiteDatabase db = helper.getWritableDatabase();
+        db.beginTransaction();
+        try {
+            db.delete(OrcaDatabaseHelper.TABLE_BEHAVIOR_EVENTS, null, null);
+            db.delete(OrcaDatabaseHelper.TABLE_USER_INTERACTIONS, null, null);
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
+    }
+
+    public int countBehaviorEvents() {
+        return countRows(OrcaDatabaseHelper.TABLE_BEHAVIOR_EVENTS);
+    }
+
+    public int countInterestEntries() {
+        return countRows(OrcaDatabaseHelper.TABLE_INTEREST_PROFILE);
+    }
+
+    public Set<String> getDislikedVideoIds() {
+        Set<String> set = new HashSet<String>();
+        SQLiteDatabase db = helper.getReadableDatabase();
+        Cursor cursor = null;
+        try {
+            cursor = db.rawQuery(
+                    "SELECT video_id FROM " + OrcaDatabaseHelper.TABLE_USER_INTERACTIONS
+                            + " WHERE interaction_type = ?",
+                    new String[] { INTERACTION_DISLIKE });
+            while (cursor.moveToNext()) {
+                String id = cursor.getString(0);
+                if (id != null && id.length() > 0) set.add(id);
+            }
+        } finally {
+            if (cursor != null) cursor.close();
+        }
+        Cursor be = null;
+        try {
+            be = db.rawQuery(
+                    "SELECT entity_id FROM " + OrcaDatabaseHelper.TABLE_BEHAVIOR_EVENTS
+                            + " WHERE event_type = 'VIDEO_DISLIKED'",
+                    null);
+            while (be.moveToNext()) {
+                String id = be.getString(0);
+                if (id != null && id.length() > 0) set.add(id);
+            }
+        } finally {
+            if (be != null) be.close();
+        }
+        return set;
+    }
+
+    public Set<String> getWatchedVideoIds() {
+        Set<String> set = new HashSet<String>();
+        SQLiteDatabase db = helper.getReadableDatabase();
+        Cursor cursor = null;
+        try {
+            cursor = db.rawQuery(
+                    "SELECT video_id FROM " + OrcaDatabaseHelper.TABLE_WATCH_HISTORY
+                            + " WHERE completion_percentage >= 25.0 OR watch_duration >= 30",
+                    null);
+            while (cursor.moveToNext()) {
+                String id = cursor.getString(0);
+                if (id != null && id.length() > 0) set.add(id);
+            }
+        } finally {
+            if (cursor != null) cursor.close();
+        }
+        return set;
     }
 }

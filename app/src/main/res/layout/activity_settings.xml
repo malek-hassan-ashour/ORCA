@@ -115,6 +115,53 @@
                         android:src="@drawable/ic_orca_chevron" />
                 </LinearLayout>
 
+                <!-- Intelligence & Recommendations (v1.3.0) -->
+                <LinearLayout
+                    android:id="@+id/cat_intelligence"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="10dp"
+                    android:background="@drawable/bg_orca_card"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:foreground="?android:attr/selectableItemBackground"
+                    android:gravity="center_vertical"
+                    android:minHeight="72dp"
+                    android:orientation="horizontal"
+                    android:paddingStart="18dp"
+                    android:paddingTop="14dp"
+                    android:paddingEnd="14dp"
+                    android:paddingBottom="14dp">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="@string/settings_cat_intelligence"
+                            android:textColor="@color/orca_text_primary"
+                            android:textSize="16sp"
+                            android:textStyle="bold" />
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="3dp"
+                            android:text="@string/settings_cat_intelligence_sub"
+                            android:textColor="@color/orca_text_secondary"
+                            android:textSize="13sp" />
+                    </LinearLayout>
+
+                    <ImageView
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:layout_marginStart="12dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_orca_chevron" />
+                </LinearLayout>
+
                 <!-- Region & Discovery -->
                 <LinearLayout
                     android:id="@+id/cat_region"
@@ -1862,6 +1909,131 @@
                         android:text="@string/shorts_data_saver_desc"
                         android:textColor="@color/orca_text_secondary"
                         android:textSize="13sp" />
+                </LinearLayout>
+            </LinearLayout>
+        </ScrollView>
+
+        <!-- PAGE 10: INTELLIGENCE & RECOMMENDATIONS (v1.3.0) -->
+        <ScrollView
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:fillViewport="true">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_orca_card"
+                    android:orientation="vertical"
+                    android:padding="16dp">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:lineSpacingExtra="2dp"
+                        android:text="@string/intel_privacy_notice"
+                        android:textColor="@color/orca_text_secondary"
+                        android:textSize="13sp" />
+
+                    <TextView
+                        android:id="@+id/intel_stats_text"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:textColor="@color/orca_text_primary"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:layout_marginTop="14dp"
+                        android:layout_marginBottom="12dp"
+                        android:background="@color/orca_divider" />
+
+                    <CheckBox
+                        android:id="@+id/intel_personalized_chk"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:minHeight="48dp"
+                        android:text="@string/intel_enable_personalized"
+                        android:textColor="@color/orca_text_primary"
+                        android:textSize="15sp" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:lineSpacingExtra="2dp"
+                        android:text="@string/intel_enable_personalized_desc"
+                        android:textColor="@color/orca_text_secondary"
+                        android:textSize="13sp" />
+
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:layout_marginTop="14dp"
+                        android:layout_marginBottom="12dp"
+                        android:background="@color/orca_divider" />
+
+                    <CheckBox
+                        android:id="@+id/intel_behavior_chk"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:minHeight="48dp"
+                        android:text="@string/intel_enable_behavior"
+                        android:textColor="@color/orca_text_primary"
+                        android:textSize="15sp" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:lineSpacingExtra="2dp"
+                        android:text="@string/intel_enable_behavior_desc"
+                        android:textColor="@color/orca_text_secondary"
+                        android:textSize="13sp" />
+
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:layout_marginTop="16dp"
+                        android:layout_marginBottom="14dp"
+                        android:background="@color/orca_divider" />
+
+                    <Button
+                        android:id="@+id/btn_intel_excluded_channels"
+                        android:layout_width="match_parent"
+                        android:layout_height="48dp"
+                        android:layout_marginBottom="10dp"
+                        android:background="@drawable/bg_pill_outlined"
+                        android:text="@string/intel_excluded_channels_btn"
+                        android:textAllCaps="false"
+                        android:textColor="@color/orca_text_primary" />
+
+                    <Button
+                        android:id="@+id/btn_intel_clear_history"
+                        android:layout_width="match_parent"
+                        android:layout_height="48dp"
+                        android:layout_marginBottom="10dp"
+                        android:background="@drawable/bg_pill_outlined"
+                        android:text="@string/intel_clear_history_btn"
+                        android:textAllCaps="false"
+                        android:textColor="@color/orca_text_primary" />
+
+                    <Button
+                        android:id="@+id/btn_intel_reset_profile"
+                        android:layout_width="match_parent"
+                        android:layout_height="48dp"
+                        android:background="@drawable/bg_pill_outlined"
+                        android:text="@string/intel_reset_profile_btn"
+                        android:textAllCaps="false"
+                        android:textColor="@color/orca_text_primary" />
                 </LinearLayout>
             </LinearLayout>
         </ScrollView>

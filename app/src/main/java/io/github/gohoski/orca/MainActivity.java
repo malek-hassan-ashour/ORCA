@@ -52,6 +52,9 @@ import io.github.gohoski.orca.data.VideoInfo;
 import io.github.gohoski.orca.db.OrcaDatabaseManager;
 import io.github.gohoski.orca.discovery.DiscoveryRepository;
 import io.github.gohoski.orca.discovery.FeedPaginator;
+import io.github.gohoski.orca.intelligence.ContentSyncManager;
+import io.github.gohoski.orca.intelligence.FeedComposer;
+import io.github.gohoski.orca.intelligence.IntelligenceEngine;
 import io.github.gohoski.orca.region.RegionDetector;
 import io.github.gohoski.orca.ui.AutoCompleteAdapter;
 import io.github.gohoski.orca.ui.VideoAdapter;
@@ -1224,9 +1227,10 @@ public class MainActivity extends Activity implements InstancesUpdater.OnInstanc
         }
     }
 
-    private void loadLocalSubscriptionsFeed(boolean force) {
+    private void loadLocalSubscriptionsFeed(final boolean force) {
         if (!OrcaDatabaseManager.isInitialized()) return;
-        localSubscriptions = OrcaDatabaseManager.getInstance().getLocalSubscriptions();
+        final OrcaDatabaseManager db = OrcaDatabaseManager.getInstance();
+        localSubscriptions = db.getLocalSubscriptions();
         if (localSubscriptions.isEmpty()) {
             localSubFeedVideos.clear();
             localSubFeedLoaded = true;
@@ -1242,47 +1246,39 @@ public class MainActivity extends Activity implements InstancesUpdater.OnInstanc
                 subscriptionsListView = (ListView) findViewById(R.id.subscriptions_list);
             } catch (Exception ignored) {}
         }
+
+        // Show cached subscription feed immediately so offline / cold opens feel instant
+        final ContentSyncManager syncManager = new ContentSyncManager(db);
+        List<VideoInfo> cached = syncManager.getCachedFeed(ContentSyncManager.DEFAULT_FEED_LIMIT);
+        if (!cached.isEmpty()) {
+            localSubFeedVideos = cached;
+            localSubFeedLoaded = true;
+            updateSubscriptionsUI();
+        }
+
         localSubFeedLoading = true;
         updateSubscriptionsUI();
-        final List<LocalSubscription> snapshot = new ArrayList<LocalSubscription>(localSubscriptions);
-        new LegacyTask<Void, Void, List<VideoInfo>>() {
+        new LegacyTask<Void, Void, ContentSyncManager.SyncResult>() {
             @Override
-            protected List<VideoInfo> doInBackground(Void... params) {
-                List<VideoInfo> collected = new ArrayList<VideoInfo>();
-                java.util.Set<String> seen = new java.util.HashSet<String>();
-                int maxChannels = Math.min(snapshot.size(), 6);
-                for (int i = 0; i < maxChannels; i++) {
-                    LocalSubscription sub = snapshot.get(i);
-                    try {
-                        List<VideoInfo> vids = Manager.getInstance().getMetadata().getChannelVideos(sub.channelId, 0);
-                        if (vids != null) {
-                            int limit = Math.min(vids.size(), 4);
-                            for (int j = 0; j < limit; j++) {
-                                VideoInfo v = vids.get(j);
-                                if (v != null && v.id != null && seen.add(v.id)) {
-                                    collected.add(v);
-                                }
-                            }
-                        }
-                    } catch (Exception ignored) {}
-                }
-                java.util.Collections.sort(collected, new java.util.Comparator<VideoInfo>() {
-                    @Override
-                    public int compare(VideoInfo a, VideoInfo b) {
-                        long ta = a.publishedAt != null ? a.publishedAt.getTime() : 0L;
-                        long tb = b.publishedAt != null ? b.publishedAt.getTime() : 0L;
-                        return Long.compare(tb, ta);
-                    }
-                });
-                return collected;
+            protected ContentSyncManager.SyncResult doInBackground(Void... params) {
+                return syncManager.syncActiveSubscriptions(force, null);
             }
 
             @Override
-            protected void onPostExecute(List<VideoInfo> result) {
+            protected void onPostExecute(ContentSyncManager.SyncResult result) {
                 localSubFeedLoading = false;
                 localSubFeedLoaded = true;
                 if (isDestroyedFlag) return;
-                localSubFeedVideos = result != null ? result : new ArrayList<VideoInfo>();
+                if (result != null) {
+                    if (!result.videos.isEmpty() || result.status != ContentSyncManager.SyncStatus.OFFLINE) {
+                        localSubFeedVideos = result.videos;
+                    }
+                    if (result.status == ContentSyncManager.SyncStatus.PARTIAL && force) {
+                        Toast.makeText(context, R.string.intel_sync_partial, Toast.LENGTH_SHORT).show();
+                    } else if (result.status == ContentSyncManager.SyncStatus.OFFLINE && localSubFeedVideos.isEmpty()) {
+                        Toast.makeText(context, R.string.intel_sync_offline, Toast.LENGTH_SHORT).show();
+                    }
+                }
                 updateSubscriptionsUI();
             }
         }.execute();
@@ -2279,7 +2275,24 @@ public class MainActivity extends Activity implements InstancesUpdater.OnInstanc
 
                 try {
                     DiscoveryRepository.DiscoveryFeedResult discovery = DiscoveryRepository.loadHomeDiscovery(metadata);
-                    result.videos = discovery.videos;
+                    List<VideoInfo> homeVideos = discovery.videos;
+                    try {
+                        if (OrcaDatabaseManager.isInitialized()
+                                && ConfigManager.getInstance().getConfig().isIntelligencePersonalizedEnabled()
+                                && homeVideos != null && !homeVideos.isEmpty()) {
+                            OrcaDatabaseManager db = OrcaDatabaseManager.getInstance();
+                            List<VideoInfo> subCached = db.getSubscriptionFeedVideos(24);
+                            FeedComposer composer = new FeedComposer(db);
+                            List<FeedComposer.FeedSection> sections = composer.compose(homeVideos, subCached);
+                            List<VideoInfo> composed = FeedComposer.flattenUnique(sections);
+                            if (!composed.isEmpty()) {
+                                homeVideos = composed;
+                            } else {
+                                homeVideos = new IntelligenceEngine(db).rank(homeVideos);
+                            }
+                        }
+                    } catch (Exception ignored) {}
+                    result.videos = homeVideos;
                     result.usedRegional = discovery.usedRegionalFeed;
                     if (discovery.preferences != null) {
                         result.countryCode = discovery.preferences.userCountry;

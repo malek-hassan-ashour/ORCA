@@ -74,6 +74,7 @@ import io.github.gohoski.orca.data.Video;
 import io.github.gohoski.orca.data.VideoInfo;
 import io.github.gohoski.orca.db.OrcaDatabaseManager;
 import io.github.gohoski.orca.http.HttpClient;
+import io.github.gohoski.orca.intelligence.BehaviorAnalyzer;
 import io.github.gohoski.orca.ui.AdapterLinearLayout;
 import io.github.gohoski.orca.ui.AspectRatioVideoView;
 import io.github.gohoski.orca.ui.ChannelIconRefreshable;
@@ -152,9 +153,12 @@ public class VideoActivity extends Activity {
     private boolean isUsingMetadataUrl = false;
     private boolean isTabletFullscreen = false;
     private boolean isFullscreenMode = false; // Unified field tracking active full screen state
+    private boolean userExitedFullscreen = false;
     private boolean isVideoViewNeedsReload = true; // Tracks if VideoView lost its surface bounds
     private String resolvedQuality = null;
     private boolean isActivityStopped = false;
+    private String behaviorSessionKey = "";
+    private long playbackStartedAtMs = 0L;
 
     private boolean hasAddedToHistory = false;
     private String watchtimeToken = null;
@@ -861,8 +865,21 @@ public class VideoActivity extends Activity {
         }
         String title = video != null && video.title != null ? video.title : "";
         String channel = video != null && video.channel != null ? video.channel : "";
+        String chId = video != null && video.channelId != null ? video.channelId : "";
         OrcaDatabaseManager.getInstance().savePlaybackPositionAsync(
                 videoId, title, channel, "", Math.max(0L, positionMs), Math.max(0L, durationMs));
+        if (durationMs > 0) {
+            float pct = Math.min(100f, (Math.max(0, positionMs) * 100f) / durationMs);
+            if (pct >= 30f) {
+                BehaviorAnalyzer analyzer = BehaviorAnalyzer.getDefault();
+                if (analyzer != null) {
+                    analyzer.recordWatchMilestoneAsync(
+                            videoId, chId, channel, title, "",
+                            Math.max(0L, positionMs / 1000L), pct, "player",
+                            behaviorSessionKey.length() > 0 ? behaviorSessionKey : "default");
+                }
+            }
+        }
     }
 
     private void restoreSavedPlaybackPosition() {
@@ -1070,6 +1087,23 @@ public class VideoActivity extends Activity {
 
                         videoPrepared = true;
                         activeMediaPlayer = mp;
+                        playbackStartedAtMs = System.currentTimeMillis();
+                        if (behaviorSessionKey.length() == 0) {
+                            behaviorSessionKey = "v-" + playbackStartedAtMs;
+                        }
+                        if (OrcaDatabaseManager.isInitialized() && videoId != null && videoId.length() > 0) {
+                            BehaviorAnalyzer analyzer = BehaviorAnalyzer.getDefault();
+                            if (analyzer != null) {
+                                analyzer.recordVideoOpenedAsync(
+                                        videoId,
+                                        video != null ? video.channelId : "",
+                                        video != null ? video.channel : "",
+                                        video != null ? video.title : "",
+                                        "",
+                                        "player",
+                                        behaviorSessionKey);
+                            }
+                        }
                         applyPlaybackSpeedInternal(mp, playbackSpeed);
                         if (videoPosition > 0) {
                             videoView.seekTo(videoPosition);
@@ -1088,6 +1122,11 @@ public class VideoActivity extends Activity {
 
                         MediaController mc = new MediaController(context);
                         videoView.setMediaController(mc);
+
+                        boolean inPip = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && isInPictureInPictureMode();
+                        if (!inPip && !userExitedFullscreen && !isFullscreenMode) {
+                            enterFullscreenMode();
+                        }
 
                         if (isOpencore) {
                             videoView.postDelayed(new Runnable() {
@@ -1280,6 +1319,7 @@ public class VideoActivity extends Activity {
         outState.putBoolean("isUsingMetadataUrl", isUsingMetadataUrl);
         outState.putBoolean("isTabletFullscreen", isTabletFullscreen);
         outState.putBoolean("isFullscreenMode", isFullscreenMode);
+        outState.putBoolean("userExitedFullscreen", userExitedFullscreen);
         outState.putBoolean("hasAddedToHistory", hasAddedToHistory);
         outState.putString("watchtimeToken", watchtimeToken);
         outState.putBoolean("watchtimeReady", watchtimeReady);
@@ -1307,6 +1347,7 @@ public class VideoActivity extends Activity {
         videoUrl = savedInstanceState.getString("videoUrl");
         isTabletFullscreen = savedInstanceState.getBoolean("isTabletFullscreen", false);
         isFullscreenMode = savedInstanceState.getBoolean("isFullscreenMode", false);
+        userExitedFullscreen = savedInstanceState.getBoolean("userExitedFullscreen", false);
         hasAddedToHistory = savedInstanceState.getBoolean("hasAddedToHistory", false);
         watchtimeToken = savedInstanceState.getString("watchtimeToken");
         watchtimeReady = savedInstanceState.getBoolean("watchtimeReady", false);
@@ -1326,6 +1367,7 @@ public class VideoActivity extends Activity {
     public boolean onKeyDown(int keyCode, KeyEvent event) {
         if (keyCode == KeyEvent.KEYCODE_BACK && event.getRepeatCount() == 0) {
             if (isFullscreenMode) {
+                userExitedFullscreen = true;
                 if (isTablet()) {
                     exitFullscreenMode();
                     return true;
@@ -1402,6 +1444,25 @@ public class VideoActivity extends Activity {
                 if (videoView != null) totalMs = videoView.getDuration();
             } catch (Exception ignored) {}
             recordLocalWatchHistory(videoPosition, totalMs);
+            if (isFinishing() && totalMs > 0 && OrcaDatabaseManager.isInitialized()) {
+                float pct = Math.min(100f, (videoPosition * 100f) / totalMs);
+                long watchedSec = Math.max(0L, videoPosition / 1000L);
+                if (pct < 30f && watchedSec < 30L) {
+                    BehaviorAnalyzer analyzer = BehaviorAnalyzer.getDefault();
+                    if (analyzer != null) {
+                        analyzer.recordVideoSkippedAsync(
+                                videoId,
+                                video != null ? video.channelId : "",
+                                video != null ? video.channel : "",
+                                video != null ? video.title : "",
+                                "",
+                                watchedSec,
+                                pct,
+                                "player",
+                                behaviorSessionKey.length() > 0 ? behaviorSessionKey : "default");
+                    }
+                }
+            }
         }
     }
 
@@ -1570,10 +1631,12 @@ public class VideoActivity extends Activity {
         } else {
             // For phones:
             if (newConfig.orientation == Configuration.ORIENTATION_LANDSCAPE) {
-                enterFullscreenMode();
+                if (!userExitedFullscreen) {
+                    enterFullscreenMode();
+                }
             } else {
-                // If exiting landscape fullscreen, or portrait fullscreen is active
-                if (isFullscreenMode && !config.isFullscreenRotateLandscape()) {
+                // Keep fullscreen in portrait when auto-fullscreen is active unless the user explicitly exited
+                if (isFullscreenMode && !userExitedFullscreen) {
                     enterFullscreenMode();
                 } else {
                     exitFullscreenMode();
@@ -1712,6 +1775,8 @@ public class VideoActivity extends Activity {
         systemUiHandler.postDelayed(hideSystemUiRunnable, 5000);
 
         if (scrollView != null) scrollView.setVisibility(View.GONE);
+        View quickBar = findViewById(R.id.orca_player_quick_bar);
+        if (quickBar != null) quickBar.setVisibility(View.GONE);
         if (videoFrame != null) videoFrame.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.FILL_PARENT, ViewGroup.LayoutParams.FILL_PARENT, 1.0f));
 
         View tabHost = findViewById(android.R.id.tabhost);
@@ -1755,6 +1820,8 @@ public class VideoActivity extends Activity {
         showSystemUI();
         systemUiHandler.removeCallbacks(hideSystemUiRunnable);
         if (scrollView != null) scrollView.setVisibility(View.VISIBLE);
+        View quickBar = findViewById(R.id.orca_player_quick_bar);
+        if (quickBar != null) quickBar.setVisibility(View.VISIBLE);
         if (videoFrame != null) videoFrame.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.FILL_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         View tabHost = findViewById(android.R.id.tabhost);
         if (tabHost != null && tabHost.getParent() instanceof View) {
@@ -2644,6 +2711,7 @@ public class VideoActivity extends Activity {
     }
 
     private void enterFullscreenByConfig() {
+        userExitedFullscreen = false;
         isFullscreenMode = true;
         isTabletFullscreen = true;
         if (config.isFullscreenRotateLandscape()) {
@@ -2969,6 +3037,19 @@ public class VideoActivity extends Activity {
                 safeQuality,
                 directUrl,
                 host);
+        if (OrcaDatabaseManager.isInitialized()) {
+            BehaviorAnalyzer analyzer = BehaviorAnalyzer.getDefault();
+            if (analyzer != null) {
+                analyzer.recordVideoInteractionAsync(
+                        BehaviorAnalyzer.EVENT_VIDEO_SAVED,
+                        videoId,
+                        video != null ? video.channelId : "",
+                        video != null ? video.channel : "",
+                        title,
+                        "",
+                        "download");
+            }
+        }
         Toast.makeText(context, R.string.downloads_queued_toast, Toast.LENGTH_SHORT).show();
     }
 
@@ -4106,16 +4187,27 @@ public class VideoActivity extends Activity {
                 updateLikeCountUI();
                 if (OrcaDatabaseManager.isInitialized() && videoId != null && videoId.length() > 0) {
                     String ch = video != null && video.channel != null ? video.channel : "";
+                    String chId = video != null && video.channelId != null ? video.channelId : "";
+                    String title = video != null && video.title != null ? video.title : "";
+                    BehaviorAnalyzer analyzer = BehaviorAnalyzer.getDefault();
                     if (targetRating == 1) {
                         OrcaDatabaseManager.getInstance().recordInteractionAsync(
                                 videoId, OrcaDatabaseManager.INTERACTION_LIKE, ch, "");
                         OrcaDatabaseManager.getInstance().removeInteractionAsync(
                                 videoId, OrcaDatabaseManager.INTERACTION_DISLIKE);
+                        if (analyzer != null) {
+                            analyzer.recordVideoInteractionAsync(
+                                    BehaviorAnalyzer.EVENT_VIDEO_LIKED, videoId, chId, ch, title, "", "player");
+                        }
                     } else if (targetRating == -1) {
                         OrcaDatabaseManager.getInstance().recordInteractionAsync(
                                 videoId, OrcaDatabaseManager.INTERACTION_DISLIKE, ch, "");
                         OrcaDatabaseManager.getInstance().removeInteractionAsync(
                                 videoId, OrcaDatabaseManager.INTERACTION_LIKE);
+                        if (analyzer != null) {
+                            analyzer.recordVideoInteractionAsync(
+                                    BehaviorAnalyzer.EVENT_VIDEO_DISLIKED, videoId, chId, ch, title, "", "player");
+                        }
                     } else {
                         OrcaDatabaseManager.getInstance().removeInteractionAsync(
                                 videoId, OrcaDatabaseManager.INTERACTION_LIKE);
@@ -4209,12 +4301,17 @@ public class VideoActivity extends Activity {
                 updateSubscribeUI();
                 if (OrcaDatabaseManager.isInitialized() && videoId != null && videoId.length() > 0) {
                     String ch = video != null && video.channel != null ? video.channel : "";
+                    String chId = video != null && video.channelId != null ? video.channelId : "";
+                    BehaviorAnalyzer analyzer = BehaviorAnalyzer.getDefault();
                     if (targetSubscribe) {
                         OrcaDatabaseManager.getInstance().recordInteractionAsync(
                                 videoId, OrcaDatabaseManager.INTERACTION_SUBSCRIBE, ch, "");
                     } else {
                         OrcaDatabaseManager.getInstance().removeInteractionAsync(
                                 videoId, OrcaDatabaseManager.INTERACTION_SUBSCRIBE);
+                    }
+                    if (analyzer != null && chId.length() > 0) {
+                        analyzer.recordChannelSubscriptionChangeAsync(targetSubscribe, chId, ch, "player");
                     }
                 }
             } else if (success != null) {

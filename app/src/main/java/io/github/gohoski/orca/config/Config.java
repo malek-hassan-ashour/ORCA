@@ -58,6 +58,8 @@ public class Config {
     private boolean shortsPreloadNext;
     private boolean shortsDataSaver;
     private long instancesVersion;
+    private boolean intelligencePersonalizedEnabled;
+    private boolean intelligenceBehaviorAnalysisEnabled;
 
     public Config() {
         invidiousInstances = new ArrayList<String>();
@@ -73,6 +75,8 @@ public class Config {
         shortsPreloadNext = true;
         shortsDataSaver = false;
         instancesVersion = 1L;
+        intelligencePersonalizedEnabled = true;
+        intelligenceBehaviorAnalysisEnabled = true;
 //        hideShortsRecommendations = true;
 //        hideShortsSubscriptions = true;
 //        shortLengthSeconds = 90;
@@ -110,6 +114,8 @@ public class Config {
         shortsPreloadNext = other.shortsPreloadNext;
         shortsDataSaver = other.shortsDataSaver;
         instancesVersion = other.instancesVersion;
+        intelligencePersonalizedEnabled = other.intelligencePersonalizedEnabled;
+        intelligenceBehaviorAnalysisEnabled = other.intelligenceBehaviorAnalysisEnabled;
     }
 
     public List<String> getInvidiousInstances() {
@@ -334,6 +340,22 @@ public class Config {
 
     public void setInstancesVersion(long instancesVersion) {
         this.instancesVersion = Math.max(0L, instancesVersion);
+    }
+
+    public boolean isIntelligencePersonalizedEnabled() {
+        return intelligencePersonalizedEnabled;
+    }
+
+    public void setIntelligencePersonalizedEnabled(boolean enabled) {
+        this.intelligencePersonalizedEnabled = enabled;
+    }
+
+    public boolean isIntelligenceBehaviorAnalysisEnabled() {
+        return intelligenceBehaviorAnalysisEnabled;
+    }
+
+    public void setIntelligenceBehaviorAnalysisEnabled(boolean enabled) {
+        this.intelligenceBehaviorAnalysisEnabled = enabled;
     }
 
     /**

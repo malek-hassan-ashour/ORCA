@@ -38,6 +38,8 @@ import io.github.gohoski.orca.data.LocalSubscription;
 import io.github.gohoski.orca.data.PagedResult;
 import io.github.gohoski.orca.data.VideoInfo;
 import io.github.gohoski.orca.db.OrcaDatabaseManager;
+import io.github.gohoski.orca.intelligence.BehaviorAnalyzer;
+import io.github.gohoski.orca.intelligence.SubscriptionManager;
 import io.github.gohoski.orca.discovery.FeedPaginator;
 import io.github.gohoski.orca.ui.VideoAdapter;
 import io.github.gohoski.orca.util.ImageLoader;
@@ -191,18 +193,22 @@ public class ChannelActivity extends Activity {
         if (channel == null || channelId == null || channelId.length() == 0 || !OrcaDatabaseManager.isInitialized()) {
             return;
         }
-        OrcaDatabaseManager db = OrcaDatabaseManager.getInstance();
+        SubscriptionManager subManager = SubscriptionManager.getDefault();
+        BehaviorAnalyzer analyzer = BehaviorAnalyzer.getDefault();
         if (locallySubscribed) {
-            db.removeLocalSubscription(channelId);
+            if (subManager != null) subManager.unsubscribe(channelId);
+            if (analyzer != null) {
+                analyzer.recordChannelSubscriptionChangeAsync(false, channelId, channel.title, "channel");
+            }
             locallySubscribed = false;
             Toast.makeText(context, getString(R.string.subs_channel_removed, channel.title), Toast.LENGTH_SHORT).show();
         } else {
-            db.addLocalSubscription(new LocalSubscription(
-                    channelId,
-                    channel.title,
-                    channel.thumbnail,
-                    channel.subscriberCount,
-                    System.currentTimeMillis()));
+            if (subManager != null) {
+                subManager.subscribe(channelId, channel.title, channel.thumbnail, channel.subscriberCount);
+            }
+            if (analyzer != null) {
+                analyzer.recordChannelSubscriptionChangeAsync(true, channelId, channel.title, "channel");
+            }
             locallySubscribed = true;
             Toast.makeText(context, getString(R.string.subs_channel_added, channel.title), Toast.LENGTH_SHORT).show();
         }

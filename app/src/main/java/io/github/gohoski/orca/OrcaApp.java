@@ -16,6 +16,7 @@ import io.github.gohoski.orca.api.Manager;
 import io.github.gohoski.orca.auth.AuthManager;
 import io.github.gohoski.orca.config.ConfigManager;
 import io.github.gohoski.orca.db.OrcaDatabaseManager;
+import io.github.gohoski.orca.intelligence.SubscriptionManager;
 import io.github.gohoski.orca.ui.OrcaTypography;
 import io.github.gohoski.orca.util.LocaleHelper;
 
@@ -48,6 +49,7 @@ public class OrcaApp extends Application {
         ConfigManager.getInstance().ensureInstancesConfigured();
         OrcaDatabaseManager.init(this);
         OrcaDatabaseManager.getInstance().reconcileInterruptedDownloadsAsync();
+        SubscriptionManager.migrateLegacySubscriptionsAsync(this);
         AuthManager.init(this);
         Manager.init();
     }

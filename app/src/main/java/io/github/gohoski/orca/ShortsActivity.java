@@ -57,6 +57,8 @@ import io.github.gohoski.orca.data.RegionalPreferences;
 import io.github.gohoski.orca.data.ShortVideoItem;
 import io.github.gohoski.orca.data.VideoInfo;
 import io.github.gohoski.orca.db.OrcaDatabaseManager;
+import io.github.gohoski.orca.intelligence.BehaviorAnalyzer;
+import io.github.gohoski.orca.intelligence.SubscriptionManager;
 import io.github.gohoski.orca.discovery.DiscoveryRepository;
 import io.github.gohoski.orca.region.RegionDetector;
 import io.github.gohoski.orca.ui.AspectRatioVideoView;
@@ -1006,9 +1008,14 @@ public class ShortsActivity extends Activity {
         updateLikeButtonUi();
 
         if (OrcaDatabaseManager.isInitialized()) {
+            BehaviorAnalyzer analyzer = BehaviorAnalyzer.getDefault();
             if (nextLiked) {
                 OrcaDatabaseManager.getInstance().recordInteractionAsync(
                         video.id, OrcaDatabaseManager.INTERACTION_LIKE, video.channel, "shorts");
+                if (analyzer != null) {
+                    analyzer.recordVideoInteractionAsync(BehaviorAnalyzer.EVENT_VIDEO_LIKED,
+                            video.id, video.channelId, video.channel, video.title, "shorts", "shorts");
+                }
             } else {
                 OrcaDatabaseManager.getInstance().removeInteractionAsync(
                         video.id, OrcaDatabaseManager.INTERACTION_LIKE);
@@ -1050,16 +1057,27 @@ public class ShortsActivity extends Activity {
         subscribeBtn.setText(targetSubscribe ? R.string.subscribed : R.string.subscribe);
 
         if (OrcaDatabaseManager.isInitialized()) {
+            SubscriptionManager subManager = SubscriptionManager.getDefault();
+            BehaviorAnalyzer analyzer = BehaviorAnalyzer.getDefault();
             if (targetSubscribe) {
-                OrcaDatabaseManager.getInstance().addLocalSubscription(new LocalSubscription(
-                        video.channelId, displayName, video.channelThumbnail, 0, System.currentTimeMillis()));
+                if (subManager != null) {
+                    subManager.subscribe(video.channelId, displayName, video.channelThumbnail, 0);
+                }
                 OrcaDatabaseManager.getInstance().recordInteractionAsync(
                         video.id, OrcaDatabaseManager.INTERACTION_SUBSCRIBE, displayName, "shorts");
+                if (analyzer != null) {
+                    analyzer.recordChannelSubscriptionChangeAsync(true, video.channelId, displayName, "shorts");
+                }
                 Toast.makeText(this, getString(R.string.subs_channel_added, displayName), Toast.LENGTH_SHORT).show();
             } else {
-                OrcaDatabaseManager.getInstance().removeLocalSubscription(video.channelId);
+                if (subManager != null) {
+                    subManager.unsubscribe(video.channelId);
+                }
                 OrcaDatabaseManager.getInstance().removeInteractionAsync(
                         video.id, OrcaDatabaseManager.INTERACTION_SUBSCRIBE);
+                if (analyzer != null) {
+                    analyzer.recordChannelSubscriptionChangeAsync(false, video.channelId, displayName, "shorts");
+                }
                 Toast.makeText(this, getString(R.string.subs_channel_removed, displayName), Toast.LENGTH_SHORT).show();
             }
         }
@@ -1255,6 +1273,17 @@ public class ShortsActivity extends Activity {
         if (watchedSeconds > 0L) {
             OrcaDatabaseManager.getInstance().recordWatchProgressAsync(
                     video.id, video.title, video.channel, "shorts", watchedSeconds, completionPct);
+            BehaviorAnalyzer analyzer = BehaviorAnalyzer.getDefault();
+            if (analyzer != null) {
+                String session = "shorts-" + currentIndex;
+                if (completionPct >= 30f) {
+                    analyzer.recordWatchMilestoneAsync(video.id, video.channelId, video.channel,
+                            video.title, "shorts", watchedSeconds, completionPct, "shorts", session);
+                } else if (watchedSeconds <= 10L) {
+                    analyzer.recordVideoSkippedAsync(video.id, video.channelId, video.channel,
+                            video.title, "shorts", watchedSeconds, completionPct, "shorts", session);
+                }
+            }
         }
     }
 

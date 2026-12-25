@@ -49,6 +49,8 @@ public class ConfigManager {
     private static final String KEY_SHORTS_PRELOAD_NEXT = "shorts_preload_next";
     private static final String KEY_SHORTS_DATA_SAVER = "shorts_data_saver";
     private static final String KEY_INSTANCES_VERSION = "instances_version";
+    private static final String KEY_INTELLIGENCE_PERSONALIZED = "intelligence_personalized_enabled";
+    private static final String KEY_INTELLIGENCE_BEHAVIOR_ANALYSIS = "intelligence_behavior_analysis_enabled";
 
     private static final String SEPARATOR = ";";
 
@@ -130,6 +132,8 @@ public class ConfigManager {
         editor.putBoolean(KEY_SHORTS_PRELOAD_NEXT, config.isShortsPreloadNext());
         editor.putBoolean(KEY_SHORTS_DATA_SAVER, config.isShortsDataSaver());
         editor.putLong(KEY_INSTANCES_VERSION, config.getInstancesVersion());
+        editor.putBoolean(KEY_INTELLIGENCE_PERSONALIZED, config.isIntelligencePersonalizedEnabled());
+        editor.putBoolean(KEY_INTELLIGENCE_BEHAVIOR_ANALYSIS, config.isIntelligenceBehaviorAnalysisEnabled());
         editor.commit();
     }
 
@@ -193,6 +197,8 @@ public class ConfigManager {
         config.setShortsAutoplay(prefs.getBoolean(KEY_SHORTS_AUTOPLAY, true));
         config.setShortsPreloadNext(prefs.getBoolean(KEY_SHORTS_PRELOAD_NEXT, true));
         config.setShortsDataSaver(prefs.getBoolean(KEY_SHORTS_DATA_SAVER, false));
+        config.setIntelligencePersonalizedEnabled(prefs.getBoolean(KEY_INTELLIGENCE_PERSONALIZED, true));
+        config.setIntelligenceBehaviorAnalysisEnabled(prefs.getBoolean(KEY_INTELLIGENCE_BEHAVIOR_ANALYSIS, true));
 
         if (prefs.contains(KEY_CONVERT_VIDEOS)) {
             config.setStreamPlayback(prefs.getBoolean(KEY_STREAM_PLAYBACK, true));

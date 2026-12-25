@@ -73,6 +73,7 @@ public class SettingsActivity extends Activity implements InstancesUpdater.OnIns
     public static final int PAGE_ABOUT = 7;
     public static final int PAGE_REGION = 8;
     public static final int PAGE_SHORTS = 9;
+    public static final int PAGE_INTELLIGENCE = 10;
 
     private static final String STATE_PAGE = "settings_current_page";
     private static final String STATE_INITIAL_LANG = "settings_initial_language";
@@ -145,6 +146,14 @@ public class SettingsActivity extends Activity implements InstancesUpdater.OnIns
     private CheckBox shortsAutoplayChk;
     private CheckBox shortsPreloadChk;
     private CheckBox shortsDataSaverChk;
+
+    // Intelligence & Recommendations (v1.3.0)
+    private TextView intelStatsText;
+    private CheckBox intelPersonalizedChk;
+    private CheckBox intelBehaviorChk;
+    private Button intelExcludedChannelsBtn;
+    private Button intelClearHistoryBtn;
+    private Button intelResetProfileBtn;
 
     private ConfigManager configManager;
     private Config config;
@@ -287,10 +296,19 @@ public class SettingsActivity extends Activity implements InstancesUpdater.OnIns
         shortsAutoplayChk = (CheckBox) findViewById(R.id.shorts_autoplay_chk);
         shortsPreloadChk = (CheckBox) findViewById(R.id.shorts_preload_chk);
         shortsDataSaverChk = (CheckBox) findViewById(R.id.shorts_data_saver_chk);
+
+        // Intelligence & Recommendations
+        intelStatsText = (TextView) findViewById(R.id.intel_stats_text);
+        intelPersonalizedChk = (CheckBox) findViewById(R.id.intel_personalized_chk);
+        intelBehaviorChk = (CheckBox) findViewById(R.id.intel_behavior_chk);
+        intelExcludedChannelsBtn = (Button) findViewById(R.id.btn_intel_excluded_channels);
+        intelClearHistoryBtn = (Button) findViewById(R.id.btn_intel_clear_history);
+        intelResetProfileBtn = (Button) findViewById(R.id.btn_intel_reset_profile);
     }
 
     private void bindHubNavigation() {
         setCategoryClick(R.id.cat_general, PAGE_GENERAL);
+        setCategoryClick(R.id.cat_intelligence, PAGE_INTELLIGENCE);
         setCategoryClick(R.id.cat_region, PAGE_REGION);
         setCategoryClick(R.id.cat_shorts, PAGE_SHORTS);
         setCategoryClick(R.id.cat_playback, PAGE_PLAYBACK);
@@ -314,7 +332,7 @@ public class SettingsActivity extends Activity implements InstancesUpdater.OnIns
     }
 
     private void showPage(int page, boolean animate) {
-        if (page < PAGE_HUB || page > PAGE_SHORTS) {
+        if (page < PAGE_HUB || page > PAGE_INTELLIGENCE) {
             page = PAGE_HUB;
         }
         currentPage = page;
@@ -341,6 +359,8 @@ public class SettingsActivity extends Activity implements InstancesUpdater.OnIns
             refreshPrivacyStatus();
         } else if (page == PAGE_REGION) {
             refreshRegionStatus();
+        } else if (page == PAGE_INTELLIGENCE) {
+            refreshIntelligenceStats();
         }
     }
 
@@ -348,6 +368,8 @@ public class SettingsActivity extends Activity implements InstancesUpdater.OnIns
         switch (page) {
             case PAGE_GENERAL:
                 return R.string.settings_cat_general;
+            case PAGE_INTELLIGENCE:
+                return R.string.settings_cat_intelligence;
             case PAGE_REGION:
                 return R.string.settings_cat_region;
             case PAGE_SHORTS:
@@ -457,6 +479,12 @@ public class SettingsActivity extends Activity implements InstancesUpdater.OnIns
             }
             if (shortsDataSaverChk != null) {
                 shortsDataSaverChk.setChecked(config.isShortsDataSaver());
+            }
+            if (intelPersonalizedChk != null) {
+                intelPersonalizedChk.setChecked(config.isIntelligencePersonalizedEnabled());
+            }
+            if (intelBehaviorChk != null) {
+                intelBehaviorChk.setChecked(config.isIntelligenceBehaviorAnalysisEnabled());
             }
         } finally {
             initializingUi = false;
@@ -676,6 +704,117 @@ public class SettingsActivity extends Activity implements InstancesUpdater.OnIns
                 }
             });
         }
+
+        if (intelClearHistoryBtn != null) {
+            intelClearHistoryBtn.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    if (!OrcaDatabaseManager.isInitialized()) return;
+                    new AlertDialog.Builder(context)
+                            .setTitle(R.string.intel_clear_history_btn)
+                            .setMessage(R.string.intel_clear_history_confirm)
+                            .setPositiveButton(android.R.string.ok, new DialogInterface.OnClickListener() {
+                                @Override
+                                public void onClick(DialogInterface dialog, int which) {
+                                    OrcaDatabaseManager.getInstance().clearInteractionHistory();
+                                    Toast.makeText(context, R.string.intel_clear_history_done, Toast.LENGTH_SHORT).show();
+                                    refreshIntelligenceStats();
+                                }
+                            })
+                            .setNegativeButton(android.R.string.cancel, null)
+                            .show();
+                }
+            });
+        }
+
+        if (intelResetProfileBtn != null) {
+            intelResetProfileBtn.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    if (!OrcaDatabaseManager.isInitialized()) return;
+                    new AlertDialog.Builder(context)
+                            .setTitle(R.string.intel_reset_profile_btn)
+                            .setMessage(R.string.intel_reset_profile_confirm)
+                            .setPositiveButton(android.R.string.ok, new DialogInterface.OnClickListener() {
+                                @Override
+                                public void onClick(DialogInterface dialog, int which) {
+                                    OrcaDatabaseManager.getInstance().resetInterestProfile();
+                                    Toast.makeText(context, R.string.intel_reset_profile_done, Toast.LENGTH_SHORT).show();
+                                    refreshIntelligenceStats();
+                                }
+                            })
+                            .setNegativeButton(android.R.string.cancel, null)
+                            .show();
+                }
+            });
+        }
+
+        if (intelExcludedChannelsBtn != null) {
+            intelExcludedChannelsBtn.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    showExcludedChannelsDialog();
+                }
+            });
+        }
+    }
+
+    private void refreshIntelligenceStats() {
+        if (intelStatsText == null || !OrcaDatabaseManager.isInitialized()) return;
+        OrcaDatabaseManager db = OrcaDatabaseManager.getInstance();
+        int events = db.countBehaviorEvents();
+        int topics = db.countInterestEntries();
+        int excluded = db.getExcludedChannels().size();
+        intelStatsText.setText(getString(R.string.intel_stats_format, events, topics, excluded));
+    }
+
+    private void showExcludedChannelsDialog() {
+        if (!OrcaDatabaseManager.isInitialized()) return;
+        final OrcaDatabaseManager db = OrcaDatabaseManager.getInstance();
+        final List<io.github.gohoski.orca.data.LocalSubscription> allSubs = db.getLocalSubscriptions();
+        final List<io.github.gohoski.orca.data.LocalSubscription> excludedList = db.getExcludedChannels();
+        final List<io.github.gohoski.orca.data.LocalSubscription> combined = new ArrayList<io.github.gohoski.orca.data.LocalSubscription>();
+        java.util.Set<String> seenIds = new java.util.HashSet<String>();
+        for (int i = 0; i < excludedList.size(); i++) {
+            io.github.gohoski.orca.data.LocalSubscription s = excludedList.get(i);
+            if (seenIds.add(s.channelId)) combined.add(s);
+        }
+        for (int i = 0; i < allSubs.size(); i++) {
+            io.github.gohoski.orca.data.LocalSubscription s = allSubs.get(i);
+            if (seenIds.add(s.channelId)) combined.add(s);
+        }
+        if (combined.isEmpty()) {
+            new AlertDialog.Builder(context)
+                    .setTitle(R.string.intel_excluded_dialog_title)
+                    .setMessage(R.string.intel_excluded_empty)
+                    .setPositiveButton(android.R.string.ok, null)
+                    .show();
+            return;
+        }
+        final String[] names = new String[combined.size()];
+        final boolean[] checked = new boolean[combined.size()];
+        for (int i = 0; i < combined.size(); i++) {
+            io.github.gohoski.orca.data.LocalSubscription s = combined.get(i);
+            names[i] = (s.channelName != null && s.channelName.length() > 0) ? s.channelName : s.channelId;
+            checked[i] = s.excludedFromRecs;
+        }
+        new AlertDialog.Builder(context)
+                .setTitle(R.string.intel_excluded_dialog_title)
+                .setMultiChoiceItems(names, checked, new DialogInterface.OnMultiChoiceClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which, boolean isChecked) {
+                        io.github.gohoski.orca.data.LocalSubscription target = combined.get(which);
+                        db.setChannelExcludedFromRecs(target.channelId, target.channelName, isChecked);
+                        Toast.makeText(
+                                context,
+                                isChecked ? R.string.intel_channel_excluded_toast : R.string.intel_channel_included_toast,
+                                Toast.LENGTH_SHORT
+                        ).show();
+                        refreshIntelligenceStats();
+                    }
+                })
+                .setPositiveButton(android.R.string.ok, null)
+                .show();
     }
 
     private void refreshRegionStatus() {
@@ -985,6 +1124,8 @@ public class SettingsActivity extends Activity implements InstancesUpdater.OnIns
         if (shortsAutoplayChk != null) config.setShortsAutoplay(shortsAutoplayChk.isChecked());
         if (shortsPreloadChk != null) config.setShortsPreloadNext(shortsPreloadChk.isChecked());
         if (shortsDataSaverChk != null) config.setShortsDataSaver(shortsDataSaverChk.isChecked());
+        if (intelPersonalizedChk != null) config.setIntelligencePersonalizedEnabled(intelPersonalizedChk.isChecked());
+        if (intelBehaviorChk != null) config.setIntelligenceBehaviorAnalysisEnabled(intelBehaviorChk.isChecked());
 
         configManager.saveConfig(config);
         Manager.getInstance().reloadInstances();
