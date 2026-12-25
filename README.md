@@ -170,6 +170,22 @@ See [`docs/INSTANCE_SIGNING.md`](docs/INSTANCE_SIGNING.md) and [`tools/sign_inst
 
 ---
 
+## Landing page, discovery & SEO
+
+The project ships a static landing page from this repository's `docs/` folder, published with GitHub Pages from `main`:
+
+- Landing page: <https://malek-hassan-ashour.github.io/ORCA/>
+- Sitemap: <https://malek-hassan-ashour.github.io/ORCA/sitemap.xml>
+- `robots.txt`: <https://malek-hassan-ashour.github.io/ORCA/robots.txt>
+
+`docs/index.html` is the only page to edit. It carries a canonical URL, Open Graph and Twitter card tags, and schema.org `SoftwareApplication` structured data, and its download button resolves to the newest release APK through the GitHub API (falling back to the releases page). `docs/og.png` is the 1200x630 social preview.
+
+Search terms the page and the repository description target: *Android YouTube client*, *ad-free YouTube*, *YouTube without ads*, *no recommendation feed*, *Invidious client*, *Piped client*, *YouTube frontend*, *background playback*, *offline video downloads*, *Arabic RTL app*, plus the Arabic terms *تطبيق يوتيوب للأندرويد*, *يوتيوب بدون إعلانات*, *يوتيوب بدون توصيات*, *تطبيق يوتيوب عربي*. The repository topics mirror the same set.
+
+A Google Search Console verification file, when the property is set up, goes in `docs/` under the exact name Search Console provides.
+
+---
+
 ## Ownership & Licensing
 
 ```text
