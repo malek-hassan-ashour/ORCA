@@ -243,7 +243,7 @@ footer a{color:var(--muted);text-decoration:underline}
         btn.textContent = 'Download ORCA ' + (rel.tag_name || '') + ' APK';
       }
       if (meta && rel.tag_name) {
-        var mb = apk && apk.size ? ' · ' + (apk.size / 1048576).toFixed(2) + ' MB' : '';
+        var mb = apk && apk.size ? ' · ' + (apk.size / 1000000).toFixed(2) + ' MB' : '';
         meta.textContent = 'Latest release ' + rel.tag_name + mb + ' · Android 7.0 (API 24) and newer · GPL-3.0';
       }
     })
