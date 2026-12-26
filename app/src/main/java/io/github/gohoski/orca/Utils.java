@@ -281,8 +281,12 @@ public class Utils {
     public static void waitForConnection(Context context) throws IOException {
         if (context == null) return;
         boolean waited = false;
+        long deadline = System.currentTimeMillis() + 20000L;
 
         while (!hasConnection(context)) {
+            if (System.currentTimeMillis() > deadline) {
+                throw new IOException("No network connection");
+            }
             waited = true;
             try {
                 Thread.sleep(1000);
