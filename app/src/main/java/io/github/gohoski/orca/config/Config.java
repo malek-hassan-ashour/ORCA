@@ -14,7 +14,7 @@ public class Config {
             "https://raw.githubusercontent.com/malek-hassan-ashour/ORCA/main/instances.json";
     public static final String LEGACY_INSTANCES_UPDATE_URL = "http://144.31.189.129/notPipe.json";
     public static final String FALLBACK_INSTANCES_UPDATE_URL = LEGACY_INSTANCES_UPDATE_URL;
-    public static final long DEFAULT_INSTANCES_VERSION = 3L;
+    public static final long DEFAULT_INSTANCES_VERSION = 4L;
     public static final String[] DEFAULT_INVIDIOUS_INSTANCES = new String[] {
             "https://inv.nadeko.net",
             "https://yewtu.be",
@@ -27,6 +27,33 @@ public class Config {
             "https://api.piped.private.coffee"
     };
     public static final String DEFAULT_YTAPILEGACY_INSTANCE = "http://45.132.96.44:2823";
+    /**
+     * Hosts that shipped in the bundled lists up to v1.3.5. Measured dead, 403, or API-disabled,
+     * so an upgrading install strips them instead of sweeping them before reaching TypeType.
+     */
+    public static final String[] LEGACY_DEAD_HOSTS = new String[] {
+            "https://yt.chocolatemoo53.com",
+            "https://invidious.tiekoetter.com",
+            "https://inv-ygg.nadeko.net",
+            "https://inv.nadeko.ygg",
+            "https://inv.nadeko.net",
+            "https://invidious.nerdvpn.de",
+            "https://api.piped.private.coffee",
+            "https://pipedapi.kavin.rocks",
+            "https://pipedapi.nosebs.ru",
+            "https://pipedapi.owo.si",
+            "https://pipedapi.ducks.party",
+            "https://piped-api.codespace.cz",
+            "https://pipedapi.reallyaweso.me",
+            "https://pipedapi.darkness.services",
+            "https://pipedapi.orangenet.cc",
+            "https://api.piped.yt",
+            "https://piped-api.privacy.com.de",
+            "https://pipedapi.drgns.space",
+            "https://pipedapi.adminforge.de",
+            "https://pipedapi.leptons.xyz",
+            "https://pipedapi-libre.kavin.rocks",
+    };
     public static final String LANG_SYSTEM = "system";
     public static final String LANG_ENGLISH = "en";
     public static final String LANG_ARABIC = "ar";

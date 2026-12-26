@@ -310,6 +310,69 @@ public class ConfigManager {
                 saveToPrefs();
             }
         }
+
+        // v4 migration: every host bundled up to v1.3.5 is dead, so strip them from saved
+        // configs. Without this an upgrading install keeps sweeping them before it reaches
+        // TypeType, which is the spinner this release removes.
+        if (config.getInstancesVersion() < Config.DEFAULT_INSTANCES_VERSION) {
+            InstancesVerifier.VerifiedInstancesPayload bundled = readBundledFallbackSnapshot();
+            if (bundled != null) {
+                pruneDeadHosts(config.getInvidiousInstances());
+                pruneDeadHosts(config.getPipedInstances());
+                pruneDeadHosts(config.getYt2009Instances());
+                pruneDeadHosts(config.getYtApiLegacyInstances());
+                if (!bundled.typetype.isEmpty()) {
+                    if (config.getTypeTypeInstances().isEmpty()) {
+                        config.setTypeTypeInstances(new ArrayList<String>(bundled.typetype));
+                    } else if (!containsHost(config.getTypeTypeInstances(), bundled.typetype.get(0))) {
+                        config.getTypeTypeInstances().add(0, bundled.typetype.get(0));
+                    }
+                }
+                config.setInstancesVersion(Math.max(config.getInstancesVersion(), bundled.version));
+                saveToPrefs();
+            }
+        }
+    }
+
+    /**
+     * Removes hosts that shipped in the bundled lists up to v1.3.5 and are known dead.
+     * Hosts the user added themselves are left alone.
+     */
+    private boolean pruneDeadHosts(List<String> hosts) {
+        if (hosts == null) return false;
+        boolean changed = false;
+        for (int i = hosts.size() - 1; i >= 0; i--) {
+            String host = hostPart(hosts.get(i));
+            if (host == null) continue;
+            for (int j = 0; j < Config.LEGACY_DEAD_HOSTS.length; j++) {
+                if (Config.LEGACY_DEAD_HOSTS[j].equalsIgnoreCase(host)) {
+                    hosts.remove(i);
+                    changed = true;
+                    break;
+                }
+            }
+        }
+        return changed;
+    }
+
+    private boolean containsHost(List<String> hosts, String host) {
+        if (hosts == null || host == null) return false;
+        String wanted = hostPart(host);
+        for (int i = 0; i < hosts.size(); i++) {
+            String entry = hostPart(hosts.get(i));
+            if (entry != null && entry.equalsIgnoreCase(wanted)) return true;
+        }
+        return false;
+    }
+
+    /** Piped entries may carry a ",proxy" suffix; compare only the host part. */
+    private String hostPart(String entry) {
+        if (entry == null) return null;
+        String trimmed = entry.trim();
+        if (trimmed.length() == 0) return null;
+        int comma = trimmed.indexOf(',');
+        if (comma >= 0) trimmed = trimmed.substring(0, comma).trim();
+        return trimmed;
     }
 
     private InstancesVerifier.VerifiedInstancesPayload readBundledFallbackSnapshot() {
