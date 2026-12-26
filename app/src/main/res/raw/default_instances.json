@@ -1,19 +1,14 @@
 {
-  "version": 2,
+  "version": 3,
   "invidious": [
-    "https://inv.nadeko.net",
-    "https://yewtu.be",
-    "https://invidious.nerdvpn.de"
+    "https://inv.nadeko.net"
   ],
   "yt2009": [],
   "piped": [
-    "https://pipedapi.kavin.rocks",
-    "https://pipedapi-libre.kavin.rocks",
-    "https://pipedapi.adminforge.de",
     "https://api.piped.private.coffee"
   ],
-  "typetype": [],
-  "ytapilegacy": [
-    "http://45.132.96.44:2823"
-  ]
+  "typetype": [
+    "https://watch.typetype.video"
+  ],
+  "ytapilegacy": []
 }
