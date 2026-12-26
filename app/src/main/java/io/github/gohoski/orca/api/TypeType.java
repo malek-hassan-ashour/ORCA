@@ -44,7 +44,27 @@ public class TypeType implements Metadata, VideoStream, ChannelApi {
 
     @Override
     public List<VideoInfo> getPopularVideos() throws IOException {
-        return null;
+        HttpRequest req = new HttpRequest.Builder(baseUrl, "/api/trending").addParam("service", "0").build();
+        JSONArray json = JSON.getArray(HttpClient.executeToString(req));
+        List<VideoInfo> videos = new ArrayList<VideoInfo>();
+        for (int i = 0; i < json.size(); i++) {
+            try {
+                JSONObject j = json.getObject(i);
+                String id = extractId(j.getString("id", ""));
+                if (id == null || id.length() == 0) continue;
+                videos.add(new VideoInfo(
+                        id,
+                        j.getString("title", ""),
+                        getThumbnail(id),
+                        j.getString("uploaderName", ""),
+                        proxyUrl(j.getString("uploaderAvatarUrl", "")),
+                        extractId(j.getString("uploaderUrl", "")),
+                        Utils.formatDuration(j.getInt("duration", 0)),
+                        j.getLong("viewCount", 0L),
+                        new Date(j.getLong("uploaded", 0L))));
+            } catch (Exception ignored) {}
+        }
+        return videos;
     }
 
     @Override
@@ -187,6 +207,28 @@ public class TypeType implements Metadata, VideoStream, ChannelApi {
                     selectedHeight = height;
                     selectedFps = fps;
                     break;
+                }
+            }
+        }
+
+        if (selectedItag == null && videoStreams != null) {
+            int wanted = 360;
+            try {
+                wanted = Integer.parseInt(quality.replace("p", "").trim());
+            } catch (Exception ignored) {}
+            int bestDelta = Integer.MAX_VALUE;
+            for (int i = 0; i < videoStreams.size(); i++) {
+                JSONObject stream = videoStreams.getObject(i);
+                if (!stream.getString("codec", "").startsWith("avc")) continue;
+                int h = stream.getInt("height", 0);
+                if (h <= 0) continue;
+                int delta = Math.abs(h - wanted);
+                if (delta < bestDelta) {
+                    bestDelta = delta;
+                    selectedItag = String.valueOf(stream.getInt("itag", 0));
+                    selectedCodec = stream.getString("codec", "");
+                    selectedHeight = h;
+                    selectedFps = 30;
                 }
             }
         }
