@@ -45,6 +45,7 @@ public class Manager {
     private List<Conversion> conversionInstances; // Tracks instances capable of conversion
     private List<ChannelApi> channelApiInstances; // Tracks instances capable of ChannelApi
     private List<RegionalMetadata> regionalInstances; // Invidious & Piped only
+    private Metadata metadataProxy;
 
     private Manager() {
         random = new Random();
@@ -84,6 +85,8 @@ public class Manager {
     }
 
     private synchronized void initializeInstances() {
+        metadataProxy = null;
+
         if (metadataInstances == null) {
             metadataInstances = new CopyOnWriteArrayList<Metadata>();
             videoInstances = new CopyOnWriteArrayList<VideoStream>();
@@ -159,7 +162,10 @@ public class Manager {
 
     public Metadata getMetadata() {
         if (metadataInstances.isEmpty()) throw new IllegalStateException("No Metadata instances");
-        return createStatefulFallbackProxy(Metadata.class, metadataInstances);
+        if (metadataProxy == null) {
+            metadataProxy = createStatefulFallbackProxy(Metadata.class, metadataInstances);
+        }
+        return metadataProxy;
     }
 
     /**

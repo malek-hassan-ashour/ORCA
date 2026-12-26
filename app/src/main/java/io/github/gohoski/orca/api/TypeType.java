@@ -265,7 +265,8 @@ public class TypeType implements Metadata, VideoStream, ChannelApi {
         String jobId = resp.getString("id");
 
         req = new HttpRequest.Builder(baseUrl, "/api/downloader/jobs/" + jobId + "/events")
-                .addHeader("Accept", "text/event-stream").build();
+                .addHeader("Accept", "text/event-stream")
+                .addHeader("Accept-Encoding", "identity").build();
 
         InputStream in = null;
         BufferedReader reader = null;
@@ -273,7 +274,11 @@ public class TypeType implements Metadata, VideoStream, ChannelApi {
             in = HttpClient.execute(req, timeout);
             reader = new BufferedReader(new InputStreamReader(in, "UTF-8"));
             String line;
+            long jobDeadline = System.currentTimeMillis() + Math.max(45000, timeout);
             while ((line = reader.readLine()) != null) {
+                if (System.currentTimeMillis() > jobDeadline) {
+                    throw new IOException("Download job timed out");
+                }
                 line = line.trim();
                 if (line.startsWith("data: ")) {
                     String data = line.substring(5).trim();
