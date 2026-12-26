@@ -283,6 +283,9 @@ public class ConfigManager {
                 if (config.getPipedInstances().isEmpty()) {
                     config.setPipedInstances(new ArrayList<String>(fallback.piped));
                 }
+                if (config.getTypeTypeInstances().isEmpty()) {
+                    config.setTypeTypeInstances(new ArrayList<String>(fallback.typetype));
+                }
                 config.setInstancesVersion(Math.max(config.getInstancesVersion(), fallback.version));
             } else {
                 for (int i = 0; i < Config.DEFAULT_INVIDIOUS_INSTANCES.length; i++) {
@@ -294,6 +297,18 @@ public class ConfigManager {
                 config.setInstancesVersion(Config.DEFAULT_INSTANCES_VERSION);
             }
             saveToPrefs();
+        }
+
+        // v3 migration: configs saved before the TypeType backend existed keep their own
+        // Invidious/Piped lists, so seed TypeType from the bundled snapshot instead of wiping them.
+        if (config.getTypeTypeInstances().isEmpty()
+                && config.getInstancesVersion() < Config.DEFAULT_INSTANCES_VERSION) {
+            InstancesVerifier.VerifiedInstancesPayload bundled = readBundledFallbackSnapshot();
+            if (bundled != null && !bundled.typetype.isEmpty()) {
+                config.setTypeTypeInstances(new ArrayList<String>(bundled.typetype));
+                config.setInstancesVersion(Math.max(config.getInstancesVersion(), bundled.version));
+                saveToPrefs();
+            }
         }
     }
 

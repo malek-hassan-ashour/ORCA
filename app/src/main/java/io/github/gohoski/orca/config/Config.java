@@ -14,7 +14,7 @@ public class Config {
             "https://raw.githubusercontent.com/malek-hassan-ashour/ORCA/main/instances.json";
     public static final String LEGACY_INSTANCES_UPDATE_URL = "http://144.31.189.129/notPipe.json";
     public static final String FALLBACK_INSTANCES_UPDATE_URL = LEGACY_INSTANCES_UPDATE_URL;
-    public static final long DEFAULT_INSTANCES_VERSION = 2L;
+    public static final long DEFAULT_INSTANCES_VERSION = 3L;
     public static final String[] DEFAULT_INVIDIOUS_INSTANCES = new String[] {
             "https://inv.nadeko.net",
             "https://yewtu.be",
