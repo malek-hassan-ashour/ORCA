@@ -86,8 +86,8 @@ public class ConfigMigrationTest {
         Config loaded = ConfigManager.getInstance().getConfig();
         assertFalse(loaded.getInvidiousInstances().isEmpty());
         assertFalse(loaded.getPipedInstances().isEmpty());
-        assertFalse(loaded.getYtApiLegacyInstances().isEmpty());
-        assertTrue(loaded.getYtApiLegacyInstances().contains("http://45.132.96.44:2823"));
+        assertFalse(loaded.getTypeTypeInstances().isEmpty());
+        assertTrue(loaded.getTypeTypeInstances().contains("https://watch.typetype.video"));
         assertEquals(Config.DEFAULT_INSTANCES_VERSION, loaded.getInstancesVersion());
         assertFalse(loaded.isUpdateInstancesFromUrl());
         assertEquals(Config.DEFAULT_INSTANCES_UPDATE_URL, loaded.getInstancesUpdateUrl());
@@ -136,7 +136,29 @@ public class ConfigMigrationTest {
         assertFalse(loaded.getInvidiousInstances().contains("https://broken.example"));
         assertFalse(loaded.getInvidiousInstances().isEmpty());
         assertFalse(loaded.getPipedInstances().isEmpty());
-        assertTrue(loaded.getYtApiLegacyInstances().contains("http://45.132.96.44:2823"));
+        assertTrue(loaded.getTypeTypeInstances().contains("https://watch.typetype.video"));
         assertEquals(Config.DEFAULT_INSTANCES_VERSION, loaded.getInstancesVersion());
+    }
+
+    @Test
+    public void ensureInstancesConfigured_seedsTypeTypeIntoExistingConfigWithoutWipingUserServers() {
+        SharedPreferences prefs = context.getSharedPreferences("orca_config", Context.MODE_PRIVATE);
+        prefs.edit()
+                .putString("invidious", "https://my.own.invidious.example")
+                .putString("piped", "https://my.own.piped.example")
+                .putLong("instances_version", 2L)
+                .putBoolean("convert_videos", false)
+                .commit();
+
+        ConfigManager.init(context);
+        ConfigManager.getInstance().ensureInstancesConfigured();
+
+        Config loaded = ConfigManager.getInstance().getConfig();
+        assertTrue(loaded.getTypeTypeInstances().contains("https://watch.typetype.video"));
+        assertEquals(Config.DEFAULT_INSTANCES_VERSION, loaded.getInstancesVersion());
+        assertEquals(1, loaded.getInvidiousInstances().size());
+        assertEquals("https://my.own.invidious.example", loaded.getInvidiousInstances().get(0));
+        assertEquals(1, loaded.getPipedInstances().size());
+        assertEquals("https://my.own.piped.example", loaded.getPipedInstances().get(0));
     }
 }
