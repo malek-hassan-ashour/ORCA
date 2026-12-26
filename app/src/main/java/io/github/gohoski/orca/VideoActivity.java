@@ -329,12 +329,10 @@ public class VideoActivity extends Activity {
         Intent intent = getIntent();
         Uri uri = intent.getData();
         if (uri == null) {
-            videoId = intent.getStringExtra("ID");
+            String rawExtraId = intent.getStringExtra("ID");
+            videoId = rawExtraId != null ? rawExtraId.trim() : null;
         } else {
-            String host = uri.getHost();
-            videoId = (host != null && host.contains("youtube.com"))
-                    ? uri.getQueryParameter("v")
-                    : uri.getLastPathSegment();
+            videoId = extractVideoIdFromUri(uri);
         }
 
         relatedAdapter = new VideoAdapter(this, R.layout.item_video, relatedVideos);
@@ -426,6 +424,15 @@ public class VideoActivity extends Activity {
             restoreSavedPlaybackPosition();
         }
 
+        if (videoId == null || videoId.length() == 0) {
+            Log.w("VideoActivity", "Playback error: stage=" + PlaybackErrorMapper.FailureStage.DETAILS_LOADING_FAILED
+                    + " reason=missing_video_id");
+            View loadingView = findViewById(R.id.loading);
+            if (loadingView != null) loadingView.setVisibility(View.GONE);
+            Toast.makeText(context, R.string.metadata_fail, Toast.LENGTH_SHORT).show();
+            return;
+        }
+
         if (VideoCache.hasValidMetadata(videoId)) {
             api = VideoCache.getMetadataInstance();
             onVideoDataLoaded(VideoCache.getVideo());
@@ -436,6 +443,37 @@ public class VideoActivity extends Activity {
             loadVideoTask = new LoadVideoTask();
             loadVideoTask.execute(videoId);
         }
+    }
+
+    static String extractVideoIdFromUri(Uri uri) {
+        if (uri == null) return null;
+        String host = uri.getHost();
+        String lowerHost = host != null ? host.toLowerCase(java.util.Locale.US) : "";
+        String path = uri.getPath() != null ? uri.getPath() : "";
+        String extracted = null;
+        if (lowerHost.contains("youtube.com") || lowerHost.contains("youtube-nocookie.com")) {
+            extracted = uri.getQueryParameter("v");
+            if (extracted == null || extracted.trim().length() == 0) {
+                if (path.startsWith("/shorts/")) {
+                    extracted = path.substring("/shorts/".length());
+                } else if (path.startsWith("/live/")) {
+                    extracted = path.substring("/live/".length());
+                } else if (path.startsWith("/embed/")) {
+                    extracted = path.substring("/embed/".length());
+                } else {
+                    return null;
+                }
+            }
+        } else {
+            extracted = uri.getLastPathSegment();
+        }
+        if (extracted == null) return null;
+        extracted = extracted.trim();
+        int slash = extracted.indexOf('/');
+        if (slash >= 0) extracted = extracted.substring(0, slash);
+        int qmark = extracted.indexOf('?');
+        if (qmark >= 0) extracted = extracted.substring(0, qmark);
+        return extracted.length() > 0 ? extracted : null;
     }
 
     /**
@@ -766,18 +804,30 @@ public class VideoActivity extends Activity {
                 final String runQuality = resolvedQuality != null ? resolvedQuality : "360";
                 updateProgressMessage(runQuality);
                 if (VideoCache.hasValidStream(videoId, runQuality)) {
-                    videoUrl = VideoCache.getStreamUrl();
-                    videoStream = VideoCache.getVideoStreamInstance();
-                    proceedPlay(videoUrl);
-                    return;
+                    String cachedUrl = VideoCache.getStreamUrl();
+                    if (PlaybackSource.isValidPlayableUrl(cachedUrl)) {
+                        videoUrl = cachedUrl;
+                        videoStream = VideoCache.getVideoStreamInstance();
+                        isUsingMetadataUrl = (videoStream == null);
+                        currentPlaybackSource = null;
+                        proceedPlay(videoUrl);
+                        return;
+                    } else {
+                        Log.w("VideoActivity", "Playback error: stage=" + PlaybackErrorMapper.FailureStage.INVALID_STREAM_URL
+                                + " reason=invalid_cached_stream");
+                        VideoCache.clearStream();
+                    }
                 }
-                if (config.isConvertVideos() || !"360".equals(runQuality) || video.videoUrl == null || video.videoUrl.length() == 0) {
+                boolean hasValidMetadataUrl = video.videoUrl != null && PlaybackSource.isValidPlayableUrl(video.videoUrl);
+                if (config.isConvertVideos() || !"360".equals(runQuality) || !hasValidMetadataUrl) {
                     isUsingMetadataUrl = false;
+                    currentPlaybackSource = null;
                     if (videoStream == null) videoStream = selectVideoStream(runQuality);
                     resolveStreamTask = new ResolveStreamTask(videoStream, runQuality);
                     resolveStreamTask.execute(videoId, runQuality);
                 } else {
                     isUsingMetadataUrl = true;
+                    currentPlaybackSource = null;
                     videoUrl = video.videoUrl;
                     VideoCache.putStream(videoId, videoUrl, "360", null);
                     proceedPlay(videoUrl);
@@ -1426,7 +1476,8 @@ public class VideoActivity extends Activity {
                         Manager.getInstance().removeDeadInstance(dead);
                     }
                     isUsingMetadataUrl = false;
-                    VideoCache.clearAll();
+                    currentPlaybackSource = null;
+                    VideoCache.clearStream();
                     showVideoLoadingUI();
                     resolveStreamTask = new ResolveStreamTask(null);
                     resolveStreamTask.execute(videoId);
@@ -3251,38 +3302,53 @@ public class VideoActivity extends Activity {
     }
 
     private void loadVideoUri(final String targetUrl) {
-        if (targetUrl == null || targetUrl.length() == 0) return;
-        ensureInternalPlayer();
-        hideErrorPanel();
-        if (videoView != null) {
-            videoView.setVisibility(View.GONE);
+        if (!PlaybackSource.isValidPlayableUrl(targetUrl)) {
+            Log.w("VideoActivity", "Playback error: stage=" + PlaybackErrorMapper.FailureStage.INVALID_STREAM_URL
+                    + " reason=loadVideoUri_invalid_url");
+            View loading = findViewById(R.id.video_loading);
+            if (loading != null) loading.setVisibility(View.GONE);
+            showErrorPanel(R.string.player_err_invalid_source);
+            return;
         }
-        if (orcaPlayerView != null) {
-            orcaPlayerView.setVisibility(View.VISIBLE);
-        }
-        if (overlayRoot != null) {
-            overlayRoot.setVisibility(View.VISIBLE);
-        }
-        if (overlayTitleText != null) {
-            if (video != null && video.title != null) {
-                overlayTitleText.setText(video.title);
+        try {
+            ensureInternalPlayer();
+            hideErrorPanel();
+            if (videoView != null) {
+                videoView.setVisibility(View.GONE);
             }
-        }
+            if (orcaPlayerView != null) {
+                orcaPlayerView.setVisibility(View.VISIBLE);
+            }
+            if (overlayRoot != null) {
+                overlayRoot.setVisibility(View.VISIBLE);
+            }
+            if (overlayTitleText != null) {
+                if (video != null && video.title != null) {
+                    overlayTitleText.setText(video.title);
+                }
+            }
 
-        PlaybackSource source = currentPlaybackSource;
-        if (source == null || !targetUrl.equals(source.url)) {
-            boolean isLocal = localPlaybackMode || PlaybackSource.isLocalUri(targetUrl);
-            String host = isLocal ? getString(R.string.downloads_title)
-                    : (videoStream != null ? videoStream.getHost() : (api != null ? api.getHost() : ""));
-            source = PlaybackSource.fromSingleUrl(targetUrl, host, isLocal);
-            currentPlaybackSource = source;
+            PlaybackSource source = currentPlaybackSource;
+            if (source == null || !targetUrl.equals(source.url)) {
+                boolean isLocal = localPlaybackMode || PlaybackSource.isLocalUri(targetUrl);
+                String host = isLocal ? getString(R.string.downloads_title)
+                        : (videoStream != null ? videoStream.getHost() : (api != null ? api.getHost() : ""));
+                source = PlaybackSource.fromSingleUrl(targetUrl, host, isLocal);
+                currentPlaybackSource = source;
+            }
+            Log.d("VideoActivity", "Loading internal Media3 player: " + source.toSafeDebugString());
+            internalPlayer.setSpeed(playbackSpeed);
+            internalPlayer.setResizeMode(resizeMode);
+            internalPlayer.load(source, Math.max(0L, videoPosition), true);
+            ensurePortraitVideoFrameHeight();
+            setupVideoTimeout();
+        } catch (Exception e) {
+            Log.e("VideoActivity", "Playback error: stage=" + PlaybackErrorMapper.FailureStage.PLAYER_INITIALIZATION_FAILED
+                    + " exception=" + e.getClass().getSimpleName());
+            View loading = findViewById(R.id.video_loading);
+            if (loading != null) loading.setVisibility(View.GONE);
+            showErrorPanel(R.string.player_err_init_failed);
         }
-        Log.d("VideoActivity", "Loading internal Media3 player: " + source.toSafeDebugString());
-        internalPlayer.setSpeed(playbackSpeed);
-        internalPlayer.setResizeMode(resizeMode);
-        internalPlayer.load(source, Math.max(0L, videoPosition), true);
-        ensurePortraitVideoFrameHeight();
-        setupVideoTimeout();
     }
 
     /**
@@ -4412,19 +4478,15 @@ public class VideoActivity extends Activity {
         resolvedQuality = newQuality;
         videoBufferTimeout = getTimeoutForQuality(newQuality);
 
-        if (videoView != null) {
-            try {
-                if (videoPrepared) {
-                    int pos = videoView.getCurrentPosition();
-                    if (pos > 0) {
-                        videoPosition = pos;
-                    }
-                }
-            } catch (Exception ignored) {}
+        try {
+            int pos = getActivePositionMs();
+            if (pos > 0) {
+                videoPosition = pos;
+            }
+        } catch (Exception ignored) {}
 
-            resetVideo();
-            restoreVideoUI();
-        }
+        resetVideo();
+        restoreVideoUI();
 
         if (video != null) {
             showVideoLoadingUI();
@@ -4438,15 +4500,23 @@ public class VideoActivity extends Activity {
             }
 
             if (VideoCache.hasValidStream(videoId, newQuality)) {
-                videoUrl = VideoCache.getStreamUrl();
-                videoStream = VideoCache.getVideoStreamInstance();
-                isUsingMetadataUrl = (videoStream == null);
-                proceedPlay(videoUrl);
-                return;
+                String cachedUrl = VideoCache.getStreamUrl();
+                if (PlaybackSource.isValidPlayableUrl(cachedUrl)) {
+                    videoUrl = cachedUrl;
+                    videoStream = VideoCache.getVideoStreamInstance();
+                    isUsingMetadataUrl = (videoStream == null);
+                    currentPlaybackSource = null;
+                    proceedPlay(videoUrl);
+                    return;
+                } else {
+                    VideoCache.clearStream();
+                }
             }
 
-            if (config.isConvertVideos() || !"360".equals(newQuality) || video.videoUrl == null || video.videoUrl.length() == 0) {
+            boolean hasValidMetadataUrl = video.videoUrl != null && PlaybackSource.isValidPlayableUrl(video.videoUrl);
+            if (config.isConvertVideos() || !"360".equals(newQuality) || !hasValidMetadataUrl) {
                 isUsingMetadataUrl = false;
+                currentPlaybackSource = null;
 
                 if (videoStream == null) {
                     videoStream = selectVideoStream(newQuality);
@@ -4456,6 +4526,7 @@ public class VideoActivity extends Activity {
                 resolveStreamTask.execute(videoId, newQuality);
             } else {
                 isUsingMetadataUrl = true;
+                currentPlaybackSource = null;
                 videoUrl = video.videoUrl;
                 VideoCache.putStream(videoId, videoUrl, "360", videoStream);
                 proceedPlay(videoUrl);
@@ -4466,6 +4537,7 @@ public class VideoActivity extends Activity {
     private class LoadVideoTask extends LegacyTask<String, Void, Video> {
         private boolean contentUnavailable;
         private String unavailableReason;
+        private Throwable lastError;
 
         @Override
         protected Video doInBackground(String... params) {
@@ -4474,11 +4546,19 @@ public class VideoActivity extends Activity {
                 return api.getVideo(params[0]);
             } catch (ContentUnavailableException e) {
                 contentUnavailable = true;
+                lastError = e;
                 unavailableReason = e.getMessage() != null ? e.getMessage().toLowerCase() : "";
-                e.printStackTrace();
+                Log.w("VideoActivity", "Playback error: stage=" + PlaybackErrorMapper.FailureStage.DETAILS_LOADING_FAILED
+                        + " reason=content_unavailable host=" + (api != null ? api.getHost() : "unknown"));
                 return null;
             } catch (Exception e) {
-                e.printStackTrace();
+                lastError = e;
+                PlaybackErrorMapper.FailureStage stage = PlaybackErrorMapper.isNetworkThrowable(e)
+                        ? PlaybackErrorMapper.FailureStage.NETWORK_ERROR
+                        : PlaybackErrorMapper.FailureStage.DETAILS_LOADING_FAILED;
+                Log.w("VideoActivity", "Playback error: stage=" + stage
+                        + " exception=" + e.getClass().getSimpleName()
+                        + " host=" + (api != null ? api.getHost() : "unknown"));
                 return null;
             }
         }
@@ -4487,7 +4567,8 @@ public class VideoActivity extends Activity {
         protected void onPostExecute(final Video fetchedVideo) {
             if (isCancelled()) return;
             if (fetchedVideo == null) {
-                findViewById(R.id.loading).setVisibility(View.GONE);
+                View loadingView = findViewById(R.id.loading);
+                if (loadingView != null) loadingView.setVisibility(View.GONE);
                 if (contentUnavailable) {
                     int msgRes = R.string.player_error_unavailable;
                     if (unavailableReason != null) {
@@ -4500,6 +4581,8 @@ public class VideoActivity extends Activity {
                         }
                     }
                     Toast.makeText(context, msgRes, Toast.LENGTH_LONG).show();
+                } else if (PlaybackErrorMapper.isNetworkThrowable(lastError)) {
+                    Toast.makeText(context, R.string.player_err_network, Toast.LENGTH_SHORT).show();
                 } else {
                     Toast.makeText(context, R.string.metadata_fail, Toast.LENGTH_SHORT).show();
                 }
@@ -4515,8 +4598,10 @@ public class VideoActivity extends Activity {
         private VideoStream targetInstance;
         private VideoStream[] successInstance = new VideoStream[1];
         private PlaybackSource resolvedSource = null;
+        private Throwable lastError;
         private String errorMessage;
         private boolean isFileNotFound;
+        private boolean isInvalidUrl;
         private String requestedQuality;
         private String taskQuality;
         private final Manager.InstanceAttemptListener attemptListener = new Manager.InstanceAttemptListener() {
@@ -4547,7 +4632,7 @@ public class VideoActivity extends Activity {
             }
             if (videoStream != null) {
                 updatePlaybackViaText(videoStream.getHost());
-            } else {
+            } else if (api != null) {
                 updatePlaybackViaText(api.getHost());
             }
         }
@@ -4557,6 +4642,7 @@ public class VideoActivity extends Activity {
             try {
                 Utils.waitForConnection(context);
             } catch (IOException e) {
+                lastError = e;
                 return null;
             }
             try {
@@ -4574,13 +4660,25 @@ public class VideoActivity extends Activity {
                     try {
                         if (config.isConvertVideos() && targetInstance instanceof Conversion) {
                             if (isCancelled()) return null;
-                            return ((Conversion) targetInstance).getConvUrl(id, Codec.fromIndex(config.getConvertCodec()));
+                            String convUrl = ((Conversion) targetInstance).getConvUrl(id, Codec.fromIndex(config.getConvertCodec()));
+                            if (!PlaybackSource.isValidPlayableUrl(convUrl)) {
+                                isInvalidUrl = true;
+                                throw new IOException("INVALID_STREAM_URL: Invalid conversion URL");
+                            }
+                            return convUrl;
                         }
                         if (isCancelled()) return null;
                         resolvedSource = StreamSourceResolver.resolveFromInstance(targetInstance, id, quality, timeout);
-                        return resolvedSource != null ? resolvedSource.url : null;
+                        if (resolvedSource != null && PlaybackSource.isValidPlayableUrl(resolvedSource.url)) {
+                            return resolvedSource.url;
+                        }
+                        isInvalidUrl = true;
                     } catch (Exception e) {
                         if (isCancelled()) return null;
+                        lastError = e;
+                        if (e.getMessage() != null && e.getMessage().startsWith("INVALID_STREAM_URL:")) {
+                            isInvalidUrl = true;
+                        }
                         if (e instanceof java.io.FileNotFoundException && !config.isConvertVideos()) {
                             throw e;
                         }
@@ -4591,15 +4689,31 @@ public class VideoActivity extends Activity {
                     }
                 }
                 if (isCancelled()) return null;
-                if (config.isConvertVideos())
-                    return Manager.getInstance().getConvUrl(id, quality, Codec.fromIndex(config.getConvertCodec()), successInstance, attemptListener);
+                if (config.isConvertVideos()) {
+                    String convUrl = Manager.getInstance().getConvUrl(id, quality, Codec.fromIndex(config.getConvertCodec()), successInstance, attemptListener);
+                    if (!PlaybackSource.isValidPlayableUrl(convUrl)) {
+                        isInvalidUrl = true;
+                        throw new IOException("INVALID_STREAM_URL: Invalid conversion URL");
+                    }
+                    return convUrl;
+                }
                 resolvedSource = StreamSourceResolver.resolveWithFallback(id, quality, timeout, successInstance, attemptListener);
-                return resolvedSource != null ? resolvedSource.url : null;
+                if (resolvedSource != null && PlaybackSource.isValidPlayableUrl(resolvedSource.url)) {
+                    isInvalidUrl = false;
+                    return resolvedSource.url;
+                }
+                isInvalidUrl = true;
+                return null;
             } catch (java.io.FileNotFoundException e) {
                 isFileNotFound = true;
+                lastError = e;
                 errorMessage = e.getMessage();
                 return null;
             } catch (Exception e) {
+                lastError = e;
+                if (e.getMessage() != null && e.getMessage().startsWith("INVALID_STREAM_URL:")) {
+                    isInvalidUrl = true;
+                }
                 errorMessage = e.getMessage();
                 return null;
             }
@@ -4618,11 +4732,11 @@ public class VideoActivity extends Activity {
             if (isCancelled()) return;
             isUsingMetadataUrl = false;
 
-            if (resultUrl != null) {
+            if (resultUrl != null && PlaybackSource.isValidPlayableUrl(resultUrl)) {
                 if (successInstance[0] != null) {
                     videoStream = successInstance[0];
                 }
-                if (resolvedSource != null) {
+                if (resolvedSource != null && resultUrl.equals(resolvedSource.url)) {
                     currentPlaybackSource = resolvedSource;
                 } else {
                     boolean isLocal = VideoStorage.isCachedVideoPath(context, resultUrl);
@@ -4656,33 +4770,46 @@ public class VideoActivity extends Activity {
                     if (targetInstance != null) {
                         Manager.getInstance().removeDeadInstance(targetInstance);
                     }
+                    Log.w("VideoActivity", "Playback error: stage=" + PlaybackErrorMapper.FailureStage.STREAM_EXTRACTION_FAILED
+                            + " reason=file_not_found quality=360");
                     Toast.makeText(context, R.string.all_instances_failed, Toast.LENGTH_SHORT).show();
                 } else {
                     Toast.makeText(context, R.string.no_quality, Toast.LENGTH_SHORT).show();
-                    /*resolvedQuality = "360";*/ videoBufferTimeout = 60000;
-                    if (video != null && video.videoUrl != null && video.videoUrl.length() > 0) {
+                    videoBufferTimeout = 60000;
+                    if (video != null && video.videoUrl != null && PlaybackSource.isValidPlayableUrl(video.videoUrl)) {
                         isUsingMetadataUrl = true;
-                        updatePlaybackViaText(api.getHost());
+                        currentPlaybackSource = null;
+                        if (api != null) updatePlaybackViaText(api.getHost());
                         proceedPlay(video.videoUrl);
                     } else {
                         isUsingMetadataUrl = false;
+                        currentPlaybackSource = null;
                         resolveStreamTask = new ResolveStreamTask(null, "360");
                         resolveStreamTask.execute(videoId, "360");
                     }
                 }
             } else {
+                PlaybackErrorMapper.FailureStage stage = PlaybackErrorMapper.classifyExtractionFailure(lastError, isInvalidUrl);
+                Log.w("VideoActivity", "Playback error: stage=" + stage
+                        + " quality=" + requestedQuality
+                        + " exception=" + (lastError != null ? lastError.getClass().getSimpleName() : "none")
+                        + " host=" + (videoStream != null ? videoStream.getHost() : (api != null ? api.getHost() : "unknown")));
                 resetVideo();
                 restoreVideoUI();
-                updatePlaybackViaText(videoStream != null ? videoStream.getHost() : api.getHost());
+                updatePlaybackViaText(videoStream != null ? videoStream.getHost() : (api != null ? api.getHost() : ""));
 
-                if (errorMessage != null) {
-                    Toast.makeText(context, errorMessage, Toast.LENGTH_SHORT).show();
+                int msgRes;
+                if (stage == PlaybackErrorMapper.FailureStage.INVALID_STREAM_URL) {
+                    msgRes = R.string.player_err_invalid_source;
+                } else if (stage == PlaybackErrorMapper.FailureStage.NETWORK_ERROR) {
+                    msgRes = R.string.player_err_network;
                 } else if (targetInstance != null) {
                     Manager.getInstance().removeDeadInstance(targetInstance);
-                    Toast.makeText(context, R.string.instance_connect_failed, Toast.LENGTH_SHORT).show();
+                    msgRes = R.string.instance_connect_failed;
                 } else {
-                    Toast.makeText(context, R.string.fetch_video_url_failed, Toast.LENGTH_SHORT).show();
+                    msgRes = R.string.player_err_stream_extraction;
                 }
+                Toast.makeText(context, msgRes, Toast.LENGTH_SHORT).show();
             }
         }
     }
@@ -4713,12 +4840,20 @@ public class VideoActivity extends Activity {
 
     private void proceedPlay(final String targetUrl) {
         String playableUrl = VideoStorage.toPlayableUri(context, targetUrl);
+        if (!PlaybackSource.isValidPlayableUrl(playableUrl)) {
+            Log.w("VideoActivity", "Playback error: stage=" + PlaybackErrorMapper.FailureStage.INVALID_STREAM_URL
+                    + " reason=proceedPlay_invalid_url");
+            View loading = findViewById(R.id.video_loading);
+            if (loading != null) loading.setVisibility(View.GONE);
+            showErrorPanel(R.string.player_err_invalid_source);
+            return;
+        }
         boolean isLocal = VideoStorage.isCachedVideoPath(context, targetUrl);
         boolean shouldStream = config.isStreamPlayback() || isLocal;
 
         if (isLocal)
             updatePlaybackViaText(getString(R.string.cache));
-        else if (isUsingMetadataUrl)
+        else if (isUsingMetadataUrl && api != null)
             updatePlaybackViaText(api.getHost());
         else if (videoStream != null)
             updatePlaybackViaText(videoStream.getHost());

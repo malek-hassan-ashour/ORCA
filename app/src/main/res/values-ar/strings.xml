@@ -534,5 +534,8 @@
     <string name="player_err_server">حدث خطأ من الخادم أثناء تحميل البث.</string>
     <string name="player_err_audio">حدث خطأ في تشغيل الصوت. أعد المحاولة أو بدّل المسار.</string>
     <string name="player_err_generic">تعذّر تشغيل هذا الفيديو حالياً.</string>
+    <string name="player_err_invalid_source">رابط بث الفيديو غير صالح أو فارغ. اضغط إعادة المحاولة للتحديث.</string>
+    <string name="player_err_init_failed">تعذّرت تهيئة مشغّل الفيديو الداخلي.</string>
+    <string name="player_err_stream_extraction">تعذّر استخراج رابط تشغيل صالح من الخوادم المتاحة.</string>
 </resources>
 

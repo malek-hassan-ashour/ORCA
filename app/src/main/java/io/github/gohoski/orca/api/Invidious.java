@@ -85,37 +85,155 @@ class Invidious implements Metadata, VideoStream, RegionalMetadata, SourceProvid
     @Override public Video getVideo(String id) throws IOException {
         HttpRequest req = new HttpRequest(baseUrl, "/api/v1/videos/"+id+"?local=true");
         JSONObject json = JSON.getObject(HttpClient.executeToString(req));
-        List<VideoInfo> related = new ArrayList<VideoInfo>();
         try {
-            String error = json.getString("error");
-            Log.e("Invidious", error);
-            if (!Utils.isYouTubeBlockingError(error))
-                throw new ContentUnavailableException(error);
+            String error = json.getString("error", "");
+            if (error != null && error.length() > 0) {
+                Log.e("Invidious", error);
+                if (!Utils.isYouTubeBlockingError(error))
+                    throw new ContentUnavailableException(error);
+            }
         } catch (JSONException ignored) {}
-        JSONArray arr = json.getArray("recommendedVideos");
+        return parseVideoDetails(baseUrl, id, json);
+    }
+
+    static Video parseVideoDetails(String baseUrl, String id, JSONObject json) throws IOException {
+        if (json == null) {
+            throw new IOException("Empty Invidious video payload");
+        }
+        String title = json.getString("title", "");
+        if (title == null || title.length() == 0) {
+            throw new IOException("Missing video title in Invidious response");
+        }
+        List<VideoInfo> related = new ArrayList<VideoInfo>();
+        JSONArray arr = json.getNullableArray("recommendedVideos");
         SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'");
         sdf.setTimeZone(TimeZone.getTimeZone("UTC"));
-        for (int i = 0; i < arr.size(); i++) {
-            JSONObject j = arr.getObject(i);
-            Date published; try {
-                published = sdf.parse(j.getString("published"));
-            } catch(Exception e) {
-                e.printStackTrace(); published = new Date();
+        if (arr != null) {
+            for (int i = 0; i < arr.size(); i++) {
+                try {
+                    JSONObject j = arr.getObject(i);
+                    if (j == null) continue;
+                    String relId = j.getString("videoId", "");
+                    if (relId == null || relId.length() == 0) continue;
+                    Date published;
+                    try {
+                        String pubRaw = j.getString("published", "");
+                        published = (pubRaw != null && pubRaw.length() > 0) ? sdf.parse(pubRaw) : new Date();
+                    } catch (Exception ignored) {
+                        published = new Date();
+                    }
+                    String relThumb = pickThumbnailUrl(baseUrl, j.getNullableArray("videoThumbnails"), VIDEO_THUMB);
+                    if (relThumb.length() == 0) {
+                        relThumb = baseUrl + "/vi/" + relId + "/mqdefault.jpg";
+                    }
+                    related.add(new VideoInfo(
+                            relId,
+                            j.getString("title", ""),
+                            relThumb,
+                            j.getString("author", ""),
+                            null,
+                            j.getString("authorId", ""),
+                            Utils.formatDuration(j.getInt("lengthSeconds", 0)),
+                            Utils.parseTextCount(j.getString("viewCountText", "")),
+                            published));
+                } catch (Exception ignored) {}
             }
-            related.add(new VideoInfo(j.getString("videoId"), j.getString("title"),
-                    Utils.parseUrl(baseUrl,j.getArray("videoThumbnails").getObject(VIDEO_THUMB).getString("url")),
-                    j.getString("author"), null, j.getString("authorId"), Utils.formatDuration(j.getInt("lengthSeconds")),
-                    Utils.parseTextCount(j.getString("viewCountText")), published));
         }
+
+        // Decouple metadata from stream extraction: missing/empty formatStreams must not fail video details.
+        String streamUrl = null;
         JSONArray formatStreams = json.getNullableArray("formatStreams");
-        String streamUrl = Utils.parseUrl(baseUrl, selectBestFormatStream(formatStreams, "360"));
-        return new Video(id, json.getString("title"),
-                Utils.parseUrl(baseUrl, json.getArray("videoThumbnails").getObject(VIDEO_THUMB).getString("url")), json.getString("author"),
-                Utils.parseUrl(baseUrl + "/ggpht", json.getArray("authorThumbnails").getObject(AUTHOR_THUMB).getString("url")),
-                json.getString("authorId"), json.getInt("lengthSeconds"), json.getLong("viewCount"),
-                new Date(json.getLong("published") * 1000L), json.getString("description"), json.getInt("likeCount"),
-                (int)Utils.parseTextCount(json.getString("subCountText")),
-                streamUrl, related, null);
+        if (formatStreams != null && formatStreams.size() > 0) {
+            try {
+                String candidate = Utils.parseUrl(baseUrl, selectBestFormatStream(formatStreams, "360"));
+                if (io.github.gohoski.orca.player.PlaybackSource.isValidPlayableUrl(candidate)) {
+                    streamUrl = candidate;
+                }
+            } catch (IOException ignored) {}
+        }
+        if (streamUrl == null) {
+            try {
+                String rawHls = json.getString("hlsUrl", "");
+                if (rawHls != null && rawHls.trim().length() > 0 && !"null".equalsIgnoreCase(rawHls.trim())) {
+                    String candidate = Utils.parseUrl(baseUrl, rawHls.trim());
+                    if (io.github.gohoski.orca.player.PlaybackSource.isValidPlayableUrl(candidate)) {
+                        streamUrl = candidate;
+                    }
+                }
+            } catch (JSONException ignored) {}
+        }
+        if (streamUrl == null) {
+            try {
+                String rawDash = json.getString("dashUrl", "");
+                if (rawDash != null && rawDash.trim().length() > 0 && !"null".equalsIgnoreCase(rawDash.trim())) {
+                    String candidate = Utils.parseUrl(baseUrl, rawDash.trim());
+                    if (io.github.gohoski.orca.player.PlaybackSource.isValidPlayableUrl(candidate)) {
+                        streamUrl = candidate;
+                    }
+                }
+            } catch (JSONException ignored) {}
+        }
+
+        String videoThumb = pickThumbnailUrl(baseUrl, json.getNullableArray("videoThumbnails"), VIDEO_THUMB);
+        if (videoThumb.length() == 0) {
+            videoThumb = baseUrl + "/vi/" + id + "/mqdefault.jpg";
+        }
+        String authorThumb = pickThumbnailUrl(baseUrl + "/ggpht", json.getNullableArray("authorThumbnails"), AUTHOR_THUMB);
+        long publishedSec = 0L;
+        try {
+            publishedSec = json.getLong("published", 0L);
+        } catch (Exception ignored) {}
+        long viewCount = 0L;
+        try {
+            viewCount = json.getLong("viewCount", 0L);
+        } catch (Exception ignored) {}
+        int likeCount = 0;
+        try {
+            likeCount = json.getInt("likeCount", 0);
+        } catch (Exception ignored) {}
+        int lengthSeconds = 0;
+        try {
+            lengthSeconds = json.getInt("lengthSeconds", 0);
+        } catch (Exception ignored) {}
+        int subCount = 0;
+        try {
+            subCount = (int) Utils.parseTextCount(json.getString("subCountText", ""));
+        } catch (Exception ignored) {}
+
+        return new Video(
+                id,
+                title,
+                videoThumb,
+                json.getString("author", ""),
+                authorThumb.length() > 0 ? authorThumb : null,
+                json.getString("authorId", ""),
+                lengthSeconds,
+                viewCount,
+                publishedSec > 0L ? new Date(publishedSec * 1000L) : new Date(),
+                json.getString("description", ""),
+                likeCount,
+                subCount,
+                streamUrl,
+                related,
+                null);
+    }
+
+    private static String pickThumbnailUrl(String baseUrl, JSONArray thumbs, int preferredIndex) {
+        if (thumbs == null || thumbs.size() == 0) return "";
+        int[] indices = new int[]{preferredIndex, 0, thumbs.size() - 1};
+        for (int i = 0; i < indices.length; i++) {
+            int idx = indices[i];
+            if (idx < 0 || idx >= thumbs.size()) continue;
+            try {
+                JSONObject obj = thumbs.getObject(idx);
+                if (obj == null) continue;
+                String raw = obj.getString("url", "");
+                if (raw != null && raw.trim().length() > 0) {
+                    return Utils.parseUrl(baseUrl, raw.trim());
+                }
+            } catch (Exception ignored) {}
+        }
+        return "";
     }
 
     @Override public String getVideoUrl(String id, String quality, int timeout) throws IOException {

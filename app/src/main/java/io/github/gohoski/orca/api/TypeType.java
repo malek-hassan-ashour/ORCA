@@ -85,35 +85,52 @@ public class TypeType implements Metadata, VideoStream, ChannelApi {
         HttpRequest req = new HttpRequest.Builder(baseUrl, "/api/streams/youtube/sabr")
                 .addParam("url", "https://www.youtube.com/watch?v=" + id).build();
         JSONObject json = JSON.getObject(HttpClient.executeToString(req));
-        List<VideoInfo> related = new ArrayList<VideoInfo>();
-        JSONArray arr = json.getArray("relatedStreams");
-        for (int i = 0; i < arr.size(); i++) {
-            JSONObject j = arr.getObject(i);
-            String videoId = extractId(j.getString("id"));
-            related.add(new VideoInfo(
-                    videoId, j.getString("title"),
-                    getThumbnail(videoId),
-                    j.getString("uploaderName"),
-                    proxyUrl(j.getString("uploaderAvatarUrl")),
-                    extractId(j.getString("uploaderUrl")),
-                    Utils.formatDuration(j.getInt("duration")),
-                    j.getLong("viewCount"),
-                    new Date(j.getLong("uploaded"))
-            ));
+        String title = json.getString("title", "");
+        if (title == null || title.length() == 0) {
+            throw new IOException("Missing video title in TypeType response");
         }
+        List<VideoInfo> related = new ArrayList<VideoInfo>();
+        JSONArray arr = json.getNullableArray("relatedStreams");
+        if (arr != null) {
+            for (int i = 0; i < arr.size(); i++) {
+                try {
+                    JSONObject j = arr.getObject(i);
+                    if (j == null) continue;
+                    String videoId = extractId(j.getString("id", ""));
+                    if (videoId == null || videoId.length() == 0) continue;
+                    related.add(new VideoInfo(
+                            videoId,
+                            j.getString("title", ""),
+                            getThumbnail(videoId),
+                            j.getString("uploaderName", ""),
+                            proxyUrl(j.getString("uploaderAvatarUrl", "")),
+                            extractId(j.getString("uploaderUrl", "")),
+                            Utils.formatDuration(j.getInt("duration", 0)),
+                            j.getLong("viewCount", 0L),
+                            new Date(j.getLong("uploaded", 0L))));
+                } catch (Exception ignored) {}
+            }
+        }
+        long uploaded = 0L;
+        try {
+            uploaded = json.getLong("uploaded", 0L);
+        } catch (Exception ignored) {}
         return new Video(
-                id, json.getString("title"),
+                id,
+                title,
                 getThumbnail(id),
-                json.getString("uploaderName"),
-                proxyUrl(json.getString("uploaderAvatarUrl")),
-                extractId(json.getString("uploaderUrl")),
-                json.getInt("duration"),
-                json.getLong("viewCount"),
-                new Date(json.getLong("uploaded")),
-                json.getString("description"),
-                json.getInt("likeCount"),
-                json.getInt("uploaderSubscriberCount"),
-                null, related, null);
+                json.getString("uploaderName", ""),
+                proxyUrl(json.getString("uploaderAvatarUrl", "")),
+                extractId(json.getString("uploaderUrl", "")),
+                json.getInt("duration", 0),
+                json.getLong("viewCount", 0L),
+                uploaded > 0L ? new Date(uploaded) : new Date(),
+                json.getString("description", ""),
+                json.getInt("likeCount", 0),
+                json.getInt("uploaderSubscriberCount", 0),
+                null,
+                related,
+                null);
     }
 
     @Override

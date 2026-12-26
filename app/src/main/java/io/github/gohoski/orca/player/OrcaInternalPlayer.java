@@ -36,6 +36,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import io.github.gohoski.orca.R;
 import io.github.gohoski.orca.http.HttpClient;
 
 /**
@@ -193,7 +194,8 @@ public class OrcaInternalPlayer {
             }
 
             PlaybackErrorMapper.MappedError mapped = PlaybackErrorMapper.fromException(error);
-            Log.w(TAG, "Playback error: code=" + mapped.errorCode
+            Log.w(TAG, "Playback error: stage=" + mapped.failureStage
+                    + " code=" + mapped.errorCode
                     + " category=" + mapped.category
                     + " http=" + mapped.httpStatusCode
                     + " syncFallback=" + usingSyncCodecFallback
@@ -237,9 +239,18 @@ public class OrcaInternalPlayer {
     }
 
     public void load(PlaybackSource source, long startPositionMs, boolean autoPlay) {
-        if (source == null || source.url.length() == 0) {
+        if (source == null || !PlaybackSource.isValidPlayableUrl(source.url)) {
+            Log.w(TAG, "Playback error: stage=" + PlaybackErrorMapper.FailureStage.INVALID_STREAM_URL
+                    + " source=" + (source != null ? source.toSafeDebugString() : "null"));
             if (listener != null) {
-                listener.onError(PlaybackErrorMapper.classify(PlaybackException.ERROR_CODE_IO_UNSPECIFIED, 0, ""));
+                listener.onError(new PlaybackErrorMapper.MappedError(
+                        PlaybackErrorMapper.Category.UNKNOWN,
+                        PlaybackErrorMapper.FailureStage.INVALID_STREAM_URL,
+                        R.string.player_err_invalid_source,
+                        0,
+                        PlaybackException.ERROR_CODE_IO_UNSPECIFIED,
+                        true,
+                        true));
             }
             return;
         }
@@ -260,26 +271,42 @@ public class OrcaInternalPlayer {
             boolean autoPlay,
             boolean allowExplicitMime,
             boolean forceSyncCodecs) {
-        Map<String, String> targetHeaders = source.headers != null
-                ? source.headers
-                : Collections.<String, String>emptyMap();
-        rebuildPlayerIfNeeded(targetHeaders, forceSyncCodecs);
+        try {
+            Map<String, String> targetHeaders = source.headers != null
+                    ? source.headers
+                    : Collections.<String, String>emptyMap();
+            rebuildPlayerIfNeeded(targetHeaders, forceSyncCodecs);
 
-        // Stop previous media before swapping to prevent Media3 timeline/codec races during rapid switches.
-        if (exoPlayer.getMediaItemCount() > 0) {
-            exoPlayer.stop();
+            // Stop previous media before swapping to prevent Media3 timeline/codec races during rapid switches.
+            if (exoPlayer.getMediaItemCount() > 0) {
+                exoPlayer.stop();
+            }
+            MediaItem mediaItem = buildMediaItem(source, allowExplicitMime);
+            exoPlayer.setRepeatMode(repeatMode);
+            exoPlayer.setMediaItem(mediaItem, Math.max(0L, startPositionMs));
+            exoPlayer.setPlaybackParameters(new PlaybackParameters(currentSpeed));
+            exoPlayer.setVolume(currentVolume);
+            exoPlayer.setPlayWhenReady(autoPlay);
+            exoPlayer.prepare();
+            scheduleProgressUpdates();
+            Log.d(TAG, "Loading " + source.toSafeDebugString()
+                    + " allowExplicitMime=" + allowExplicitMime
+                    + " syncCodecs=" + forceSyncCodecs);
+        } catch (Exception e) {
+            Log.e(TAG, "Playback error: stage=" + PlaybackErrorMapper.FailureStage.PLAYER_INITIALIZATION_FAILED
+                    + " exception=" + e.getClass().getSimpleName()
+                    + " source=" + source.toSafeDebugString());
+            if (listener != null) {
+                listener.onError(new PlaybackErrorMapper.MappedError(
+                        PlaybackErrorMapper.Category.UNKNOWN,
+                        PlaybackErrorMapper.FailureStage.PLAYER_INITIALIZATION_FAILED,
+                        R.string.player_err_init_failed,
+                        0,
+                        PlaybackException.ERROR_CODE_UNSPECIFIED,
+                        false,
+                        true));
+            }
         }
-        MediaItem mediaItem = buildMediaItem(source, allowExplicitMime);
-        exoPlayer.setRepeatMode(repeatMode);
-        exoPlayer.setMediaItem(mediaItem, Math.max(0L, startPositionMs));
-        exoPlayer.setPlaybackParameters(new PlaybackParameters(currentSpeed));
-        exoPlayer.setVolume(currentVolume);
-        exoPlayer.setPlayWhenReady(autoPlay);
-        exoPlayer.prepare();
-        scheduleProgressUpdates();
-        Log.d(TAG, "Loading " + source.toSafeDebugString()
-                + " allowExplicitMime=" + allowExplicitMime
-                + " syncCodecs=" + forceSyncCodecs);
     }
 
     public void switchSourceKeepingPosition(PlaybackSource newSource) {

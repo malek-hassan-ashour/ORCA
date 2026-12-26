@@ -159,6 +159,39 @@ public final class PlaybackSource {
                 || url.startsWith("/");
     }
 
+    /**
+     * Validates that a stream URL is syntactically usable by Media3 before preparing playback.
+     * Rejects empty strings, "null" literals, whitespace, unsupported schemes, and hostless network URLs.
+     */
+    public static boolean isValidPlayableUrl(String url) {
+        if (url == null) return false;
+        String trimmed = url.trim();
+        if (trimmed.length() == 0 || "null".equalsIgnoreCase(trimmed)) {
+            return false;
+        }
+        if (isLocalUri(trimmed)) {
+            if (trimmed.startsWith("/")) {
+                return trimmed.length() > 1;
+            }
+            String lowerLocal = trimmed.toLowerCase(Locale.US);
+            if (lowerLocal.startsWith("file://")) {
+                return trimmed.length() > 8;
+            }
+            return trimmed.length() > 10;
+        }
+        String lower = trimmed.toLowerCase(Locale.US);
+        if (!lower.startsWith("http://") && !lower.startsWith("https://")) {
+            return false;
+        }
+        try {
+            URI uri = URI.create(trimmed);
+            String host = uri.getHost();
+            return host != null && host.trim().length() > 0;
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
     public static int parseHeightFromLabel(String label) {
         if (label == null || label.trim().length() == 0) return 0;
         StringBuilder digits = new StringBuilder();

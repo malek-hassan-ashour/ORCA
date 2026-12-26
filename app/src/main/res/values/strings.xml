@@ -505,5 +505,8 @@
     <string name="player_err_server">Server error while loading stream.</string>
     <string name="player_err_audio">Audio playback error. Try retrying or switching track.</string>
     <string name="player_err_generic">Unable to play this video right now.</string>
+    <string name="player_err_invalid_source">Invalid or empty video stream link. Tap Retry to refresh.</string>
+    <string name="player_err_init_failed">Failed to initialize the internal video player.</string>
+    <string name="player_err_stream_extraction">Could not extract a playable stream from available servers.</string>
 </resources>
 

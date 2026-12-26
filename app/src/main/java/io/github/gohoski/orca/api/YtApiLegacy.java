@@ -96,51 +96,96 @@ class YtApiLegacy implements Metadata, VideoStream, Conversion {
     public Video getVideo(String id) throws IOException {
         HttpRequest req = new HttpRequest.Builder(baseUrl, "/get-ytvideo-info.php").addParam("video_id", id).build();
         JSONObject json = JSON.getObject(HttpClient.executeToString(req));
-        String title = json.getString("title"), channel = json.getString("author");
+        String title = json.getString("title", ""), channel = json.getString("author", "");
         if (title.length() == 0 && channel.length() == 0)
             throw new ContentUnavailableException("Video unavailable");
-        String dateString = json.getString("published_at");
-        Date publishedAt; try {
-            publishedAt = new SimpleDateFormat("MMM d, yyyy", Locale.US).parse(dateString);
-        } catch(ParseException ignored) {
+        String dateString = json.getString("published_at", "");
+        Date publishedAt = null;
+        if (dateString != null && dateString.length() > 0) {
             try {
-                publishedAt = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssZ").parse(dateString.replaceAll("([+-]\\d{2}):(\\d{2})$", "$1$2"));
-            } catch(ParseException ignored2) {
+                publishedAt = new SimpleDateFormat("MMM d, yyyy", Locale.US).parse(dateString);
+            } catch (ParseException ignored) {
                 try {
-                    publishedAt = new SimpleDateFormat("yyyy-MM-dd").parse(dateString);
-                } catch (ParseException e) {
-                    e.printStackTrace();
-                    publishedAt = Utils.parseRelativeDate(dateString);
+                    publishedAt = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssZ").parse(dateString.replaceAll("([+-]\\d{2}):(\\d{2})$", "$1$2"));
+                } catch (ParseException ignored2) {
+                    try {
+                        publishedAt = new SimpleDateFormat("yyyy-MM-dd").parse(dateString);
+                    } catch (ParseException ignored3) {
+                        publishedAt = Utils.parseRelativeDate(dateString);
+                    }
                 }
             }
         }
 
         List<Comment> comments = new ArrayList<Comment>();
-        JSONArray arr = json.getArray("comments");
-
-        for (int i = 0; i < arr.size(); i++) {
-            JSONObject j = arr.getObject(i);
-            String author = j.getString("author");
-            comments.add(new Comment(author, Utils.parseUrl(baseUrl,j.getString("author_thumbnail")),
-                    j.getString("text"), Utils.parseRelativeDate(j.getString("published_at")), author));
+        JSONArray arr = json.getNullableArray("comments");
+        if (arr != null) {
+            for (int i = 0; i < arr.size(); i++) {
+                try {
+                    JSONObject j = arr.getObject(i);
+                    if (j == null) continue;
+                    String author = j.getString("author", "");
+                    comments.add(new Comment(
+                            author,
+                            Utils.parseUrl(baseUrl, j.getString("author_thumbnail", "")),
+                            j.getString("text", ""),
+                            Utils.parseRelativeDate(j.getString("published_at", "")),
+                            author));
+                } catch (Exception ignored) {}
+            }
         }
 
-        int likes; try {
-            likes = Integer.parseInt(json.getString("likes"));
-        } catch(NumberFormatException ignored) { likes = -1; }
-        String duration = json.getString("duration");
-        int length; try {
+        int likes = (int) parseDigitsLong(json.getString("likes", ""), -1L);
+        long views = parseDigitsLong(json.getString("views", ""), -1L);
+        int subscriberCount = (int) parseDigitsLong(json.getString("subscriberCount", ""), 0L);
+        String duration = json.getString("duration", "");
+        int length;
+        try {
             length = json.getInt("length_seconds");
-        } catch(JSONException ignored) {
+        } catch (Exception ignored) {
             length = parseToSeconds(duration);
         }
-        String channelId; try {
-            channelId = URLDecoder.decode(json.getString("channel_custom_url"), "UTF-8");
-        } catch(NullPointerException ignored) { channelId = channel; }
-        return new Video(id, title, Utils.parseUrl(baseUrl,json.getString("thumbnail")), channel,
-                Utils.parseUrl(baseUrl,json.getString("channel_thumbnail")), channelId, duration, length,
-                Long.parseLong(json.getString("views")), publishedAt, json.getString("description"), likes,
-                Integer.parseInt(json.getString("subscriberCount")), baseUrl + "/direct_url?video_id=" + id, null, comments);
+        String channelId;
+        try {
+            String rawChannelUrl = json.getString("channel_custom_url", "");
+            channelId = (rawChannelUrl != null && rawChannelUrl.length() > 0)
+                    ? URLDecoder.decode(rawChannelUrl, "UTF-8")
+                    : channel;
+        } catch (Exception ignored) {
+            channelId = channel;
+        }
+        String streamUrl = baseUrl + "/direct_url?video_id=" + id;
+        if (!io.github.gohoski.orca.player.PlaybackSource.isValidPlayableUrl(streamUrl)) {
+            streamUrl = null;
+        }
+        return new Video(
+                id,
+                title,
+                Utils.parseUrl(baseUrl, json.getString("thumbnail", "")),
+                channel,
+                Utils.parseUrl(baseUrl, json.getString("channel_thumbnail", "")),
+                channelId,
+                duration,
+                length,
+                views,
+                publishedAt,
+                json.getString("description", ""),
+                likes,
+                subscriberCount,
+                streamUrl,
+                null,
+                comments);
+    }
+
+    private static long parseDigitsLong(String raw, long fallback) {
+        if (raw == null) return fallback;
+        String digits = raw.replaceAll("[^0-9]", "");
+        if (digits.length() == 0) return fallback;
+        try {
+            return Long.parseLong(digits);
+        } catch (NumberFormatException ignored) {
+            return fallback;
+        }
     }
 
     @Override

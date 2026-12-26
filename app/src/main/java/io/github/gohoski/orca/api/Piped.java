@@ -86,30 +86,169 @@ class Piped implements Metadata, VideoStream, RegionalMetadata, SourceProvider {
         HttpRequest req = new HttpRequest(baseUrl, "/streams/" + id);
         JSONObject json = JSON.getObject(HttpClient.executeToString(req));
         try {
-            String error = json.getString("error"), message = json.getString("message");
-            Log.e("Piped", error);
-            if (error.length() > 0 && !Utils.isYouTubeBlockingError(message)) {
-                throw new ContentUnavailableException(message);
+            String error = json.getString("error", "");
+            String message = json.getString("message", "");
+            if (error != null && error.length() > 0) {
+                Log.e("Piped", error);
+                if (!Utils.isYouTubeBlockingError(message)) {
+                    throw new ContentUnavailableException(message.length() > 0 ? message : error);
+                }
             }
         } catch (JSONException ignored) {}
-        List<VideoInfo> related = new ArrayList<VideoInfo>();
-        JSONArray arr = json.getArray("relatedStreams");
-        for (int i = 0; i < arr.size(); i++) {
-            JSONObject j = arr.getObject(i);
-            String videoId = j.getString("url").substring(9);
-            related.add(new VideoInfo(videoId, j.getString("title"),
-                    getThumbnail(videoId), j.getString("uploaderName"),
-                    Utils.parseUrl(proxyUrl, replaceAll(j.getString("uploaderAvatar"), "-no-rw?host=", "-no-rj?host=") + "&rewrite=false"),
-                    j.getString("uploaderUrl").substring(9), Utils.formatDuration(j.getInt("duration")),
-                    j.getLong("views"), new Date(j.getLong("uploaded"))));
+        return parseVideoDetails(baseUrl, proxyUrl, id, json);
+    }
+
+    static Video parseVideoDetails(String baseUrl, String proxyUrl, String id, JSONObject json) throws IOException {
+        if (json == null) {
+            throw new IOException("Empty Piped video payload");
         }
+        String title = json.getString("title", "");
+        if (title == null || title.length() == 0) {
+            throw new IOException("Missing video title in Piped response");
+        }
+        List<VideoInfo> related = new ArrayList<VideoInfo>();
+        JSONArray arr = json.getNullableArray("relatedStreams");
+        if (arr != null) {
+            for (int i = 0; i < arr.size(); i++) {
+                try {
+                    JSONObject j = arr.getObject(i);
+                    if (j == null) continue;
+                    String videoId = extractPathId(j.getString("url", ""));
+                    if (videoId.length() == 0) continue;
+                    String relAvatarRaw = j.getString("uploaderAvatar", "");
+                    String relAvatar = relAvatarRaw != null && relAvatarRaw.length() > 0
+                            ? Utils.parseUrl(proxyUrl, replaceAll(relAvatarRaw, "-no-rw?host=", "-no-rj?host=") + "&rewrite=false")
+                            : null;
+                    related.add(new VideoInfo(
+                            videoId,
+                            j.getString("title", ""),
+                            buildThumbnailUrl(baseUrl, proxyUrl, videoId),
+                            j.getString("uploaderName", ""),
+                            relAvatar,
+                            extractPathId(j.getString("uploaderUrl", "")),
+                            Utils.formatDuration(j.getInt("duration", 0)),
+                            j.getLong("views", 0L),
+                            new Date(j.getLong("uploaded", 0L))));
+                } catch (Exception ignored) {}
+            }
+        }
+
+        // Decouple metadata from stream extraction: missing/empty videoStreams must not fail video details.
+        String streamUrl = null;
         JSONArray videoStreams = json.getNullableArray("videoStreams");
-        String streamUrl = resolveMediaUrl(selectBestMuxedStream(videoStreams, "360"));
-        return new Video(id, json.getString("title"), getThumbnail(id),
-                json.getString("uploader"), resolveMediaUrl(replaceAll(json.getString("uploaderAvatar"), "-no-rw?host=", "-no-rj?host=") + "&rewrite=false"),
-                json.getString("uploaderUrl").substring(9), json.getInt("duration"), json.getLong("views"),
-                new Date(json.getLong("uploaded")), Utils.cleanHtml(json.getString("description")), json.getInt("likes"), json.getInt("uploaderSubscriberCount"),
-                streamUrl, related, null);
+        if (videoStreams != null && videoStreams.size() > 0) {
+            try {
+                String candidate = resolveMediaUrlFor(baseUrl, proxyUrl, selectBestMuxedStream(videoStreams, "360"));
+                if (io.github.gohoski.orca.player.PlaybackSource.isValidPlayableUrl(candidate)) {
+                    streamUrl = candidate;
+                }
+            } catch (IOException ignored) {}
+        }
+        if (streamUrl == null) {
+            try {
+                String rawHls = json.getString("hls", "");
+                if (rawHls != null && rawHls.trim().length() > 0 && !"null".equalsIgnoreCase(rawHls.trim())) {
+                    String candidate = resolveMediaUrlFor(baseUrl, proxyUrl, rawHls.trim());
+                    if (io.github.gohoski.orca.player.PlaybackSource.isValidPlayableUrl(candidate)) {
+                        streamUrl = candidate;
+                    }
+                }
+            } catch (JSONException ignored) {}
+        }
+        if (streamUrl == null) {
+            try {
+                String rawDash = json.getString("dash", "");
+                if (rawDash != null && rawDash.trim().length() > 0 && !"null".equalsIgnoreCase(rawDash.trim())) {
+                    String candidate = resolveMediaUrlFor(baseUrl, proxyUrl, rawDash.trim());
+                    if (io.github.gohoski.orca.player.PlaybackSource.isValidPlayableUrl(candidate)) {
+                        streamUrl = candidate;
+                    }
+                }
+            } catch (JSONException ignored) {}
+        }
+
+        String avatarRaw = json.getString("uploaderAvatar", "");
+        String uploaderAvatar = avatarRaw != null && avatarRaw.length() > 0
+                ? resolveMediaUrlFor(baseUrl, proxyUrl, replaceAll(avatarRaw, "-no-rw?host=", "-no-rj?host=") + "&rewrite=false")
+                : null;
+        int duration = 0;
+        try {
+            duration = json.getInt("duration", 0);
+        } catch (Exception ignored) {}
+        long views = 0L;
+        try {
+            views = json.getLong("views", 0L);
+        } catch (Exception ignored) {}
+        long uploaded = 0L;
+        try {
+            uploaded = json.getLong("uploaded", 0L);
+        } catch (Exception ignored) {}
+        int likes = 0;
+        try {
+            likes = json.getInt("likes", 0);
+        } catch (Exception ignored) {}
+        int subs = 0;
+        try {
+            subs = json.getInt("uploaderSubscriberCount", 0);
+        } catch (Exception ignored) {}
+        String desc = json.getString("description", "");
+
+        return new Video(
+                id,
+                title,
+                buildThumbnailUrl(baseUrl, proxyUrl, id),
+                json.getString("uploader", ""),
+                uploaderAvatar,
+                extractPathId(json.getString("uploaderUrl", "")),
+                duration,
+                views,
+                uploaded > 0L ? new Date(uploaded) : new Date(),
+                desc != null ? Utils.cleanHtml(desc) : "",
+                likes,
+                subs,
+                streamUrl,
+                related,
+                null);
+    }
+
+    private static String extractPathId(String raw) {
+        if (raw == null) return "";
+        String trimmed = raw.trim();
+        if (trimmed.length() == 0) return "";
+        if (trimmed.startsWith("/watch?v=")) {
+            String rest = trimmed.substring(9);
+            int amp = rest.indexOf('&');
+            return amp >= 0 ? rest.substring(0, amp) : rest;
+        }
+        if (trimmed.startsWith("/channel/")) {
+            return trimmed.substring(9);
+        }
+        if (trimmed.startsWith("/shorts/")) {
+            return trimmed.substring(8);
+        }
+        int slash = trimmed.lastIndexOf('/');
+        return slash >= 0 && slash + 1 < trimmed.length() ? trimmed.substring(slash + 1) : trimmed;
+    }
+
+    private static String buildThumbnailUrl(String baseUrl, String proxyUrl, String id) {
+        if (baseUrl != null && proxyUrl != null && !baseUrl.equals(proxyUrl)) {
+            return proxyUrl + "/vi/" + id + "/mqdefault.jpg?host=i.ytimg.com&rewrite=false";
+        }
+        return "https://i.ytimg.com/vi/" + id + "/mqdefault.jpg";
+    }
+
+    private static String resolveMediaUrlFor(String baseUrl, String proxyUrl, String rawUrl) {
+        if (rawUrl == null || rawUrl.length() == 0) return "";
+        if (baseUrl != null && proxyUrl != null && !baseUrl.equals(proxyUrl)) {
+            return Utils.parseUrl(proxyUrl, rawUrl);
+        }
+        if (rawUrl.startsWith("//")) {
+            return "https:" + rawUrl;
+        }
+        if (rawUrl.startsWith("/")) {
+            return proxyUrl + rawUrl;
+        }
+        return rawUrl;
     }
 
     @Override
