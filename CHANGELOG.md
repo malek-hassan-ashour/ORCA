@@ -2,6 +2,17 @@
 
 All notable changes to **ORCA** are documented in this file.
 
+## [1.3.5] - 2026-12-26
+
+### Fixed
+- **Working stream backend.** Rebuilt the bundled backend pools (`instances.json`, `res/raw/default_instances.json`, version `3`) around the verified TypeType endpoint `https://watch.typetype.video` (first in the TypeType list), plus the complete official public instance lists for Invidious (6 entries from `docs.invidious.io` / `api.invidious.io`) and Piped (15 entries from the TeamPiped public-instances list), ordered with the hosts that answered today first and API-disabled or challenge-protected hosts last. Every previously bundled Invidious, Piped and yt2009 host was dead, returned 403, or returned no streams.
+- **Home feed without Invidious.** `TypeType.getPopularVideos()` now reads `GET /api/trending?service=0` and maps the items into the same `VideoInfo` shape as `search()`, instead of returning `null` and leaving Home empty.
+- **Quality fallback.** `TypeType.getVideoUrl()` now picks the nearest available H.264 resolution from the bootstrap stream list before falling back to the hardcoded itag switch, so videos that lack the requested resolution (for example 240p-only) no longer request a stream that does not exist.
+- **Upgrade path.** `ConfigManager.ensureInstancesConfigured()` seeds the bundled TypeType server into configs saved before it existed (instances version bump to `3`) without wiping servers the user added; `Config.DEFAULT_INSTANCES_VERSION` is now `3`.
+
+### Changed
+- Bumped version identity to `v1.3.5` (`versionCode 10`, `versionName "1.3.5"`).
+
 ## [1.2.0] - 2026-12-24
 
 ### Changed

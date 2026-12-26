@@ -1,19 +1,33 @@
 {
-  "version": 2,
+  "version": 3,
   "invidious": [
+    "https://yt.chocolatemoo53.com",
+    "https://invidious.tiekoetter.com",
+    "https://inv-ygg.nadeko.net",
+    "https://inv.nadeko.ygg",
     "https://inv.nadeko.net",
-    "https://yewtu.be",
     "https://invidious.nerdvpn.de"
   ],
   "yt2009": [],
   "piped": [
+    "https://api.piped.private.coffee",
     "https://pipedapi.kavin.rocks",
-    "https://pipedapi-libre.kavin.rocks",
+    "https://pipedapi.nosebs.ru",
+    "https://pipedapi.owo.si",
+    "https://pipedapi.ducks.party",
+    "https://piped-api.codespace.cz",
+    "https://pipedapi.reallyaweso.me",
+    "https://pipedapi.darkness.services",
+    "https://pipedapi.orangenet.cc",
+    "https://api.piped.yt",
+    "https://piped-api.privacy.com.de",
+    "https://pipedapi.drgns.space",
     "https://pipedapi.adminforge.de",
-    "https://api.piped.private.coffee"
+    "https://pipedapi.leptons.xyz",
+    "https://pipedapi-libre.kavin.rocks"
   ],
-  "typetype": [],
-  "ytapilegacy": [
-    "http://45.132.96.44:2823"
-  ]
+  "typetype": [
+    "https://watch.typetype.video"
+  ],
+  "ytapilegacy": []
 }
