@@ -2,6 +2,15 @@
 
 All notable changes to **ORCA** are documented in this file.
 
+## [1.3.6] - 2026-12-26
+
+### Fixed
+- **Endless spinner.** The bundled server list (`instances.json`, `res/raw/default_instances.json`, version `4`) now contains only the working TypeType backend, `https://watch.typetype.video`, and every Invidious, Piped, yt2009 and YtAPILegacy list is empty. The 21 hosts shipped in 1.3.5 were all dead or blocked, and the resolver walked them in order before reaching TypeType: 24.9s from a datacenter, 40-90s on a phone, on every resolution, with the video timeout retrying the whole sweep up to three times.
+- **Upgrade path.** `ConfigManager.ensureInstancesConfigured()` strips the dead hosts that shipped up to 1.3.5 from saved configs and makes sure the TypeType server is in the list (instances version `4`). Servers the user added themselves are kept.
+- **Connection wait.** `Utils.waitForConnection()` now gives up after 20s with an `IOException` instead of looping forever when a device reports no active network (some ROMs and VPN states make `getActiveNetworkInfo()` return null).
+- **Metadata proxy.** `Manager.getMetadata()` caches its fallback proxy, reset in `initializeInstances()`, so Home, search, video details, related, comments and channel icons stop restarting the dead-host sweep on every call.
+- **Download job deadline.** `TypeType.getVideoUrl()` bounds the job event stream with a hard deadline (45s, or the request timeout if longer) and sends `Accept-Encoding: identity` so progress events are not gzip-buffered.
+
 ## [1.3.5] - 2026-12-26
 
 ### Fixed
